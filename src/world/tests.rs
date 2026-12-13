@@ -1,0 +1,1105 @@
+//! Flow tests of the pure core through `World`'s shell-facing calls with hand-built snapshots (fonts: the machine's UI font).
+
+use super::*;
+use crate::ambient::AmbientKind;
+use crate::character::CharacterId;
+use crate::config::Config;
+use crate::frame::{MonitorInfo, MouseEvent, MouseKind};
+use crate::geom::{PointF, RectF};
+use crate::lan::Packet;
+use crate::render::text::tests::system_fonts;
+use crate::time::{Date, TimeOfDay};
+use crate::tuning::ANNIVERSARIES;
+use std::net::{IpAddr, Ipv4Addr};
+
+const MONDAY: Date = Date { year: 2026, month: 12, day: 14 };
+const FRAME_MS: u64 = 33;
+/// Far from every L1 entrance spot, so `shy` never retreats and nothing is hovered by accident.
+const CURSOR: PointF = PointF::new(960.0, 300.0);
+
+fn at(date: Date, h: u16, m: u16) -> LocalDateTime {
+    LocalDateTime::at(date, TimeOfDay::hm(h, m))
+}
+
+fn monitor() -> MonitorInfo {
+    MonitorInfo::new(RectF::new(0.0, 0.0, 1920.0, 1080.0), RectF::new(0.0, 0.0, 1920.0, 1040.0), 96)
+}
+
+/// Met today, chapter 0 told, morning question answered: a reminder opens with the regular line.
+fn settled_memory(today: Date) -> Memory {
+    let cfg = Config::default();
+    let mut m = Memory::fresh();
+    m.roll_day(today, &cfg.schedule);
+    m.touch(today);
+    m.set_title("cậu");
+    m.story.told = vec![0];
+    m.today.morning_asked = true;
+    m
+}
+
+struct Harness {
+    world: World,
+    fonts: Fonts,
+    base: LocalDateTime,
+    elapsed_ms: u64,
+    mono0: u64,
+    effects: Vec<Effect>,
+    /// What `sysinfo::enum_windows` would return when a frame asks for windows.
+    windows: Vec<crate::frame::WindowInfo>,
+}
+
+impl Harness {
+    fn new(cfg: Config, memory: Memory, now: LocalDateTime, seed: u64) -> Harness {
+        let mono0 = 1_000_000;
+        let world = World::with_seed(cfg, memory, None, now, mono0, seed);
+        Harness { world, fonts: system_fonts(), base: now, elapsed_ms: 0, mono0, effects: Vec::new(), windows: Vec::new() }
+    }
+
+    fn now(&self) -> LocalDateTime {
+        self.base.add_seconds((self.elapsed_ms / 1000) as i64)
+    }
+
+    fn mono(&self) -> u64 {
+        self.mono0 + self.elapsed_ms
+    }
+
+    fn wait(&mut self, ms: u64) {
+        self.elapsed_ms += ms;
+    }
+
+    fn clock_jump(&mut self) {
+        let e = self.world.on_clock_jump(self.now());
+        self.effects.extend(e);
+    }
+
+    fn tick(&mut self) {
+        let input = TickInput { now: self.now(), idle_seconds: 0, locked: false, busy: false, showing: self.world.wants_frames() };
+        let e = self.world.on_tick(&input, self.mono(), &LanInbox::default());
+        self.effects.extend(e);
+    }
+
+    fn input(&self, mouse: Vec<MouseEvent>) -> FrameInput {
+        let req = self.world.frame_request();
+        FrameInput {
+            now: self.now(),
+            mono_ms: self.mono(),
+            dt: FRAME_MS as f32 / 1000.0,
+            cursor: CURSOR,
+            left_down: false,
+            mouse,
+            monitors: vec![monitor()],
+            foreground: None,
+            windows: req.windows.then(|| self.windows.clone()),
+            tracked: None,
+            app: None,
+        }
+    }
+
+    fn frame_with(&mut self, mouse: Vec<MouseEvent>) -> FrameOutput {
+        self.elapsed_ms += FRAME_MS;
+        let input = self.input(mouse);
+        let out = self.world.on_frame(&input, &mut self.fonts);
+        self.effects.extend(out.effects.clone());
+        out
+    }
+
+    fn frame(&mut self) -> FrameOutput {
+        self.frame_with(Vec::new())
+    }
+
+    /// Frames until `pred` holds; false after `max_s` simulated seconds.
+    fn until(&mut self, max_s: u64, pred: impl Fn(&World) -> bool) -> bool {
+        let frames = max_s * 1000 / FRAME_MS;
+        for _ in 0..frames {
+            if pred(&self.world) {
+                return true;
+            }
+            self.frame();
+        }
+        pred(&self.world)
+    }
+
+    fn click(&mut self, p: PointF) {
+        let ev = MouseEvent { layer: LayerId::Bubble, kind: MouseKind::LeftDown, pos: p, t_ms: self.mono() + FRAME_MS };
+        self.frame_with(vec![ev]);
+    }
+
+    fn show(&self) -> Option<&Show> {
+        self.world.show.as_ref()
+    }
+
+    /// Waits for a fully typed question with `n` buttons and presses button `i`.
+    fn answer(&mut self, i: usize) {
+        assert!(self.until(30, |w| w.show.as_ref().and_then(|s| s.test_bubble()).is_some_and(|(_, c)| c.len() >= 2)), "a question bubble appears");
+        self.wait(3_000);
+        self.frame();
+        let p = self.show().and_then(|s| s.test_button(i)).expect("button on screen");
+        self.click(p);
+    }
+
+    /// Clicks through click-to-advance bubbles and presses the first button of every question until the show ends.
+    fn play_through(&mut self, max_s: u64) {
+        self.play_observed(max_s, |_| {});
+    }
+
+    /// `play_through`, handing every frame's show to `seen` first.
+    fn play_observed(&mut self, max_s: u64, mut seen: impl FnMut(&Show)) {
+        let frames = max_s * 1000 / FRAME_MS;
+        let mut last_click = 0;
+        for n in 0..frames {
+            if !self.world.wants_frames() {
+                return;
+            }
+            if let Some(show) = self.show() {
+                seen(show);
+            }
+            let probe = self.show().and_then(|s| s.test_bubble().map(|b| (b, s.test_button(0), s.test_bubble_body())));
+            if let Some(((_, choices), button, body)) = probe {
+                if n - last_click > 40 {
+                    let target = if choices.is_empty() { body } else { button };
+                    if let Some(p) = target {
+                        last_click = n;
+                        self.click(p);
+                        continue;
+                    }
+                }
+            }
+            self.frame();
+        }
+        panic!("show still running after {max_s} s");
+    }
+
+    fn take_effects(&mut self) -> Vec<Effect> {
+        std::mem::take(&mut self.effects)
+    }
+
+    /// Ticks once a minute until the scheduler starts a show.
+    fn tick_until_show(&mut self, max_min: u64) {
+        for _ in 0..max_min {
+            self.tick();
+            if self.world.wants_frames() {
+                return;
+            }
+            self.wait(60_000);
+        }
+        panic!("no reminder within {max_min} minutes");
+    }
+}
+
+#[test]
+fn full_reminder_flow_counts_the_cup_and_restarts_the_cycle() {
+    let now = at(MONDAY, 9, 0);
+    let mut h = Harness::new(Config::default(), settled_memory(MONDAY), now, 11);
+    h.clock_jump();
+    assert!(h.take_effects().contains(&Effect::Reschedule));
+    h.tick_until_show(5);
+    assert!(matches!(h.world.pending, Some(ShowRequest::Reminder(_))));
+    let joy_before = h.world.memory().emotion.joy;
+    h.frame();
+    assert!(h.world.memory().scheduler.last_remind.is_some(), "on_shown runs on the first frame");
+    assert_eq!(h.world.memory().scheduler.next_remind, None);
+    h.answer(0);
+    let m = h.world.memory();
+    assert_eq!((m.cups.today, m.cups.total), (1, 1));
+    assert!(m.scheduler.next_remind.is_some_and(|t| t > h.now()), "a cup schedules the next cycle");
+    assert_eq!(m.scheduler.nags, 0);
+    assert!(m.emotion.joy > joy_before);
+    assert_eq!(m.garden.growth, 1, "the garden is watered once per cup");
+    let effects = h.take_effects();
+    assert!(effects.contains(&Effect::SaveMemory) && effects.contains(&Effect::UpdateTray));
+    h.play_through(60);
+    assert!(!h.world.wants_frames());
+    assert!(h.take_effects().contains(&Effect::TrimMemory));
+    assert_eq!(h.world.memory().cups.today, 1, "nothing after the answer counts another cup");
+}
+
+#[test]
+fn later_snoozes_for_nag_retry_without_a_cup() {
+    let now = at(MONDAY, 9, 0);
+    let mut h = Harness::new(Config::default(), settled_memory(MONDAY), now, 5);
+    h.clock_jump();
+    h.tick_until_show(5);
+    h.frame();
+    h.answer(1);
+    let answered = h.now();
+    let m = h.world.memory();
+    assert_eq!(m.cups.today, 0);
+    assert_eq!(m.scheduler.next_remind, Some(answered.add_minutes(10)));
+    assert!(!m.emotion.ignored_last_time);
+    assert!(h.until(30, |w| !w.wants_frames()), "Giọt leaves after the later line");
+}
+
+#[test]
+fn ignored_reminders_nag_up_to_the_cap_then_wait_a_cycle() {
+    let cfg = Config::default();
+    let now = at(MONDAY, 9, 0);
+    let mut h = Harness::new(cfg.clone(), settled_memory(MONDAY), now, 3);
+    h.clock_jump();
+    for nag in 1..=cfg.behavior.max_nags + 1 {
+        h.tick_until_show(30);
+        assert!(h.until(30, |w| w.show.as_ref().and_then(|s| s.test_question()).is_some_and(|(_, c)| c.len() >= 2)));
+        assert!(h.until(40, |w| w.show.as_ref().is_some_and(|s| s.test_answered())), "the ignore timeout answers");
+        let m = h.world.memory();
+        assert!(m.emotion.ignored_last_time);
+        assert_eq!(m.cups.today, 0);
+        let next = m.scheduler.next_remind.expect("next reminder");
+        if nag <= cfg.behavior.max_nags {
+            assert_eq!(u32::from(m.scheduler.nags), nag);
+            assert_eq!(next, h.now().add_minutes(i64::from(cfg.behavior.nag_retry_minutes)));
+        } else {
+            assert_eq!(m.scheduler.nags, 0, "past max_nags the cycle starts over");
+            assert!(next >= h.now().add_minutes(i64::from(cfg.schedule.interval_minutes - cfg.schedule.jitter_minutes)));
+        }
+        assert!(h.until(40, |w| !w.wants_frames()));
+    }
+}
+
+#[test]
+fn trip_day_reminder_is_a_postcard_and_cuc_da_waters_the_pot() {
+    let now = at(MONDAY, 10, 0);
+    let mut memory = settled_memory(MONDAY);
+    memory.story.told = (0..=7).collect();
+    memory.story.trip_day = Some(MONDAY);
+    let mut h = Harness::new(Config::default(), memory, now, 8);
+    h.clock_jump();
+    h.tick_until_show(5);
+    h.frame();
+    assert!(h.show().is_some_and(|s| s.test_card()), "the card replaces Giọt");
+    assert!(h.until(10, |w| w.show.as_ref().and_then(|s| s.test_bubble()).is_some_and(|(t, c)| t.is_empty() && c.len() == 2)));
+    assert!(!h.show().is_some_and(|s| s.test_giot_on_stage()));
+    h.answer(0);
+    assert_eq!(h.world.memory().cups.today, 1, "cups count normally on the trip day");
+    assert!(h.until(10, |w| w.show.as_ref().is_some_and(|s| s.test_other() == Some(CharacterId::CucDa) && s.test_pot())));
+    assert!(!h.show().is_some_and(|s| s.test_card()), "the card hides on the answer");
+    assert!(h.until(30, |w| !w.wants_frames()));
+}
+
+#[test]
+fn trip_day_ignore_hides_the_card_without_an_emotion_event() {
+    let now = at(MONDAY, 10, 0);
+    let mut memory = settled_memory(MONDAY);
+    memory.story.told = (0..=7).collect();
+    memory.story.trip_day = Some(MONDAY);
+    let mut h = Harness::new(Config::default(), memory, now, 9);
+    h.clock_jump();
+    h.tick_until_show(5);
+    let joy = h.world.memory().emotion.joy;
+    assert!(h.until(40, |w| w.show.as_ref().is_some_and(|s| s.test_answered())));
+    let m = h.world.memory();
+    assert_eq!(m.scheduler.nags, 1);
+    assert!(!m.emotion.ignored_last_time);
+    assert_eq!(m.emotion.joy, joy);
+    assert!(h.until(10, |w| !w.wants_frames()));
+}
+
+#[test]
+fn chapter_is_told_only_when_its_scene_finishes() {
+    let now = at(MONDAY, 9, 0);
+    let mut memory = settled_memory(MONDAY);
+    memory.cups.total = 10;
+    let mut h = Harness::new(Config::default(), memory.clone(), now, 21);
+    h.clock_jump();
+    assert!(h.world.memory().story.queue.iter().any(|p| p.id == 1), "10 cups at level 1 queue chapter 1");
+    h.tick_until_show(5);
+    h.frame();
+    h.frame();
+    assert_eq!(h.show().and_then(|s| s.test_scene()).as_deref(), Some("story_1"));
+    assert!(h.until(20, |w| w.show.as_ref().and_then(|s| s.test_bubble()).is_some()));
+    assert!(!h.world.memory().story.told.contains(&1), "not told while the scene runs");
+    // Abandoned by the ignore timeout: still queued, told from the start next time.
+    assert!(h.until(60, |w| w.show.as_ref().is_some_and(|s| s.test_answered())));
+    assert!(!h.world.memory().story.told.contains(&1));
+    assert!(h.world.memory().story.queue.iter().any(|p| p.id == 1));
+    assert!(h.until(40, |w| !w.wants_frames()));
+
+    let mut h = Harness::new(Config::default(), memory, now, 22);
+    h.clock_jump();
+    h.tick_until_show(5);
+    h.frame();
+    h.play_through(240);
+    let story = &h.world.memory().story;
+    assert!(story.told.contains(&1), "told once the scene ran to its end");
+    assert!(story.queue.iter().all(|p| p.id != 1));
+}
+
+#[test]
+fn replaying_every_chapter_leaves_memory_unchanged() {
+    let now = at(MONDAY, 10, 0);
+    let mut memory = settled_memory(MONDAY);
+    memory.story.told = (0..=8).collect();
+    let mut h = Harness::new(Config::default(), memory, now, 31);
+    h.clock_jump();
+    let before = h.world.memory().clone();
+    for chapter in 0..=8 {
+        let effects = h.world.on_menu(MenuCmd::Retell(chapter), h.now(), h.mono());
+        assert!(!effects.contains(&Effect::SaveMemory));
+        assert!(h.world.wants_frames(), "chapter {chapter} replays");
+        h.play_through(300);
+        assert_eq!(h.world.memory(), &before, "replaying chapter {chapter} changed memory");
+    }
+}
+
+#[test]
+fn same_seed_same_world() {
+    let run = || {
+        let now = at(MONDAY, 9, 0);
+        let mut h = Harness::new(Config::default(), settled_memory(MONDAY), now, 77);
+        h.clock_jump();
+        h.tick_until_show(5);
+        let mut outs = Vec::new();
+        for _ in 0..400 {
+            outs.push(h.frame());
+        }
+        (outs, h.world.memory().clone(), h.take_effects())
+    };
+    assert_eq!(run(), run());
+}
+
+#[test]
+fn midnight_rolls_the_day_on_the_next_tick() {
+    let cfg = Config::default();
+    let late = LocalDateTime::at(MONDAY, TimeOfDay::hm(23, 59));
+    let mut memory = settled_memory(MONDAY);
+    for _ in 0..5 {
+        memory.record_drink(at(MONDAY, 10, 0), cfg.schedule.daily_goal_cups);
+    }
+    let mut h = Harness::new(cfg, memory, late, 4);
+    h.clock_jump();
+    assert_eq!(h.world.memory().cups.today, 5);
+    h.take_effects();
+    h.wait(90_000);
+    h.tick();
+    let tuesday = MONDAY.add_days(1);
+    let m = h.world.memory();
+    assert_eq!(m.cups.date, Some(tuesday));
+    assert_eq!(m.cups.today, 0);
+    assert_eq!(m.today.date, Some(tuesday));
+    assert!(!m.today.morning_asked, "day flags reset");
+    assert!(m.cups.history.iter().any(|r| r.date == MONDAY && r.cups == 5));
+    assert!(h.take_effects().contains(&Effect::SaveMemory));
+}
+
+fn lan_config() -> Config {
+    let mut cfg = Config::default();
+    cfg.lan.enabled = true;
+    cfg.lan.nickname = "Lan".into();
+    cfg
+}
+
+#[test]
+fn lan_neighbor_brings_a_visit_into_the_next_reminder() {
+    let cfg = lan_config();
+    let now = at(MONDAY, 9, 0);
+    let mut h = Harness::new(cfg.clone(), settled_memory(MONDAY), now, 13);
+    h.clock_jump();
+    assert!(h.take_effects().contains(&Effect::LanOpen { port: cfg.lan.port }));
+    let packet = Packet {
+        room: cfg.lan.room.clone(),
+        nick: "Minh".into(),
+        level: 2,
+        cups: 4,
+        goal: 8,
+        mood: Mood::Happy,
+        accessory: None,
+        plant: crate::garden::PlantKind::Orange,
+        stage: crate::garden::GardenStage::Sprout,
+    };
+    let inbox = LanInbox { datagrams: vec![(IpAddr::V4(Ipv4Addr::new(192, 168, 1, 20)), lan::encode(&packet).into_bytes())], own_ips: Vec::new() };
+    let input = TickInput { now: h.now(), idle_seconds: 0, locked: false, busy: false, showing: false };
+    let effects = h.world.on_tick(&input, h.mono(), &inbox);
+    assert!(effects.iter().any(|e| matches!(e, Effect::LanSend(line) if line.starts_with("GIOT|1|"))));
+    assert_eq!(h.world.menu_state(false).room, Some(vec![("Minh".to_string(), 4)]));
+    h.wait(60_000);
+    h.tick_until_show(5);
+    h.frame();
+    h.frame();
+    assert_eq!(h.show().and_then(|s| s.test_scene()).as_deref(), Some("visit"));
+    assert_eq!(h.world.memory().today.visits, 1);
+    assert!(h.until(20, |w| w.show.as_ref().is_some_and(|s| s.test_other() == Some(CharacterId::Visitor))));
+}
+
+#[test]
+fn lan_closes_outside_the_shift_and_never_runs_in_demo() {
+    let cfg = lan_config();
+    let mut h = Harness::new(cfg.clone(), settled_memory(MONDAY), at(MONDAY, 17, 0), 2);
+    h.clock_jump();
+    assert!(h.take_effects().contains(&Effect::LanOpen { port: cfg.lan.port }));
+    h.wait(40 * 60_000);
+    h.tick();
+    assert!(h.take_effects().contains(&Effect::LanClose));
+    let world = World::with_seed(cfg, Memory::fresh(), Some(DemoMode::Lan), at(MONDAY, 9, 0), 0, 1);
+    assert!(world.menu_state(false).room.is_some_and(|r| !r.is_empty()), "--demo-lan shows simulated neighbors");
+}
+
+#[test]
+fn menu_commands_map_to_effects_and_shows() {
+    let now = at(MONDAY, 10, 0);
+    let mut h = Harness::new(Config::default(), settled_memory(MONDAY), now, 17);
+    h.clock_jump();
+    h.take_effects();
+    let mono = h.mono();
+    let w = &mut h.world;
+    let state = w.menu_state(false);
+    assert_eq!(state.chapters.len(), 1);
+    assert!(w.on_menu(MenuCmd::ToggleAutostart, now, mono).contains(&Effect::SetAutostart(true)));
+    assert!(w.on_menu(MenuCmd::OpenConfig, now, mono).contains(&Effect::OpenConfigFile));
+    assert!(w.on_menu(MenuCmd::ReloadConfig, now, mono).contains(&Effect::ReloadConfig));
+    assert!(w.on_tray(TrayEvent::RightClick { x: 5, y: -7 }, now, mono).contains(&Effect::ShowTrayMenu { x: 5, y: -7 }));
+    let paused = w.on_menu(MenuCmd::Pause1h, now, mono);
+    assert!(paused.contains(&Effect::Reschedule) && paused.contains(&Effect::SaveMemory));
+    assert!(w.memory().scheduler.is_paused(now.add_minutes(59)));
+    w.on_menu(MenuCmd::PauseToday, now, mono);
+    assert!(w.memory().scheduler.is_paused(at(MONDAY, 23, 59)));
+    let drink = w.on_menu(MenuCmd::Drink, now, mono);
+    assert_eq!(w.memory().cups.today, 1);
+    assert!(drink.contains(&Effect::SaveMemory) && drink.contains(&Effect::UpdateTray));
+    assert!(matches!(w.pending, Some(ShowRequest::Celebrate { .. })));
+    h.play_through(60);
+    let w = &mut h.world;
+    w.on_menu(MenuCmd::Garden, now, mono);
+    assert_eq!(w.pending, Some(ShowRequest::GardenView));
+    w.pending = None;
+    w.on_menu(MenuCmd::Retell(5), now, mono);
+    assert_eq!(w.pending, None, "only told chapters replay");
+    w.on_menu(MenuCmd::Retell(0), now, mono);
+    assert_eq!(w.pending, Some(ShowRequest::Story { chapter: 0, replay: true }));
+    let quit = w.on_menu(MenuCmd::Quit, now, mono);
+    assert_eq!(quit.last(), Some(&Effect::Quit));
+    assert!(quit.contains(&Effect::SaveMemory));
+    assert!(!w.wants_frames(), "quitting drops the pending show");
+}
+
+#[test]
+fn summon_shows_the_pot_and_hides_after_the_idle_time() {
+    let now = at(MONDAY, 10, 0);
+    let mut h = Harness::new(Config::default(), settled_memory(MONDAY), now, 23);
+    h.clock_jump();
+    let e = h.world.on_tray(TrayEvent::LeftClick, now, h.mono());
+    assert!(!e.contains(&Effect::SaveMemory) || h.world.wants_frames());
+    assert_eq!(h.world.pending, Some(ShowRequest::Summon));
+    h.frame();
+    assert!(h.show().is_some_and(|s| s.test_pot()));
+    assert!(h.until(10, |w| w.show.as_ref().and_then(|s| s.test_bubble()).is_some()), "Gọi tui hả? + progress");
+    assert!(h.until(40, |w| !w.wants_frames()), "hides after SUMMON_IDLE_HIDE_MS");
+}
+
+#[test]
+fn with_the_garden_off_summon_and_the_menu_show_no_pot() {
+    let now = at(MONDAY, 10, 0);
+    let mut cfg = Config::default();
+    cfg.garden.enabled = false;
+    let mut h = Harness::new(cfg, settled_memory(MONDAY), now, 23);
+    h.clock_jump();
+    assert!(!h.world.menu_state(false).garden);
+    h.world.on_tray(TrayEvent::LeftClick, now, h.mono());
+    h.frame();
+    assert!(h.show().is_some(), "the summon still happens");
+    assert!(h.show().is_some_and(|s| !s.test_pot()));
+    assert!(h.until(40, |w| !w.wants_frames()));
+    h.world.on_menu(MenuCmd::Garden, now, h.mono());
+    assert_eq!(h.world.pending, None, "the garden menu command is ignored");
+}
+
+#[test]
+fn a_menu_drink_during_a_summon_counts_and_giot_cheers_in_place() {
+    let now = at(MONDAY, 10, 0);
+    let mut h = Harness::new(Config::default(), settled_memory(MONDAY), now, 31);
+    h.clock_jump();
+    h.world.on_tray(TrayEvent::LeftClick, now, h.mono());
+    assert!(h.until(10, |w| w.show.as_ref().is_some_and(|s| s.test_giot_on_stage())));
+    let summon_line = h.until(10, |w| w.show.as_ref().and_then(|s| s.test_bubble()).is_some());
+    assert!(summon_line);
+    let effects = h.world.on_menu(MenuCmd::Drink, h.now(), h.mono());
+    assert!(effects.contains(&Effect::SaveMemory) && effects.contains(&Effect::UpdateTray));
+    assert_eq!(h.world.memory().cups.today, 1);
+    assert_eq!(h.world.pending, None, "one show at a time: no Celebrate queued behind the summon");
+    h.frame();
+    assert!(h.show().and_then(|s| s.test_bubble()).is_some_and(|(text, choices)| !text.is_empty() && choices.is_empty()), "the drank line");
+    assert!(h.until(60, |w| !w.wants_frames()));
+    assert_eq!(h.world.memory().cups.today, 1);
+}
+
+#[test]
+fn reminder_answered_from_the_menu_counts_once() {
+    let now = at(MONDAY, 9, 0);
+    let mut h = Harness::new(Config::default(), settled_memory(MONDAY), now, 29);
+    h.clock_jump();
+    h.tick_until_show(5);
+    h.frame();
+    let effects = h.world.on_menu(MenuCmd::Drink, h.now(), h.mono());
+    assert!(effects.contains(&Effect::SaveMemory));
+    assert_eq!(h.world.memory().cups.today, 1);
+    assert!(h.show().is_some_and(|s| s.test_answered()));
+    h.play_through(60);
+    assert_eq!(h.world.memory().cups.today, 1);
+}
+
+#[test]
+fn end_session_saves_and_closes_lan() {
+    let cfg = lan_config();
+    let mut h = Harness::new(cfg, settled_memory(MONDAY), at(MONDAY, 9, 0), 1);
+    h.clock_jump();
+    let e = h.world.on_end_session(h.now());
+    assert_eq!(e, vec![Effect::SaveMemory, Effect::LanClose]);
+    let demo = World::with_seed(Config::default(), Memory::fresh(), Some(DemoMode::Garden), at(MONDAY, 9, 0), 0, 1);
+    let mut demo = demo;
+    assert!(demo.on_end_session(at(MONDAY, 9, 0)).is_empty(), "demo never saves");
+}
+
+#[test]
+fn clicking_the_cup_answers_the_question() {
+    let now = at(MONDAY, 9, 0);
+    let mut h = Harness::new(Config::default(), settled_memory(MONDAY), now, 41);
+    h.clock_jump();
+    h.tick_until_show(5);
+    assert!(h.until(30, |w| w.show.as_ref().and_then(|s| s.test_bubble()).is_some_and(|(_, c)| c.len() >= 2)));
+    let cup = h.show().and_then(|s| s.test_cup()).expect("Giọt holds the cup while asking");
+    let t = h.mono() + FRAME_MS;
+    let press = |kind| MouseEvent { layer: LayerId::Giot, kind, pos: cup, t_ms: t };
+    h.frame_with(vec![press(MouseKind::LeftDown), press(MouseKind::LeftUp)]);
+    assert!(h.until(2, |w| w.memory().cups.today == 1), "the cup counts like [Uống rồi!]");
+    h.play_through(60);
+    assert_eq!(h.world.memory().cups.today, 1);
+}
+
+#[test]
+fn sitting_alert_stretches_with_its_line_and_leaves() {
+    let now = at(MONDAY, 10, 0);
+    let mut h = Harness::new(Config::default(), settled_memory(MONDAY), now, 43);
+    h.clock_jump();
+    h.world.pending = Some(ShowRequest::SittingAlert);
+    assert!(h.until(10, |w| w.show.as_ref().and_then(|s| s.test_bubble()).is_some_and(|(t, c)| !t.is_empty() && c.is_empty())), "the stretch line shows");
+    assert!(h.until(30, |w| !w.wants_frames()));
+    assert_eq!(h.world.memory().cups.today, 0);
+}
+
+#[test]
+fn a_stretch_line_split_by_a_long_title_shows_every_bubble() {
+    let title = "Anh Hai Lúa Miền Tây";
+    let toml = include_str!("../../assets/dialogue.toml");
+    let mut lines = Vec::new();
+    let mut in_stretch = false;
+    for l in toml.lines() {
+        if l.starts_with("ctx = ") {
+            in_stretch = l == "ctx = \"stretch\"";
+        } else if let (true, Some(t)) = (in_stretch, l.strip_prefix("text = \"")) {
+            lines.push(t.trim_end_matches('"').replace("{ten}", title));
+        }
+    }
+    let mut split_seen = false;
+    for seed in 0..30 {
+        let now = at(MONDAY, 10, 0);
+        let mut memory = settled_memory(MONDAY);
+        memory.set_title(title);
+        let mut h = Harness::new(Config::default(), memory, now, seed);
+        h.clock_jump();
+        h.world.pending = Some(ShowRequest::SittingAlert);
+        let mut shown: Vec<String> = Vec::new();
+        for _ in 0..(30_000 / FRAME_MS) {
+            if let Some((t, _)) = h.show().and_then(|s| s.test_bubble()) {
+                if !t.is_empty() && shown.last() != Some(&t) {
+                    shown.push(t);
+                }
+            }
+            if !h.world.wants_frames() {
+                break;
+            }
+            h.frame();
+        }
+        let joined = shown.join(" ");
+        assert!(lines.contains(&joined), "seed {seed}: {joined:?} is no whole stretch line");
+        split_seen |= shown.len() > 1;
+    }
+    assert!(split_seen, "some seed picks a line that the long title splits");
+}
+
+#[test]
+fn hide_and_seek_timeout_is_giots_win() {
+    let now = at(MONDAY, 10, 0);
+    let mut h = Harness::new(Config::default(), settled_memory(MONDAY), now, 47);
+    h.clock_jump();
+    h.world.pending = Some(ShowRequest::Ambient(AmbientKind::HideSeek));
+    h.frame();
+    let today = &h.world.memory().today;
+    assert!(today.hide_done && today.ambient_done == 1, "the moment counts when it shows");
+    assert!(h.until(60, |w| !w.wants_frames()));
+    let hide = h.world.memory().hide;
+    assert_eq!((hide.user_wins, hide.giot_wins), (0, 1));
+}
+
+#[test]
+fn demo_runs_never_write_memory() {
+    let now = at(MONDAY, 10, 0);
+    let memory = settled_memory(MONDAY);
+    let mut h = Harness::new(Config::default(), memory.clone(), now, 53);
+    h.world = World::with_seed(Config::default(), memory, Some(DemoMode::Entrance(EntranceId::HangRope)), now, h.mono(), 53);
+    h.clock_jump();
+    assert!(h.world.wants_frames(), "the demo starts without a tick");
+    let before = h.world.memory().clone();
+    h.answer(0);
+    assert!(h.until(60, |w| !w.wants_frames()));
+    assert_eq!(h.world.memory().cups, before.cups);
+    assert_eq!(h.world.memory().scheduler, before.scheduler);
+    assert!(!h.take_effects().contains(&Effect::SaveMemory));
+}
+
+fn demo_harness(mode: DemoMode, seed: u64) -> Harness {
+    let now = at(MONDAY, 10, 0);
+    let memory = settled_memory(MONDAY);
+    let mut h = Harness::new(Config::default(), memory.clone(), now, seed);
+    h.world = World::with_seed(Config::default(), memory, Some(mode), now, h.mono(), seed);
+    h
+}
+
+#[test]
+fn bare_demo_plays_every_entrance_in_order() {
+    let mut h = demo_harness(DemoMode::AllEntrances, 61);
+    for id in EntranceId::ALL {
+        assert!(h.until(10, |w| w.show.is_some()), "{id:?} starts within the demo gap");
+        assert_eq!(h.show().and_then(|s| s.test_entrance()), Some(id));
+        h.world.show = None;
+    }
+    assert!(h.until(10, |w| !w.wants_frames()), "the demo ends after the last entrance");
+}
+
+#[test]
+fn demo_garden_grows_seed_to_fruit_then_harvests_without_touching_the_garden() {
+    let mut h = demo_harness(DemoMode::Garden, 67);
+    assert!(h.until(2, |w| w.show.as_ref().is_some_and(|s| s.test_pot())));
+    let garden = h.world.memory().garden.clone();
+    h.frame();
+    assert!(h.show().and_then(|s| s.test_pot_growth()).is_some_and(|g| g < 0.5), "it starts from a seed");
+    assert!(h.until(14, |w| w.show.as_ref().and_then(|s| s.test_pot_growth()).is_some_and(|g| g >= crate::garden::growth_position(u32::MAX))), "fruit within 14 s");
+    assert!(h.until(60, |w| w.show.as_ref().and_then(|s| s.test_scene()).as_deref() == Some("harvest")), "the harvest scene follows");
+    h.play_through(120);
+    assert_eq!(h.world.memory().garden, garden, "a preview never harvests for real");
+}
+
+#[test]
+fn the_harvest_keeps_the_ripe_plant_drawn_until_the_new_seed_is_sown() {
+    let mut h = demo_harness(DemoMode::Garden, 67);
+    assert!(h.until(60, |w| w.show.as_ref().and_then(|s| s.test_scene()).as_deref() == Some("harvest")));
+    let ripe = crate::garden::growth_position(u32::MAX);
+    let (mut ripe_while_picking, mut seed_while_sowing) = (false, false);
+    for _ in 0..(120 * 1000 / FRAME_MS) {
+        h.frame();
+        let (Some(growth), Some((text, _))) = (h.show().and_then(|s| s.test_pot_growth()), h.show().and_then(|s| s.test_bubble())) else { continue };
+        if text.starts_with("Gieo hạt") {
+            seed_while_sowing |= growth < 0.5;
+        } else {
+            ripe_while_picking |= growth >= ripe;
+        }
+    }
+    assert!(ripe_while_picking && seed_while_sowing);
+}
+
+#[test]
+fn demo_lan_brings_a_visitor_then_asks_with_a_team_line() {
+    let mut h = demo_harness(DemoMode::Lan, 71);
+    assert!(h.until(2, |w| w.show.is_some()));
+    let before = h.world.memory().clone();
+    assert!(h.until(20, |w| w.show.as_ref().and_then(|s| s.test_other()) == Some(CharacterId::Visitor)), "a simulated neighbor visits");
+    h.answer(1);
+    assert!(h.until(60, |w| !w.wants_frames()));
+    assert_eq!(h.world.memory(), &before);
+    assert!(h.take_effects().iter().all(|e| !matches!(e, Effect::SaveMemory | Effect::LanOpen { .. } | Effect::LanSend(_))));
+}
+
+/// Renders every layer of `out` the way the shell does; returns (layer, opaque pixel count).
+fn render_all(h: &mut Harness, out: &FrameOutput) -> Vec<(LayerId, usize)> {
+    let mut drawn = Vec::new();
+    for spec in out.layers.iter().filter(|s| s.visible) {
+        let (w, hgt) = (spec.rect.width() as u32, spec.rect.height() as u32);
+        let mut pm = tiny_skia::Pixmap::new(w, hgt).expect("layer size is positive");
+        h.world.render(spec.id, &mut pm.as_mut(), &mut h.fonts);
+        drawn.push((spec.id, pm.data().chunks_exact(4).filter(|p| p[3] > 0).count()));
+    }
+    drawn
+}
+
+#[test]
+fn every_layer_of_a_trip_day_and_a_reminder_draws_pixels() {
+    let mut seen: Vec<LayerId> = Vec::new();
+    for trip in [false, true] {
+        let now = at(MONDAY, 10, 0);
+        let mut memory = settled_memory(MONDAY);
+        if trip {
+            memory.story.told = (0..=7).collect();
+            memory.story.trip_day = Some(MONDAY);
+        }
+        let mut h = Harness::new(Config::default(), memory, now, 61);
+        h.clock_jump();
+        h.tick_until_show(5);
+        let mut answered = false;
+        for n in 0..2_000 {
+            if !h.world.wants_frames() {
+                break;
+            }
+            if !answered && h.show().and_then(|s| s.test_bubble()).is_some_and(|(_, c)| c.len() >= 2) && n % 120 == 119 {
+                if let Some(p) = h.show().and_then(|s| s.test_button(0)) {
+                    h.click(p);
+                    answered = true;
+                    continue;
+                }
+            }
+            let out = h.frame();
+            if n % 15 == 0 {
+                for (id, opaque) in render_all(&mut h, &out) {
+                    if opaque > 0 && !seen.contains(&id) {
+                        seen.push(id);
+                    }
+                }
+            }
+        }
+        assert!(answered);
+    }
+    for id in [LayerId::Giot, LayerId::Bubble, LayerId::Garden, LayerId::Postcard, LayerId::Cast] {
+        assert!(seen.contains(&id), "{id:?} never shown");
+    }
+}
+
+/// Whole-screen composites for a person to look at: `GIOT_SHEET_DIR=<dir> cargo test --lib screen_review -- --ignored`.
+#[test]
+#[ignore]
+fn screen_review() {
+    for (name, trip) in [("reminder", false), ("trip", true)] {
+        let mut memory = settled_memory(MONDAY);
+        if trip {
+            memory.story.told = (0..=7).collect();
+            memory.story.trip_day = Some(MONDAY);
+            memory.profile.affection = 700;
+        }
+        let mut h = Harness::new(Config::default(), memory, at(MONDAY, 10, 0), 61);
+        h.clock_jump();
+        h.tick_until_show(5);
+        for n in 0..1_500 {
+            if !h.world.wants_frames() {
+                break;
+            }
+            if n == 200 {
+                if let Some(p) = h.show().and_then(|s| s.test_button(0)) {
+                    h.click(p);
+                    continue;
+                }
+            }
+            let out = h.frame();
+            if n % 75 == 0 {
+                let mut screen = tiny_skia::Pixmap::new(1920, 1080).expect("screen size");
+                screen.fill(tiny_skia::Color::from_rgba8(60, 70, 90, 255));
+                for spec in &out.layers {
+                    let mut pm = tiny_skia::Pixmap::new(spec.rect.width() as u32, spec.rect.height() as u32).expect("layer size");
+                    h.world.render(spec.id, &mut pm.as_mut(), &mut h.fonts);
+                    screen.draw_pixmap(spec.rect.left, spec.rect.top, pm.as_ref(), &tiny_skia::PixmapPaint::default(), tiny_skia::Transform::identity(), None);
+                }
+                crate::render::save_png_sheet(&screen, &format!("screen_{name}_{n:04}")).expect("sheet written");
+            }
+        }
+    }
+}
+
+/// Whole-screen composites of preview shows (visitor and name tag, a cast scene, a face with a particle); writes into `$GIOT_SHEET_DIR`.
+#[test]
+#[ignore]
+fn demo_screen_review() {
+    let tra_sua = DemoMode::Cast(crate::demo::CastDemo::TraSua);
+    let modes = [("lan", DemoMode::Lan, 120), ("chase", tra_sua, 20), ("sleepy", DemoMode::Mood(Mood::Sleepy), 120), ("may_me", DemoMode::Cast(crate::demo::CastDemo::MayMe), 120)];
+    for (name, mode, every) in modes {
+        let mut h = demo_harness(mode, 83);
+        let mut chased = false;
+        for n in 0..2_400 {
+            if !h.world.wants_frames() {
+                break;
+            }
+            if name == "chase" && !chased && n > 150 {
+                if let Some(p) = h.show().filter(|s| s.test_bubble().is_some_and(|(_, c)| c.len() == 2)).and_then(|s| s.test_button(1)) {
+                    chased = true;
+                    h.click(p);
+                    continue;
+                }
+            }
+            let out = h.frame();
+            let wanted = if name == "chase" { chased && n % every == 0 } else { n % every == every / 2 };
+            if wanted && !out.layers.is_empty() {
+                let mut screen = tiny_skia::Pixmap::new(1920, 1080).expect("screen size");
+                screen.fill(tiny_skia::Color::from_rgba8(60, 70, 90, 255));
+                for spec in &out.layers {
+                    let mut pm = tiny_skia::Pixmap::new(spec.rect.width() as u32, spec.rect.height() as u32).expect("layer size");
+                    h.world.render(spec.id, &mut pm.as_mut(), &mut h.fonts);
+                    screen.draw_pixmap(spec.rect.left, spec.rect.top, pm.as_ref(), &tiny_skia::PixmapPaint::default(), tiny_skia::Transform::identity(), None);
+                }
+                crate::render::save_png_sheet(&screen, &format!("demo_{name}_{n:04}")).expect("sheet written");
+            }
+        }
+    }
+}
+
+#[test]
+fn every_show_ends_on_its_own() {
+    use crate::activity::ActivityKind;
+    let mut requests = vec![
+        ShowRequest::Summon,
+        ShowRequest::GardenView,
+        ShowRequest::SittingAlert,
+        ShowRequest::WaterAfterDrink,
+        ShowRequest::Celebrate { goal_reached: true, made_up: true },
+        ShowRequest::Ambient(AmbientKind::HideSeek),
+        ShowRequest::Reminder(crate::scheduler::RemindInfo { nag: 1, welcome_back: false, last_of_shift: true }),
+    ];
+    requests.extend(ActivityKind::AMBIENT.into_iter().map(|k| ShowRequest::Ambient(AmbientKind::Activity(k))));
+    requests.extend((0..=8).map(|chapter| ShowRequest::Story { chapter, replay: true }));
+    let scenes = Scenes::embedded().expect("scenes parse");
+    requests.extend(scenes.scenes.iter().filter(|s| !s.id.starts_with("story_")).map(|s| ShowRequest::Scene(s.id.clone())));
+    for (i, request) in requests.into_iter().enumerate() {
+        let mut memory = settled_memory(MONDAY);
+        memory.profile.affection = 700;
+        memory.story.told = (0..=8).collect();
+        let mut h = Harness::new(Config::default(), memory, at(MONDAY, 10, 0), 100 + i as u64);
+        h.clock_jump();
+        h.world.pending = Some(request.clone());
+        let mut n = 0;
+        while h.world.wants_frames() {
+            n += 1;
+            assert!(n < 120_000 / FRAME_MS, "{request:?} still running after 120 s");
+            let out = h.frame();
+            if n % 90 == 0 {
+                render_all(&mut h, &out);
+            }
+        }
+    }
+}
+
+#[test]
+fn giot_thrown_out_of_an_ambient_moment_lands_and_leaves() {
+    use crate::activity::ActivityKind;
+    let mut h = Harness::new(Config::default(), settled_memory(MONDAY), at(MONDAY, 10, 0), 71);
+    h.clock_jump();
+    h.world.pending = Some(ShowRequest::Ambient(AmbientKind::Activity(ActivityKind::Exercise)));
+    assert!(h.until(5, |w| w.show.as_ref().is_some_and(|s| s.test_body_center().is_some())));
+    let grab = h.show().and_then(|s| s.test_body_center()).expect("body on screen");
+    let ev = |kind, pos: PointF, t| MouseEvent { layer: LayerId::Giot, kind, pos, t_ms: t };
+    let t = h.mono();
+    h.elapsed_ms += FRAME_MS;
+    let mut input = h.input(vec![ev(MouseKind::LeftDown, grab, t + 1), ev(MouseKind::Move, grab.offset(0.0, -40.0), t + 20)]);
+    input.left_down = true;
+    h.world.on_frame(&input, &mut h.fonts);
+    h.elapsed_ms += FRAME_MS;
+    let mut input = h.input(vec![ev(MouseKind::Move, grab.offset(0.0, -300.0), t + 50)]);
+    input.left_down = true;
+    h.world.on_frame(&input, &mut h.fonts);
+    assert!(h.show().is_some_and(|s| s.test_in_physics()), "the grab hands Giọt to physics");
+    h.frame_with(vec![ev(MouseKind::LeftUp, grab.offset(0.0, -300.0), t + 80)]);
+    assert!(h.until(30, |w| !w.wants_frames()), "falls, rests, then walks off");
+}
+
+#[test]
+fn hide_and_seek_uses_the_windows_of_its_first_frame() {
+    let mut h = Harness::new(Config::default(), settled_memory(MONDAY), at(MONDAY, 10, 0), 83);
+    let frame = RectF::new(500.0, 300.0, 1300.0, 900.0);
+    h.windows = vec![crate::frame::WindowInfo {
+        key: crate::frame::WindowKey(42),
+        frame,
+        visible: true,
+        minimized: false,
+        maximized: false,
+        cloaked: false,
+        foreground: true,
+        z: 0,
+    }];
+    h.clock_jump();
+    h.world.pending = Some(ShowRequest::Ambient(AmbientKind::HideSeek));
+    assert!(h.world.frame_request().windows, "the first frame asks for windows");
+    assert!(h.until(5, |w| w.show.as_ref().is_some_and(|s| s.test_clip_out() == Some(frame))), "Giọt hides behind the window");
+}
+
+#[test]
+fn a_window_ride_reminder_held_in_talk_walks_the_window_top_and_keeps_its_bubble() {
+    let mut memory = settled_memory(MONDAY);
+    memory.profile.affection = 700;
+    let mut cfg = Config::default();
+    cfg.character.entrances = crate::config::EntranceSel::List(vec![EntranceId::WindowRide]);
+    let mut h = Harness::new(cfg, memory, at(MONDAY, 10, 0), 91);
+    let frame = RectF::new(300.0, 400.0, 1500.0, 900.0);
+    h.windows = vec![crate::frame::WindowInfo {
+        key: crate::frame::WindowKey(42),
+        frame,
+        visible: true,
+        minimized: false,
+        maximized: false,
+        cloaked: false,
+        foreground: true,
+        z: 0,
+    }];
+    h.clock_jump();
+    h.tick_until_show(5);
+    assert!(h.until(30, |w| w.show.as_ref().is_some_and(|s| s.test_entrance() == Some(EntranceId::WindowRide) && s.test_bubble().is_some_and(|(_, c)| c.len() >= 2))), "the ride question is up");
+    let mut xs = Vec::new();
+    for _ in 0..(10_000 / FRAME_MS) {
+        h.frame();
+        let s = h.show().expect("the show stays up while the question is unanswered");
+        assert!(s.test_bubble().is_some_and(|(_, c)| c.len() >= 2), "the bubble stays up while she walks");
+        xs.push(s.test_body_center().expect("body on screen").x);
+    }
+    let spread = xs.iter().cloned().fold(f32::MIN, f32::max) - xs.iter().cloned().fold(f32::MAX, f32::min);
+    assert!(spread > 20.0, "walks along the window top while the question waits: {spread}");
+    assert!(xs.iter().all(|x| (frame.left..=frame.right).contains(x)), "stays on the window");
+}
+
+#[test]
+fn a_day_off_expects_no_drinking_pace_so_giot_is_not_withered() {
+    let saturday = Date { year: 2026, month: 12, day: 19 };
+    let mut skipped = Config::default();
+    skipped.schedule.skip_dates = vec![MONDAY];
+    for (cfg, date) in [(Config::default(), saturday), (skipped, MONDAY)] {
+        let h = Harness::new(cfg, settled_memory(date), at(date, 16, 0), 5);
+        assert_eq!(h.world.core.plumpness(at(date, 16, 0)), 1.0);
+    }
+    let h = Harness::new(Config::default(), settled_memory(MONDAY), at(MONDAY, 16, 0), 5);
+    assert!(h.world.core.plumpness(at(MONDAY, 16, 0)) < crate::tuning::PLUMPNESS_DRY, "a workday afternoon without cups still reads as dry");
+}
+
+fn giot_clicks(h: &mut Harness, at: PointF, count: u64, gap_ms: u64) {
+    let t = h.mono();
+    let events = (0..count)
+        .flat_map(|k| [MouseKind::LeftDown, MouseKind::LeftUp].map(|kind| MouseEvent { layer: LayerId::Giot, kind, pos: at, t_ms: t + k * gap_ms }))
+        .collect();
+    h.frame_with(events);
+}
+
+#[test]
+fn ten_fast_pokes_play_the_split_from_apart_to_merged() {
+    use crate::character::Pose;
+    let mut h = Harness::new(Config::default(), settled_memory(MONDAY), at(MONDAY, 10, 0), 61);
+    h.clock_jump();
+    h.world.on_tray(TrayEvent::LeftClick, h.now(), h.mono());
+    assert!(h.until(10, |w| w.show.as_ref().and_then(|s| s.test_bubble()).is_some()), "Giọt has arrived and spoken");
+    let body = h.show().and_then(|s| s.test_body_center()).expect("body on screen");
+    giot_clicks(&mut h, body, 10, 200);
+    h.wait(1_000);
+    h.frame();
+    let phase = match h.show().and_then(|s| s.test_pose()) {
+        Some(Pose::Split { phase }) => phase,
+        other => panic!("expected the split pose, got {other:?}"),
+    };
+    assert!((0.4..0.6).contains(&phase), "halfway through the play: {phase}");
+    h.wait(1_500);
+    h.frame();
+    assert!(!matches!(h.show().and_then(|s| s.test_pose()), Some(Pose::Split { .. })), "the drops have merged back");
+}
+
+#[test]
+fn clicking_the_visible_hand_finds_giot_in_hide_and_seek() {
+    for seed in 0..40 {
+        let mut h = Harness::new(Config::default(), settled_memory(MONDAY), at(MONDAY, 10, 0), seed);
+        h.clock_jump();
+        h.world.pending = Some(ShowRequest::Ambient(AmbientKind::HideSeek));
+        if !h.until(20, |w| w.show.as_ref().is_some_and(|s| s.test_hand().is_some())) {
+            continue;
+        }
+        h.wait(3_000);
+        h.frame();
+        let hand = h.show().and_then(|s| s.test_hand()).expect("the hand still shows");
+        let affection = h.world.memory().profile.affection;
+        giot_clicks(&mut h, hand, 1, 0);
+        assert!(h.until(60, |w| !w.wants_frames()));
+        let m = h.world.memory();
+        assert_eq!((m.hide.user_wins, m.hide.giot_wins), (1, 0), "seed {seed}");
+        assert!(m.profile.affection > affection);
+        return;
+    }
+    panic!("no seed hid with a hand");
+}
+
+#[test]
+fn drinking_while_sulking_plays_the_make_up_on_every_drink_path() {
+    let sulking = || {
+        let mut memory = settled_memory(MONDAY);
+        memory.profile.affection = crate::tuning::LEVEL_THRESHOLDS[1];
+        let mut h = Harness::new(Config::default(), memory, at(MONDAY, 10, 0), 19);
+        h.world.core.memory.emotion.sulk_until = Some(h.now().add_minutes(30));
+        h.clock_jump();
+        h
+    };
+    let mut h = sulking();
+    h.world.on_menu(MenuCmd::Drink, h.now(), h.mono());
+    assert!(matches!(h.world.pending, Some(ShowRequest::Celebrate { made_up: true, .. })), "{:?}", h.world.pending);
+    assert!(h.until(30, |w| w.show.as_ref().and_then(|s| s.test_scene()).as_deref() == Some("make_up")), "the make-up scene plays before the celebration");
+
+    let mut h = sulking();
+    h.world.on_tray(TrayEvent::LeftClick, h.now(), h.mono());
+    assert!(h.until(10, |w| w.show.as_ref().and_then(|s| s.test_bubble()).is_some()));
+    h.world.on_menu(MenuCmd::Drink, h.now(), h.mono());
+    h.frame();
+    let (text, _) = h.show().and_then(|s| s.test_bubble()).expect("a line");
+    assert!(["giận", "làm lành", "dỗi", "Huề", "dỗ"].iter().any(|f| text.contains(f)), "{text}");
+}
+
+#[test]
+fn the_absence_opener_worries_first_then_reunites() {
+    let mut memory = settled_memory(MONDAY);
+    memory.today.absent_workdays = crate::tuning::ABSENT_WORKDAYS_MIN;
+    let mut h = Harness::new(Config::default(), memory, at(MONDAY, 9, 0), 37);
+    h.clock_jump();
+    h.tick_until_show(5);
+    assert!(h.until(10, |w| w.show.as_ref().and_then(|s| s.test_bubble()).is_some()));
+    let (first, _) = h.show().and_then(|s| s.test_bubble()).expect("first line");
+    assert_eq!(first, "Cậu đi đâu mấy bữa nay? Tui tưởng cậu quên tui rồi...");
+    assert!(h.until(20, |w| w.show.as_ref().and_then(|s| s.test_bubble()).is_some_and(|(t, _)| t != first)), "the reunion line follows");
+}
+
+/// Plays the reminder that opens with the anniversary of `days` and returns the scene it ran, who else was on stage, and the memory after.
+fn anniversary_run(days: u32, told: Vec<u8>, seed: u64) -> (Option<String>, Vec<CharacterId>, Memory) {
+    let mut memory = settled_memory(MONDAY);
+    memory.profile.first_met = Some(MONDAY.add_days(-i64::from(days)));
+    memory.anniversaries = ANNIVERSARIES.iter().map(|a| a.days).filter(|d| *d < days).collect();
+    memory.story.told = told;
+    let mut h = Harness::new(Config::default(), memory, at(MONDAY, 9, 0), seed);
+    h.clock_jump();
+    h.tick_until_show(5);
+    let (mut scene, mut others) = (None, Vec::new());
+    h.play_observed(300, |show| {
+        scene = scene.take().or_else(|| show.test_scene());
+        others.extend(show.test_other().filter(|o| !others.contains(o)));
+    });
+    (scene, others, h.world.memory().clone())
+}
+
+#[test]
+fn an_anniversary_before_chapter_3_is_celebrated_by_giot_alone() {
+    for a in ANNIVERSARIES {
+        let (scene, others, memory) = anniversary_run(a.days, vec![0, 1, 2], 5 + u64::from(a.days));
+        assert_eq!(scene.as_deref(), Some(a.solo_scene));
+        assert!(others.is_empty(), "{}: {others:?} on stage", a.solo_scene);
+        assert!(memory.anniversaries.contains(&a.days), "the milestone is celebrated");
+        assert!(memory.accessories.contains(&a.gift), "the gift is unlocked");
+    }
+}
+
+#[test]
+fn an_anniversary_after_chapter_3_brings_may_me() {
+    for a in ANNIVERSARIES {
+        let (scene, others, memory) = anniversary_run(a.days, vec![0, 1, 2, 3], 9 + u64::from(a.days));
+        assert_eq!(scene.as_deref(), Some(a.scene));
+        assert!(others.contains(&CharacterId::MayMe), "{}: {others:?} on stage", a.scene);
+        assert!(memory.anniversaries.contains(&a.days) && memory.accessories.contains(&a.gift));
+    }
+}
+
+#[test]
+fn may_me_never_shows_before_chapter_3_in_normal_play() {
+    use crate::activity::ActivityKind;
+    let mut requests = vec![ShowRequest::Summon, ShowRequest::GardenView, ShowRequest::SittingAlert, ShowRequest::WaterAfterDrink, ShowRequest::Ambient(AmbientKind::HideSeek)];
+    requests.extend(ActivityKind::AMBIENT.into_iter().map(|k| ShowRequest::Ambient(AmbientKind::Activity(k))));
+    requests.extend(["tra_sua_visit", "cuc_da_visit", "make_up", "morning_ask", "harvest", "visit", "level_up_2", "level_up_3", "level_up_4"].map(|id| ShowRequest::Scene(id.to_string())));
+    requests.extend((0..=2).map(|chapter| ShowRequest::Story { chapter, replay: false }));
+    for (i, request) in requests.into_iter().enumerate() {
+        let mut memory = settled_memory(MONDAY);
+        memory.profile.affection = 700;
+        memory.story.told = vec![0, 1, 2];
+        let mut h = Harness::new(Config::default(), memory, at(MONDAY, 10, 0), 300 + i as u64);
+        h.clock_jump();
+        h.world.pending = Some(request.clone());
+        let mut others = Vec::new();
+        h.play_observed(300, |show| others.extend(show.test_other().filter(|o| !others.contains(o))));
+        assert!(!others.contains(&CharacterId::MayMe), "{request:?} brought her out before chapter 3");
+    }
+}

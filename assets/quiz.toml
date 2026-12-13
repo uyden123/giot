@@ -1,0 +1,244 @@
+# Đố vui về nước (từ cấp 2, tối đa 1 câu mỗi ngày). Chỉ dùng kiến thức phổ thông đã kiểm chứng, không bịa số liệu.
+# Schema: docs/arch/architecture.md § Data schemas.
+#
+# [[question]]
+# id = "..."              # duy nhất, không đổi sau khi phát hành (trí nhớ lưu theo id)
+# text = "..."            # <= 60 ký tự
+# choices = ["A", "B"]    # đúng 2 nút, mỗi nút <= 20 ký tự
+# answer = 0              # 0 hoặc 1
+# explain = "..."         # giải thích nhẹ nhàng, đúng giọng Giọt
+# source = "..."          # nguồn kiểm chứng (không hiển thị)
+# level = 2               # cấp tối thiểu (mặc định 2)
+
+[[question]]
+id = "cloud_made_of"
+text = "Mây được tạo thành chủ yếu từ gì nè?"
+choices = ["Hơi nước ngưng tụ", "Khói bụi"]
+answer = 0
+explain = "Hơi nước gặp lạnh gom thành giọt li ti, thành mây đó!"
+source = "Vòng tuần hoàn của nước, sách Khoa học lớp 4-5; NOAA SciJinks: How do clouds form?"
+
+[[question]]
+id = "boiling_point"
+text = "Ở mực nước biển, nước sôi ở bao nhiêu độ C?"
+choices = ["100 độ C", "80 độ C"]
+answer = 0
+explain = "Ở áp suất bình thường, nước sôi ở 100 độ C nha!"
+source = "Điểm sôi của nước ở áp suất 1 atm: 100 °C (định nghĩa phổ thông, sách Vật lý lớp 6)"
+
+# Câu đố bổ sung về nước: kiến thức phổ thông, mỗi câu ghi nguồn kiểm chứng trong `source` (không hiển thị).
+
+[[question]]
+id = "freezing_point"
+text = "Nước nguyên chất đóng băng ở mấy độ C?"
+choices = ["10 độ C", "0 độ C"]
+answer = 1
+explain = "Tới 0 độ C là nước hóa đá, giống em họ Cục Đá của tui đó!"
+source = "Điểm đông đặc của nước nguyên chất ở áp suất 1 atm là 0 °C. Science Learning Hub: https://www.sciencelearn.org.nz/images/3373-freezing-point-of-water ; UIUC Ask a Physicist: https://van.physics.illinois.edu/ask/listing/1637"
+
+[[question]]
+id = "ice_floats"
+text = "Thả cục đá vào ly nước, cục đá sẽ nổi hay chìm nè?"
+choices = ["Chìm xuống đáy", "Nổi lên"]
+answer = 1
+explain = "Đá nhẹ hơn nước cùng thể tích nên nổi lềnh bềnh nha."
+source = "Nước đá kém đặc hơn nước lỏng nên nổi. Live Science: https://www.livescience.com/chemistry/why-does-ice-float ; UT Marine Science Institute: https://utmsi.utexas.edu/science-and-the-sea/radio-program/floating-ice/"
+
+[[question]]
+id = "ice_expands"
+text = "Nước đông thành đá thì to ra hay nhỏ lại ta?"
+choices = ["To ra", "Nhỏ lại"]
+answer = 0
+explain = "Lúc đóng băng, nước nở ra nên chiếm nhiều chỗ hơn hen."
+source = "Nước nở ra khi đóng băng (mạng tinh thể lục giác thưa hơn). HyperPhysics: https://hyperphysics.phy-astr.gsu.edu/hbase/Chemical/waterdens.html ; UIUC: https://van.physics.illinois.edu/ask/listing/1660"
+
+[[question]]
+id = "vapor_is_gas"
+text = "Hơi nước là nước ở thể nào nè {ten}?"
+choices = ["Thể rắn", "Thể khí"]
+answer = 1
+explain = "Nước có ba thể: rắn là đá, lỏng là tui, khí là hơi nước!"
+source = "Hơi nước là nước ở thể khí; nước tồn tại ở thể rắn, lỏng, khí. Royal Meteorological Society: https://rmets.org/metmatters/state-water-vapour"
+
+[[question]]
+id = "cold_glass_sweat"
+text = "Ly nước đá đổ mồ hôi ngoài thành ly là do đâu?"
+choices = ["Ly bị rỉ nước", "Hơi nước đọng lại"]
+answer = 1
+explain = "Hơi nước trong không khí gặp ly lạnh là đọng thành giọt nè!"
+source = "Hơi nước trong không khí ngưng tụ trên bề mặt ly lạnh. USGS Water Science School, Condensation and the Water Cycle: https://www.usgs.gov/water-science-school/science/condensation-and-water-cycle"
+
+[[question]]
+id = "earth_surface_water"
+text = "Phần lớn bề mặt Trái Đất được phủ bởi gì?"
+choices = ["Đất liền", "Nước"]
+answer = 1
+explain = "Nước phủ phần lớn Trái Đất. Nhà tui rộng ghê chưa (^o^)/"
+source = "Phần lớn bề mặt Trái Đất được nước bao phủ. USGS, How Much Water is There on Earth?: https://www.usgs.gov/water-science-school/science/how-much-water-there-earth"
+
+[[question]]
+id = "salty_most"
+text = "Phần lớn nước trên Trái Đất là nước mặn hay ngọt?"
+choices = ["Nước mặn", "Nước ngọt"]
+answer = 0
+explain = "Đa số là nước mặn ngoài biển, nước ngọt thì ít hơn nhiều."
+source = "Phần lớn nước trên Trái Đất là nước mặn của đại dương. USGS, Saline Water and Salinity: https://www.usgs.gov/water-science-school/science/saline-water-and-salinity"
+
+[[question]]
+id = "freshwater_ice"
+text = "Phần lớn nước ngọt trên Trái Đất đang nằm ở đâu?"
+choices = ["Trong sông hồ", "Băng và sông băng"]
+answer = 1
+explain = "Phần lớn nước ngọt đang đóng băng ở hai cực và núi cao á!"
+source = "Chỏm băng và sông băng giữ phần lớn nước ngọt của Trái Đất. USGS, Ice, Snow, and Glaciers and the Water Cycle: https://www.usgs.gov/water-science-school/science/ice-snow-and-glaciers-and-water-cycle ; National Geographic: https://www.nationalgeographic.org/article/freshwater-resources"
+level = 3
+
+[[question]]
+id = "why_sea_salty"
+text = "Vì sao nước biển lại mặn vậy ta?"
+choices = ["Có muối hòa tan", "Cá khóc nhiều quá"]
+answer = 0
+explain = "Mưa hòa tan khoáng chất trong đất đá, sông chở ra biển á."
+source = "Mưa hòa tan khoáng chất từ đá trên đất liền, sông mang ra biển. NOAA Ocean Service: https://oceanservice.noaa.gov/facts/whysalty.html ; USGS: https://www.usgs.gov/water-science-school/science/why-ocean-salty"
+
+[[question]]
+id = "rain_drops_heavy"
+text = "Khi nào giọt nước trong mây rơi xuống thành mưa?"
+choices = ["Khi đủ to và nặng", "Khi mây va nhau"]
+answer = 0
+explain = "Giọt li ti nhập lại thành giọt to, nặng quá là rơi nè!"
+source = "Giọt mây va chạm, nhập lại; đủ nặng thì rơi thành mưa. USGS, Precipitation and the Water Cycle: https://www.usgs.gov/water-science-school/science/precipitation-and-water-cycle"
+
+[[question]]
+id = "rainbow"
+text = "Cầu vồng hiện ra nhờ nắng chiếu qua thứ gì nè?"
+choices = ["Hạt bụi", "Giọt nước mưa"]
+answer = 1
+explain = "Nắng đi qua giọt mưa thì tách ra đủ màu. Đẹp ghê ha!"
+source = "Ánh nắng khúc xạ và phản xạ trong giọt mưa tạo cầu vồng. NOAA SciJinks: https://scijinks.gov/rainbow ; USGS, Rainbows: https://www.usgs.gov/special-topics/water-science-school/science/rainbows-water-and-light"
+
+[[question]]
+id = "raindrop_shape"
+text = "Giọt mưa nhỏ đang rơi thì có hình gì vậy {ten}?"
+choices = ["Có đuôi nhọn", "Tròn xoe"]
+answer = 1
+explain = "Giọt mưa nhỏ tròn xoe, hông có đuôi nhọn như trong tranh vẽ."
+source = "Giọt mưa nhỏ (bán kính dưới 1 mm) có dạng cầu, giọt lớn dẹt như ổ bánh hamburger, không có dạng giọt lệ. USGS, Raindrops are Different Shapes: https://www.usgs.gov/water-science-school/science/are-raindrops-shaped-teardrops ; NASA GPM: https://gpm.nasa.gov/resources/students-and-educators/the-shape-of-a-raindrop"
+level = 3
+
+[[question]]
+id = "fog_low_cloud"
+text = "Sương mù với mây khác nhau ở điểm nào?"
+choices = ["Chỉ khác độ cao", "Làm từ chất khác"]
+answer = 0
+explain = "Sương mù là mây nằm sát đất. Đi trong đó như đi trên mây!"
+source = "Sương mù là mây hình thành sát mặt đất, cùng là các giọt nước li ti; khác nhau ở độ cao. NOAA SciJinks: https://scijinks.gov/about/k-12-education/atmosphere/whats-the-difference-between-fog-and-clouds ; Met Office: https://weather.metoffice.gov.uk/learn-about/weather/types-of-weather/fog"
+
+[[question]]
+id = "snowflake_arms"
+text = "Bông tuyết hình ngôi sao thường có mấy cánh?"
+choices = ["Sáu cánh", "Năm cánh"]
+answer = 0
+explain = "Tinh thể băng hình lục giác nên bông tuyết có sáu cánh nha."
+source = "Phân tử nước kết thành mạng tinh thể vòng lục giác nên bông tuyết có đối xứng sáu cánh. University at Buffalo: https://www.buffalo.edu/ubnow/stories/2018/01/benedict-snowflakes.html ; Met Office: https://weather.metoffice.gov.uk/learn-about/weather/types-of-weather/snow/snowflake"
+
+[[question]]
+id = "river_downhill"
+text = "Nước sông chảy từ đâu tới đâu hen?"
+choices = ["Cao xuống thấp", "Thấp lên cao"]
+answer = 0
+explain = "Trọng lực kéo nước từ chỗ cao xuống thấp, rồi về biển!"
+source = "Sông hình thành do trọng lực kéo nước từ chỗ cao xuống chỗ thấp, về phía đại dương. USGS, Rivers, Streams, and Creeks: https://www.usgs.gov/water-science-school/science/rivers-streams-and-creeks"
+
+[[question]]
+id = "sun_drives_cycle"
+text = "Ai làm nước bay hơi lên trời để thành mây nè?"
+choices = ["Mặt Trời", "Mặt Trăng"]
+answer = 0
+explain = "Mặt Trời sưởi ấm cho nước bay hơi, rồi hơi nước thành mây."
+source = "Mặt Trời cung cấp năng lượng cho sự bay hơi, vận hành vòng tuần hoàn nước. USGS, The Sun and the Water Cycle: https://www.usgs.gov/water-science-school/science/sun-and-water-cycle"
+
+[[question]]
+id = "plant_transpiration"
+text = "Cây xanh có nhả hơi nước ra qua lá hông?"
+choices = ["Hông có đâu", "Có nha"]
+answer = 1
+explain = "Rễ hút nước lên, lá nhả hơi nước ra. Cây trong chậu y chang!"
+source = "Thoát hơi nước: rễ hút nước, lá nhả hơi nước qua khí khổng. USGS, Evapotranspiration and the Water Cycle: https://www.usgs.gov/water-science-school/science/evapotranspiration-and-water-cycle"
+
+[[question]]
+id = "boiling_altitude"
+text = "Trên núi cao, nước sôi ở nhiệt độ thấp hay cao hơn?"
+choices = ["Thấp hơn", "Cao hơn"]
+answer = 0
+explain = "Lên cao không khí loãng, nước sôi chưa tới 100 độ C đâu!"
+source = "Áp suất khí quyển giảm theo độ cao nên điểm sôi của nước giảm. LibreTexts Chemistry, Boiling: https://chem.libretexts.org/Bookshelves/Introductory_Chemistry/Introductory_Chemistry_(CK-12)/13%3A_States_of_Matter/13.09%3A_Boiling ; Pew Research: https://www.pewresearch.org/short-reads/2015/09/14/does-waters-boiling-point-change-with-altitude-americans-arent-sure/"
+level = 3
+
+[[question]]
+id = "sugar_dissolves"
+text = "Bỏ muỗng đường vào ly nước rồi khuấy, đường đi đâu?"
+choices = ["Biến mất luôn", "Tan vào nước"]
+answer = 1
+explain = "Nước hòa tan được rất nhiều thứ, đường cũng tan vào luôn!"
+source = "Nước hòa tan nhiều chất hơn mọi chất lỏng khác; đường tan trong nước. USGS, Water, the Universal Solvent: https://www.usgs.gov/water-science-school/science/water-universal-solvent ; Purdue: https://chemed.chem.purdue.edu/genchem/topicreview/bp/ch18/soluble.php"
+
+[[question]]
+id = "groundwater"
+text = "Sâu dưới lòng đất có nước hông {ten}?"
+choices = ["Có, nước ngầm", "Hông có đâu"]
+answer = 0
+explain = "Nước mưa thấm xuống, nằm trong khe đất đá gọi là nước ngầm."
+source = "Nước ngầm nằm trong lỗ rỗng và khe nứt của đất đá, được mưa bổ sung. USGS, Aquifers and Groundwater: https://www.usgs.gov/water-science-school/science/aquifers-and-groundwater"
+
+[[question]]
+id = "hail_storm"
+text = "Mưa đá thường đi kèm với loại mưa nào?"
+choices = ["Mưa phùn", "Mưa giông"]
+answer = 1
+explain = "Gió trong mây giông cuốn giọt mưa lên cao, đông thành đá."
+source = "Mưa đá hình thành khi luồng gió đi lên trong mây giông cuốn giọt mưa lên vùng rất lạnh và đóng băng; mây vũ tích (mây giông) là loại mây duy nhất tạo mưa đá, còn mưa phùn rơi từ mây tầng thấp. NOAA NSSL: https://www.nssl.noaa.gov/education/svrwx101/hail/ ; Met Office, Cumulonimbus: https://www.metoffice.gov.uk/learning/clouds/low-level-clouds/cumulonimbus"
+
+[[question]]
+id = "seawater_freezes_colder"
+text = "Nước biển đóng băng dễ hơn hay khó hơn nước ngọt?"
+choices = ["Khó hơn", "Dễ hơn"]
+answer = 0
+explain = "Có muối nên nước biển phải lạnh hơn mới chịu đóng băng á!"
+source = "Muối làm hạ điểm đông đặc, nước biển đông ở nhiệt độ thấp hơn nước ngọt. NOAA Ocean Service: https://oceanservice.noaa.gov/facts/oceanfreeze.html"
+level = 3
+
+[[question]]
+id = "boiling_bubbles"
+text = "Bong bóng sủi lên khi nước sôi chứa gì bên trong?"
+choices = ["Không khí", "Hơi nước"]
+answer = 1
+explain = "Lúc sôi, nước hóa hơi trong nồi nên sủi bọt lục bục ghê."
+source = "Bọt khí khi nước sôi gần như toàn là hơi nước. UIUC Ask a Physicist: https://van.physics.illinois.edu/ask/listing/29573 ; https://van.physics.illinois.edu/ask/listing/1436"
+level = 3
+
+[[question]]
+id = "ocean_evaporation"
+text = "Phần lớn hơi nước bay lên trời đến từ đâu?"
+choices = ["Ao hồ quanh nhà", "Biển và đại dương"]
+answer = 1
+explain = "Biển rộng nên bay hơi nhiều nhất."
+source = "Đại dương cung cấp phần lớn lượng nước bốc hơi trong vòng tuần hoàn. USGS, Oceans and Seas and the Water Cycle: https://www.usgs.gov/water-science-school/science/oceans-and-seas-and-water-cycle"
+level = 3
+
+[[question]]
+id = "water_molecule"
+text = "Một phân tử nước có mấy nguyên tử hydro nè?"
+choices = ["Hai", "Một"]
+answer = 0
+explain = "H2O là hai hydro với một oxy nắm tay nhau. Dễ thương ha!"
+source = "Phân tử nước H2O gồm hai nguyên tử hydro và một nguyên tử oxy. Penn State EARTH 111: https://courses.ems.psu.edu/earth111/node/838"
+level = 3
+
+[[question]]
+id = "clothes_dry"
+text = "Áo phơi khô rồi thì nước trong áo đi đâu?"
+choices = ["Thấm vào sợi vải", "Thành hơi nước"]
+answer = 1
+explain = "Nước trong áo bay hơi vào không khí. Nghe mà tui run (>_<)"
+source = "Quần áo ướt khô do nước bay hơi vào không khí. Michigan State University Extension: https://www.canr.msu.edu/news/where-does-water-go-when-we-hang-wet-clothes-to-dry"

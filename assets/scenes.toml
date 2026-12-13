@@ -1,0 +1,1209 @@
+# Cảnh nhiều bước, nhiều nhân vật. Nhúng vào exe (include_str!).
+# Schema, danh sách action và effect: docs/arch/architecture.md § Show/director/scene contract và § Data schemas.
+#
+# [[scene]]
+# id = "..."                      # duy nhất
+# cast = ["giot", "tra_sua"]      # mọi diễn viên dùng trong cảnh (người nói phải nằm trong cast)
+# advance = "timed"               # timed (mặc định): bước không nút tự sang sau thời gian đọc
+#                                 # click: chờ người dùng bấm vào bong bóng (bắt buộc cho chương truyện)
+#
+# [[scene.step]]
+# id = "..."                      # duy nhất trong cảnh; không được đặt là "end"
+# speaker = "giot"                # người nói và/hoặc người làm hành động
+# text = "..."                    # câu cố định (<= 60 ký tự)  HOẶC
+# ctx = "remind"                  # bốc một câu trong dialogue.toml theo ngữ cảnh cho speaker
+# action = "enter"                # danh sách đóng; "gift" tặng phần quà của chính cảnh đó (rewards của chương / quà kỷ niệm)
+# expr = "happy"                  # biểu cảm của speaker trong bước này
+# choices = [ { label = "Uống rồi!", effect = "drink", next = "end" } ]   # 0..3 nút, label <= 20 ký tự
+# next = "..."                    # bước kế khi không có nút (mặc định: bước tiếp theo trong file; "end" = kết thúc)
+# skip_if = "title_set"           # bỏ qua bước này khi đã biết cách xưng hô
+# hold_ms = 1500                  # thời lượng bước im lặng (không có text/ctx)
+
+[[scene]]
+id = "tra_sua_visit"
+cast = ["tra_sua", "giot"]
+
+[[scene.step]]
+id = "invite"
+speaker = "tra_sua"
+action = "enter"
+ctx = "tea_invite"
+expr = "smug"
+choices = [
+    { label = "Uống Trà Sữa", next = "tea_won", effect = "tea_chosen" },
+    { label = "Đuổi đi", next = "chase" },
+]
+
+[[scene.step]]
+id = "tea_won"
+speaker = "tra_sua"
+ctx = "tea_win"
+expr = "smug"
+
+[[scene.step]]
+id = "tea_leaves"
+speaker = "tra_sua"
+action = "exit"
+hold_ms = 1200
+
+[[scene.step]]
+id = "jealous"
+speaker = "giot"
+action = "enter"
+ctx = "tea_jealous"
+expr = "jealous"
+choices = [
+    { label = "Uống rồi!", effect = "drink", next = "end" },
+    { label = "Lát nữa", effect = "later", next = "end" },
+]
+
+[[scene.step]]
+id = "chase"
+speaker = "giot"
+action = "chase"
+expr = "determined"
+text = "Đứng lại đó Trà Sữa!!"
+
+[[scene.step]]
+id = "flee"
+speaker = "tra_sua"
+action = "exit"
+ctx = "tea_flee"
+expr = "panicked"
+
+[[scene.step]]
+id = "pant"
+speaker = "giot"
+action = "pant"
+ctx = "tea_chased"
+expr = "happy"
+choices = [
+    { label = "Uống rồi!", effect = "drink", next = "end" },
+    { label = "Lát nữa", effect = "later", next = "end" },
+]
+
+[[scene]]
+id = "make_up"
+cast = ["giot"]
+
+[[scene.step]]
+id = "soften"
+speaker = "giot"
+ctx = "make_up"
+expr = "shy"
+
+[[scene.step]]
+id = "hop"
+speaker = "giot"
+action = "jump"
+expr = "elated"
+text = "Hết giận rồi nè! Hihi (^_^)"
+
+# "Hành trình về biển": lời thoại 9 chương (story_0..story_8); siêu dữ liệu chương nằm trong story.toml.
+
+[[scene]]
+id = "story_0"
+cast = ["giot"]
+advance = "click"
+
+[[scene.step]]
+id = "hello"
+speaker = "giot"
+action = "enter"
+expr = "shy"
+text = "Ơ... xin chào. Tui là Giọt, một giọt nước nhỏ xíu nè."
+
+[[scene.step]]
+id = "ask"
+speaker = "giot"
+expr = "curious"
+text = "Mà tui nên gọi bạn là gì cho phải ha?"
+skip_if = "title_set"
+next = "greet"
+choices = [
+    { label = "Bạn", next = "greet", effect = { set_title = "bạn" } },
+    { label = "Cậu", next = "greet", effect = { set_title = "cậu" } },
+    { label = "Gọi kiểu khác", next = "ask_more" },
+]
+
+[[scene.step]]
+id = "ask_more"
+speaker = "giot"
+expr = "shy"
+text = "Dạ... vậy gọi kiểu oai hơn chút ha?"
+choices = [
+    { label = "Sếp", next = "greet", effect = { set_title = "sếp" } },
+    { label = "Đại ca", next = "greet", effect = { set_title = "đại ca" } },
+    { label = "Quay lại", next = "ask" },
+]
+
+[[scene.step]]
+id = "greet"
+speaker = "giot"
+expr = "happy"
+text = "Rất vui được gặp {ten} nha (*^_^*)"
+
+[[scene.step]]
+id = "pot"
+speaker = "giot"
+action = "show_garden"
+
+[[scene.step]]
+id = "seed"
+speaker = "giot"
+action = "plant_seed"
+expr = "happy"
+text = "Mình trồng chung một cái cây nha!"
+
+[[scene.step]]
+id = "promise"
+speaker = "giot"
+expr = "elated"
+text = "Mỗi ly {ten} uống là tui tưới một lần."
+
+[[scene]]
+id = "story_1"
+cast = ["giot"]
+advance = "click"
+
+[[scene.step]]
+id = "intro"
+speaker = "giot"
+action = "enter"
+expr = "shy"
+text = "Hôm nay tui kể {ten} nghe chuyện của tui nha."
+
+[[scene.step]]
+id = "glass"
+speaker = "giot"
+expr = "neutral"
+text = "Hồi đó có người rót một ly nước lúc 8 giờ sáng."
+
+[[scene.step]]
+id = "forgotten"
+speaker = "giot"
+expr = "sad"
+text = "Rồi ly nước bị bỏ quên cạnh bàn phím tới tận chiều."
+
+[[scene.step]]
+id = "last_drop"
+speaker = "giot"
+expr = "withered"
+text = "Tui là giọt cuối cùng còn đọng trên thành ly đó."
+
+[[scene.step]]
+id = "wake"
+speaker = "giot"
+expr = "startled"
+text = "Sắp bay hơi, tui lăn vô khe bàn phím rồi tỉnh dậy trong này!"
+
+[[scene.step]]
+id = "mission"
+speaker = "giot"
+action = "jump"
+expr = "determined"
+text = "Từ đó tui tự hứa: hông để ai bị khô như cái ly năm ấy."
+
+[[scene]]
+id = "story_2"
+cast = ["giot"]
+advance = "click"
+
+[[scene.step]]
+id = "set_out"
+speaker = "giot"
+action = "enter"
+expr = "curious"
+text = "Hôm nay tui đi thám hiểm màn hình của {ten} nha!"
+
+[[scene.step]]
+id = "explore"
+speaker = "giot"
+action = "explore"
+expr = "curious"
+text = "Góc đằng kia có gì ta... ủa, cái gì to đùng vậy?"
+
+[[scene.step]]
+id = "bin"
+speaker = "giot"
+action = "tremble"
+expr = "panicked"
+text = "Thùng Rác! Lỡ nó nuốt tui luôn thì sao (>_<)"
+
+[[scene.step]]
+id = "cursor"
+speaker = "giot"
+action = "look_around"
+expr = "startled"
+text = "Ơ, Con Trỏ! Nãy giờ đứng gần tui hả? Đập tay hông?"
+
+[[scene.step]]
+id = "bep"
+speaker = "giot"
+action = "high_five"
+expr = "elated"
+text = "Bép! Con Trỏ là người bạn đầu tiên của tui đó!"
+
+[[scene.step]]
+id = "brave"
+speaker = "giot"
+expr = "happy"
+text = "Có bạn rồi, tui bớt sợ Thùng Rác... chút xíu à (^_^)"
+
+[[scene]]
+id = "story_3"
+cast = ["giot", "may_me"]
+advance = "click"
+
+[[scene.step]]
+id = "mom_coming"
+speaker = "giot"
+action = "enter"
+expr = "elated"
+text = "{ten} ơi, mẹ tui ghé chơi nè! Mây Mẹ đó!"
+
+[[scene.step]]
+id = "mom_hello"
+speaker = "may_me"
+action = "enter"
+expr = "blissful"
+text = "Chào {ten}... cảm ơn đã chăm bé Giọt giùm Mẹ nha."
+
+[[scene.step]]
+id = "cloud"
+speaker = "may_me"
+expr = "blissful"
+text = "Ngày xửa ngày xưa... con ngủ trong lòng Mẹ, trên mây."
+
+[[scene.step]]
+id = "rain"
+speaker = "may_me"
+action = "rain"
+expr = "blissful"
+text = "Rồi trời đổ mưa... con rơi xuống, theo dòng sông đi xa."
+
+[[scene.step]]
+id = "plant"
+speaker = "giot"
+expr = "elated"
+text = "Tui trôi qua nhà máy nước, được lọc sạch bong luôn!"
+
+[[scene.step]]
+id = "glass"
+speaker = "giot"
+expr = "happy"
+text = "Rồi tui vô một cái ly... đoạn sau {ten} biết rồi đó!"
+
+[[scene.step]]
+id = "mom_leaves"
+speaker = "may_me"
+action = "exit"
+
+[[scene]]
+id = "story_4"
+cast = ["giot"]
+advance = "click"
+
+[[scene.step]]
+id = "eyes_closed"
+speaker = "giot"
+action = "enter"
+expr = "shy"
+text = "Ê {ten}, nhắm mắt lại chút coi... hông được hé nha!"
+
+[[scene.step]]
+id = "noticed"
+speaker = "giot"
+expr = "happy"
+text = "Dạo này {ten} uống nước đều ghê, tui để ý hết á."
+
+[[scene.step]]
+id = "star"
+speaker = "giot"
+action = "gift"
+expr = "elated"
+text = "Tèn ten! Ngôi sao nước, quà tặng {ten} nè (^o^)/"
+
+[[scene.step]]
+id = "keep_it"
+speaker = "giot"
+expr = "laughing"
+text = "Mà tui đội giữ giùm nha, hợp với tui quá trời, hehe."
+
+[[scene.step]]
+id = "thanks"
+speaker = "giot"
+expr = "blissful"
+text = "Cảm ơn {ten} đã chịu khó uống nước cùng tui nha!"
+
+[[scene]]
+id = "story_5"
+cast = ["giot"]
+advance = "click"
+
+[[scene.step]]
+id = "confide"
+speaker = "giot"
+action = "enter"
+expr = "shy"
+text = "{ten} nè... cho tui tâm sự chút xíu nha?"
+
+[[scene.step]]
+id = "fear"
+speaker = "giot"
+expr = "sad"
+text = "Tui sợ nắng, sợ Thùng Rác... mà sợ nhất là bị quên."
+
+[[scene.step]]
+id = "ask"
+speaker = "giot"
+expr = "pleading"
+text = "Như cái ly năm ấy đó. {ten} sẽ hông quên tui ha?"
+choices = [
+    { label = "Không quên Giọt đâu!", next = "cry" },
+    { label = "Hứa luôn!", next = "pinky" },
+]
+
+[[scene.step]]
+id = "pinky"
+speaker = "giot"
+expr = "moved"
+text = "Hứa thiệt hả? Vậy mình ngoéo tay nha..."
+
+[[scene.step]]
+id = "cry"
+speaker = "giot"
+action = "cry"
+expr = "moved"
+text = "Hu hu... tui cảm động quá, khóc ra... nước luôn (T_T)"
+
+[[scene.step]]
+id = "smile"
+speaker = "giot"
+expr = "laughing"
+text = "Hehe, tui vốn là nước mà. Giờ tui hết sợ rồi đó!"
+
+[[scene]]
+id = "story_6"
+cast = ["giot"]
+advance = "click"
+
+[[scene.step]]
+id = "secret"
+speaker = "giot"
+action = "enter"
+expr = "shy"
+text = "{ten} nè, tui có một ước mơ chưa kể ai nghe hết."
+
+[[scene.step]]
+id = "sea"
+speaker = "giot"
+expr = "blissful"
+text = "Tui mơ được thấy biển một lần. Nghe nói toàn là nước á!"
+
+[[scene.step]]
+id = "ask"
+speaker = "giot"
+expr = "curious"
+text = "Nếu tui đi vài bữa, {ten} có tự nhớ uống nước hông?"
+choices = [
+    { label = "Nhớ chứ, yên tâm!", next = "sure" },
+    { label = "Chắc là có...", next = "unsure" },
+    { label = "Sẽ nhớ Giọt lắm", next = "miss" },
+]
+
+[[scene.step]]
+id = "sure"
+speaker = "giot"
+expr = "elated"
+text = "Giỏi ghê! Vậy tui yên tâm mơ tiếp rồi (^_^)"
+next = "end"
+
+[[scene.step]]
+id = "unsure"
+speaker = "giot"
+expr = "laughing"
+text = "Hehe, hông sao. Tui sẽ tìm cách nhắc {ten} mà!"
+next = "end"
+
+[[scene.step]]
+id = "miss"
+speaker = "giot"
+expr = "moved"
+text = "Tui cũng sẽ nhớ {ten} lắm... mà mới mơ thôi, hehe."
+
+[[scene]]
+id = "story_7"
+cast = ["cuc_da"]
+advance = "click"
+
+[[scene.step]]
+id = "hello"
+speaker = "cuc_da"
+action = "enter"
+expr = "neutral"
+text = "Chào {ten}."
+
+[[scene.step]]
+id = "news"
+speaker = "cuc_da"
+expr = "neutral"
+text = "Giọt. Đi biển."
+
+[[scene.step]]
+id = "card"
+speaker = "cuc_da"
+action = "show_postcard"
+expr = "neutral"
+text = "Bưu thiếp. Của Giọt."
+
+[[scene.step]]
+id = "garden"
+speaker = "cuc_da"
+action = "show_garden"
+expr = "determined"
+text = "Vườn. Tui trông."
+
+[[scene.step]]
+id = "remind"
+speaker = "cuc_da"
+expr = "neutral"
+text = "Giọt dặn. Uống đi."
+choices = [
+    { label = "Uống rồi!", effect = "drink", next = "end" },
+    { label = "Lát nữa", effect = "later", next = "end" },
+]
+
+[[scene]]
+id = "story_8"
+cast = ["giot"]
+advance = "click"
+
+[[scene.step]]
+id = "back"
+speaker = "giot"
+action = "enter"
+expr = "elated"
+text = "{ten} ơi! Tui về rồi nè!! (^o^)/"
+
+[[scene.step]]
+id = "sea"
+speaker = "giot"
+expr = "happy"
+text = "Biển rộng mênh mông, sóng vỗ ì oạp, toàn nước là nước!"
+
+[[scene.step]]
+id = "shell"
+speaker = "giot"
+action = "gift"
+expr = "elated"
+text = "Tui nhặt được vỏ sò nè, đội lên xinh hông?"
+
+[[scene.step]]
+id = "letter"
+speaker = "giot"
+expr = "curious"
+text = "Tui có gửi bưu thiếp cho {ten} nè, viết nắn nót lắm á!"
+
+[[scene.step]]
+id = "hug"
+speaker = "giot"
+action = "hug"
+expr = "moved"
+text = "Con Trỏ ra đón tui hả? Nhớ quá trời, ôm cái coi!"
+
+[[scene.step]]
+id = "home"
+speaker = "giot"
+expr = "blissful"
+text = "Biển đẹp lắm, nhưng ở đây có {ten}."
+
+# Cảnh: Cục Đá ghé chơi, hỏi thăm buổi sáng, thu hoạch, Giọt hàng xóm sang chơi, lên cấp, ngày kỷ niệm.
+
+[[scene]]
+id = "cuc_da_visit"
+cast = ["giot", "cuc_da"]
+
+[[scene.step]]
+id = "notice"
+speaker = "giot"
+action = "look_around"
+expr = "curious"
+
+[[scene.step]]
+id = "arrive"
+speaker = "cuc_da"
+action = "enter"
+ctx = "ice_arrive"
+
+[[scene.step]]
+id = "greet"
+speaker = "giot"
+action = "jump"
+ctx = "ice_arrive"
+expr = "elated"
+
+[[scene.step]]
+id = "sit_ice"
+speaker = "cuc_da"
+action = "sit"
+ctx = "ice_idle"
+
+[[scene.step]]
+id = "sit_giot"
+speaker = "giot"
+action = "sit"
+ctx = "ice_idle"
+expr = "blissful"
+
+[[scene.step]]
+id = "nudge"
+speaker = "cuc_da"
+ctx = "remind"
+
+[[scene.step]]
+id = "melt"
+speaker = "cuc_da"
+action = "melt"
+
+[[scene.step]]
+id = "melting"
+speaker = "cuc_da"
+ctx = "ice_leave"
+
+[[scene.step]]
+id = "worry"
+speaker = "giot"
+expr = "startled"
+text = "Ơ, em tan ra rồi kìa! Mau về ngăn đá đi em~"
+
+[[scene.step]]
+id = "bye"
+speaker = "cuc_da"
+action = "exit"
+text = "Đi đây."
+
+[[scene.step]]
+id = "wave"
+speaker = "giot"
+action = "wave"
+expr = "happy"
+
+[[scene]]
+id = "morning_ask"
+cast = ["giot"]
+
+[[scene.step]]
+id = "ask"
+speaker = "giot"
+ctx = "morning_ask"
+expr = "curious"
+choices = [
+    { label = "Tuyệt!", effect = { feeling = "great" }, next = "reply_great" },
+    { label = "Bình thường", effect = { feeling = "okay" }, next = "reply_okay" },
+    { label = "Mệt quá", effect = { feeling = "tired" }, next = "reply_tired" },
+]
+
+[[scene.step]]
+id = "reply_great"
+speaker = "giot"
+action = "jump"
+ctx = "morning_reply"
+expr = "elated"
+next = "end"
+
+[[scene.step]]
+id = "reply_okay"
+speaker = "giot"
+ctx = "morning_reply"
+expr = "happy"
+next = "end"
+
+[[scene.step]]
+id = "reply_tired"
+speaker = "giot"
+action = "hug"
+ctx = "morning_reply"
+expr = "blissful"
+
+[[scene]]
+id = "harvest"
+cast = ["giot"]
+
+[[scene.step]]
+id = "pot"
+speaker = "giot"
+action = "show_garden"
+
+[[scene.step]]
+id = "pick"
+speaker = "giot"
+action = "harvest"
+ctx = "garden_harvest"
+expr = "elated"
+
+[[scene.step]]
+id = "sow"
+speaker = "giot"
+action = "plant_seed"
+expr = "curious"
+text = "Gieo hạt mới nè! {ten} đoán coi là cây gì?"
+
+[[scene.step]]
+id = "intro"
+speaker = "giot"
+ctx = "plant_intro"
+expr = "happy"
+
+[[scene]]
+id = "visit"
+cast = ["giot", "visitor"]
+
+[[scene.step]]
+id = "greet"
+speaker = "giot"
+action = "enter"
+ctx = "visit_greet"
+expr = "elated"
+
+[[scene.step]]
+id = "report"
+speaker = "visitor"
+action = "enter"
+ctx = "visit"
+
+[[scene.step]]
+id = "five"
+speaker = "giot"
+action = "high_five"
+expr = "laughing"
+
+[[scene.step]]
+id = "bye_guest"
+speaker = "visitor"
+action = "wave"
+ctx = "visit_bye"
+
+[[scene.step]]
+id = "bye_host"
+speaker = "giot"
+action = "wave"
+ctx = "visit_bye"
+expr = "happy"
+
+[[scene.step]]
+id = "leave"
+speaker = "visitor"
+action = "exit"
+
+[[scene]]
+id = "level_up_2"
+cast = ["giot"]
+
+[[scene.step]]
+id = "peek"
+speaker = "giot"
+action = "enter"
+expr = "shy"
+text = "Ừm... {ten} ơi, tui có chuyện muốn nói nè."
+
+[[scene.step]]
+id = "news"
+speaker = "giot"
+action = "jump"
+expr = "elated"
+text = "Tụi mình hết là người lạ rồi á! (^o^)/"
+
+[[scene.step]]
+id = "perk"
+speaker = "giot"
+expr = "laughing"
+text = "Quen rồi thì tui được dỗi chút xíu hen? Hihi"
+
+[[scene.step]]
+id = "toast"
+speaker = "giot"
+expr = "happy"
+text = "Mừng quen nhau, mình cụng ly nước nha!"
+choices = [
+    { label = "Uống rồi!", effect = "drink", next = "end" },
+    { label = "Lát nữa", effect = "later", next = "end" },
+]
+
+[[scene]]
+id = "level_up_3"
+cast = ["giot"]
+
+[[scene.step]]
+id = "call"
+speaker = "giot"
+action = "enter"
+expr = "elated"
+text = "{ten} ơi {ten}! Tin vui nè, nghe hông?"
+
+[[scene.step]]
+id = "best_friends"
+speaker = "giot"
+action = "jump"
+expr = "laughing"
+text = "Từ giờ mình là bạn thân rồi ha!"
+
+[[scene.step]]
+id = "hug"
+speaker = "giot"
+action = "hug"
+expr = "blissful"
+text = "Bạn thân thì phải ôm một cái chớ! Hehe"
+
+[[scene.step]]
+id = "playground"
+speaker = "giot"
+expr = "smug"
+text = "Cửa sổ của {ten} giờ là sân chơi của tui nha~"
+
+[[scene.step]]
+id = "toast"
+speaker = "giot"
+expr = "happy"
+text = "Bạn thân ơi, cạn một ly nước với tui nha!"
+choices = [
+    { label = "Uống rồi!", effect = "drink", next = "end" },
+    { label = "Lát nữa", effect = "later", next = "end" },
+]
+
+[[scene]]
+id = "level_up_4"
+cast = ["giot"]
+
+[[scene.step]]
+id = "confide"
+speaker = "giot"
+action = "enter"
+expr = "shy"
+text = "Tui nói cái này hơi sến, {ten} đừng cười nha..."
+
+[[scene.step]]
+id = "days"
+speaker = "giot"
+expr = "happy"
+text = "Mình quen nhau {so_ngay} ngày rồi đó, nhanh ghê."
+
+[[scene.step]]
+id = "soulmate"
+speaker = "giot"
+action = "cry"
+expr = "moved"
+text = "Giờ {ten} là tri kỷ của tui rồi... (T_T)"
+
+[[scene.step]]
+id = "hug"
+speaker = "giot"
+action = "hug"
+expr = "blissful"
+text = "Có {ten} rồi, tui thấy ấm lòng ghê."
+
+[[scene.step]]
+id = "toast"
+speaker = "giot"
+expr = "happy"
+text = "Tri kỷ ơi, nâng ly nước mừng tụi mình nha!"
+choices = [
+    { label = "Uống rồi!", effect = "drink", next = "end" },
+    { label = "Lát nữa", effect = "later", next = "end" },
+]
+
+[[scene]]
+id = "anniversary_7_solo"
+cast = ["giot"]
+
+[[scene.step]]
+id = "open"
+speaker = "giot"
+action = "enter"
+expr = "happy"
+text = "{ten} ơi, mình quen nhau được một tuần rồi á!"
+
+[[scene.step]]
+id = "cheer"
+speaker = "giot"
+action = "jump"
+expr = "elated"
+text = "Mừng quá, tui nhảy tưng tưng ăn mừng luôn nè!"
+
+[[scene.step]]
+id = "gift"
+speaker = "giot"
+action = "gift"
+expr = "elated"
+text = "Ơ, quà kỷ niệm của mình nè! Lấp lánh quá trời!"
+
+[[scene.step]]
+id = "toast"
+speaker = "giot"
+expr = "happy"
+text = "{ten} uống ly nước mừng với tui nha?"
+choices = [
+    { label = "Uống rồi!", effect = "drink", next = "end" },
+    { label = "Lát nữa", effect = "later", next = "end" },
+]
+
+[[scene]]
+id = "anniversary_7"
+cast = ["giot", "may_me"]
+
+[[scene.step]]
+id = "open"
+speaker = "giot"
+action = "enter"
+expr = "happy"
+text = "{ten} ơi, mình quen nhau được một tuần rồi á!"
+
+[[scene.step]]
+id = "mom_in"
+speaker = "may_me"
+action = "enter"
+ctx = "cloud_arrive"
+
+[[scene.step]]
+id = "hi_mom"
+speaker = "giot"
+action = "jump"
+ctx = "cloud_arrive"
+expr = "elated"
+
+[[scene.step]]
+id = "rain"
+speaker = "may_me"
+action = "rain"
+
+[[scene.step]]
+id = "thanks"
+speaker = "may_me"
+ctx = "cloud_thanks"
+
+[[scene.step]]
+id = "gift"
+speaker = "giot"
+action = "gift"
+expr = "elated"
+text = "Mẹ cho con quà hả? Đẹp quá trời luôn!"
+
+[[scene.step]]
+id = "mom_out"
+speaker = "may_me"
+action = "exit"
+ctx = "cloud_leave"
+
+[[scene.step]]
+id = "bye_mom"
+speaker = "giot"
+action = "wave"
+ctx = "cloud_leave"
+expr = "happy"
+
+[[scene.step]]
+id = "toast"
+speaker = "giot"
+expr = "happy"
+text = "Có quà mới vui ghê! {ten} uống ly nước mừng nha?"
+choices = [
+    { label = "Uống rồi!", effect = "drink", next = "end" },
+    { label = "Lát nữa", effect = "later", next = "end" },
+]
+
+[[scene]]
+id = "anniversary_30_solo"
+cast = ["giot"]
+
+[[scene.step]]
+id = "open"
+speaker = "giot"
+action = "enter"
+expr = "elated"
+text = "{ten} biết hông? Mình quen nhau được một tháng rồi!"
+
+[[scene.step]]
+id = "cheer"
+speaker = "giot"
+action = "jump"
+expr = "elated"
+text = "Một tháng luôn đó! Tui vui tới nhảy tưng tưng nè!"
+
+[[scene.step]]
+id = "gift"
+speaker = "giot"
+action = "gift"
+expr = "elated"
+text = "Quà kỷ niệm của mình nè! Tui thích lắm luôn á!"
+
+[[scene.step]]
+id = "toast"
+speaker = "giot"
+expr = "happy"
+text = "Mừng một tháng, mình làm ly nước nha {ten}!"
+choices = [
+    { label = "Uống rồi!", effect = "drink", next = "end" },
+    { label = "Lát nữa", effect = "later", next = "end" },
+]
+
+[[scene]]
+id = "anniversary_30"
+cast = ["giot", "may_me"]
+
+[[scene.step]]
+id = "open"
+speaker = "giot"
+action = "enter"
+expr = "elated"
+text = "{ten} biết hông? Mình quen nhau được một tháng rồi!"
+
+[[scene.step]]
+id = "mom_in"
+speaker = "may_me"
+action = "enter"
+ctx = "cloud_arrive"
+
+[[scene.step]]
+id = "hi_mom"
+speaker = "giot"
+action = "jump"
+ctx = "cloud_arrive"
+expr = "elated"
+
+[[scene.step]]
+id = "rain"
+speaker = "may_me"
+action = "rain"
+
+[[scene.step]]
+id = "thanks"
+speaker = "may_me"
+ctx = "cloud_thanks"
+
+[[scene.step]]
+id = "gift"
+speaker = "giot"
+action = "gift"
+expr = "elated"
+text = "Quà nữa hả Mẹ? Con thích lắm luôn á!"
+
+[[scene.step]]
+id = "mom_out"
+speaker = "may_me"
+action = "exit"
+ctx = "cloud_leave"
+
+[[scene.step]]
+id = "bye_mom"
+speaker = "giot"
+action = "wave"
+ctx = "cloud_leave"
+expr = "happy"
+
+[[scene.step]]
+id = "toast"
+speaker = "giot"
+expr = "happy"
+text = "Mừng một tháng, mình làm ly nước nha {ten}!"
+choices = [
+    { label = "Uống rồi!", effect = "drink", next = "end" },
+    { label = "Lát nữa", effect = "later", next = "end" },
+]
+
+[[scene]]
+id = "anniversary_100_solo"
+cast = ["giot"]
+
+[[scene.step]]
+id = "open"
+speaker = "giot"
+action = "enter"
+expr = "elated"
+text = "Mình quen nhau được trăm ngày rồi đó {ten}!"
+
+[[scene.step]]
+id = "cheer"
+speaker = "giot"
+action = "jump"
+expr = "elated"
+text = "Trăm ngày! Tui nhảy một chầu mừng nha~"
+
+[[scene.step]]
+id = "gift"
+speaker = "giot"
+action = "gift"
+expr = "elated"
+text = "Quà trăm ngày của mình nè! Tui diện liền, xinh hông?"
+
+[[scene.step]]
+id = "toast"
+speaker = "giot"
+expr = "happy"
+text = "Thêm trăm ngày nữa nha {ten}! Giờ uống nước nè~"
+choices = [
+    { label = "Uống rồi!", effect = "drink", next = "end" },
+    { label = "Lát nữa", effect = "later", next = "end" },
+]
+
+[[scene]]
+id = "anniversary_100"
+cast = ["giot", "may_me"]
+
+[[scene.step]]
+id = "open"
+speaker = "giot"
+action = "enter"
+expr = "elated"
+text = "Mình quen nhau được trăm ngày rồi đó {ten}!"
+
+[[scene.step]]
+id = "mom_in"
+speaker = "may_me"
+action = "enter"
+ctx = "cloud_arrive"
+
+[[scene.step]]
+id = "hi_mom"
+speaker = "giot"
+action = "jump"
+ctx = "cloud_arrive"
+expr = "elated"
+
+[[scene.step]]
+id = "rain"
+speaker = "may_me"
+action = "rain"
+
+[[scene.step]]
+id = "thanks"
+speaker = "may_me"
+ctx = "cloud_thanks"
+
+[[scene.step]]
+id = "gift"
+speaker = "giot"
+action = "gift"
+expr = "elated"
+text = "Mẹ tặng con hả? Con diện liền nè, xinh hông?"
+
+[[scene.step]]
+id = "mom_out"
+speaker = "may_me"
+action = "exit"
+ctx = "cloud_leave"
+
+[[scene.step]]
+id = "bye_mom"
+speaker = "giot"
+action = "wave"
+ctx = "cloud_leave"
+expr = "happy"
+
+[[scene.step]]
+id = "toast"
+speaker = "giot"
+expr = "happy"
+text = "Thêm trăm ngày nữa nha {ten}! Giờ uống nước nè~"
+choices = [
+    { label = "Uống rồi!", effect = "drink", next = "end" },
+    { label = "Lát nữa", effect = "later", next = "end" },
+]
+
+[[scene]]
+id = "anniversary_365_solo"
+cast = ["giot"]
+
+[[scene.step]]
+id = "open"
+speaker = "giot"
+action = "enter"
+expr = "moved"
+text = "{ten} ơi... mình quen nhau được một năm rồi á."
+
+[[scene.step]]
+id = "cheer"
+speaker = "giot"
+action = "hug"
+expr = "blissful"
+text = "Cả một năm có {ten} bên cạnh, tui vui lắm luôn."
+
+[[scene.step]]
+id = "gift"
+speaker = "giot"
+action = "gift"
+expr = "moved"
+text = "Quà này đẹp quá... tui cảm động muốn khóc luôn."
+
+[[scene.step]]
+id = "toast"
+speaker = "giot"
+expr = "happy"
+text = "Năm sau mình vẫn uống nước chung nha, {ten}!"
+choices = [
+    { label = "Uống rồi!", effect = "drink", next = "end" },
+    { label = "Lát nữa", effect = "later", next = "end" },
+]
+
+[[scene]]
+id = "anniversary_365"
+cast = ["giot", "may_me"]
+
+[[scene.step]]
+id = "open"
+speaker = "giot"
+action = "enter"
+expr = "moved"
+text = "{ten} ơi... mình quen nhau được một năm rồi á."
+
+[[scene.step]]
+id = "mom_in"
+speaker = "may_me"
+action = "enter"
+ctx = "cloud_arrive"
+
+[[scene.step]]
+id = "hi_mom"
+speaker = "giot"
+action = "jump"
+ctx = "cloud_arrive"
+expr = "elated"
+
+[[scene.step]]
+id = "rain"
+speaker = "may_me"
+action = "rain"
+
+[[scene.step]]
+id = "thanks"
+speaker = "may_me"
+ctx = "cloud_thanks"
+
+[[scene.step]]
+id = "gift"
+speaker = "giot"
+action = "gift"
+expr = "moved"
+text = "Mẹ ơi, đẹp quá... con cảm động muốn khóc luôn."
+
+[[scene.step]]
+id = "mom_out"
+speaker = "may_me"
+action = "exit"
+ctx = "cloud_leave"
+
+[[scene.step]]
+id = "bye_mom"
+speaker = "giot"
+action = "wave"
+ctx = "cloud_leave"
+expr = "happy"
+
+[[scene.step]]
+id = "toast"
+speaker = "giot"
+expr = "happy"
+text = "Năm sau mình vẫn uống nước chung nha, {ten}!"
+choices = [
+    { label = "Uống rồi!", effect = "drink", next = "end" },
+    { label = "Lát nữa", effect = "later", next = "end" },
+]

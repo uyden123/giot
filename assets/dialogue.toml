@@ -1,0 +1,3742 @@
+# Lời thoại của Giọt và các bạn. Nhúng vào exe (include_str!).
+# Schema và danh sách ngữ cảnh: docs/arch/architecture.md § Data schemas. Giọng văn: § Content style guide.
+#
+# [[line]]
+# speaker = "giot"        # giot | tra_sua | cuc_da | may_me | visitor
+# ctx = "remind"          # danh sách đóng, xem Ctx
+# level = 1               # cấp quan hệ tối thiểu 1..4 (mặc định 1)
+# max_level = 2           # (tùy chọn) cấp cao nhất câu này còn hợp giọng, ví dụ câu rụt rè của cấp 1
+# teasing = true          # (tùy chọn) câu trêu chọc: không dùng khi sáng nay người dùng chọn [Mệt quá]
+# mood = "any"            # any | happy | neutral | sad | sulky | sleepy | dry
+# time = "any"            # any | morning | after_lunch | afternoon | end_of_day
+# weekday = "any"         # any | Mon | Tue | Wed | Thu | Fri | Sat | Sun
+# season = "any"          # any | noel | tet | summer
+# feeling = "any"         # any | great | okay | tired   (câu trả lời buổi sáng)
+# app = "any"             # any | ide | terminal | spreadsheet | document | slides | browser | chat | design | meeting
+# plant = "any"           # any | watermelon | orange | strawberry | sunflower | cactus
+# after_chapter = 8       # (tùy chọn) chỉ dùng sau khi đã kể chương này
+# text = "..."            # tối đa 60 ký tự; placeholder: {ten} {ly} {muc_tieu} {so_ngay} {nick}
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+text = "Ê... {ten} uống nước chưa đó?"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+text = "Cốc cốc~ Giao nước tận bàn đây!"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+level = 2
+text = "Thận của {ten} nhờ tui nhắn: uống nước đi mà~"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+time = "after_lunch"
+text = "Ăn trưa xong rồi, tráng miệng bằng ly nước nè!"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+weekday = "Fri"
+text = "Thứ Sáu rồi! Cạn ly... nước lọc mừng cuối tuần!"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+season = "summer"
+text = "Nóng quá, tui sắp bay hơi rồi, uống gấp đôi nha!"
+
+[[line]]
+speaker = "giot"
+ctx = "later"
+text = "Ok, {ly} phút nữa tui quay lại nha!"
+
+[[line]]
+speaker = "giot"
+ctx = "tea_joke"
+text = "Trà sữa hông tính là nước đâu nha!"
+
+[[line]]
+speaker = "giot"
+ctx = "recall_ignored"
+level = 2
+text = "Lúc nãy {ten} lơ tui... nhưng tui hông giận lâu đâu"
+
+[[line]]
+speaker = "giot"
+ctx = "pet"
+text = "Hehe nhột quá~"
+
+[[line]]
+speaker = "giot"
+ctx = "pet_too_long"
+text = "Tóc tui rối hết rồi! ...ủa mà tui làm gì có tóc."
+
+[[line]]
+speaker = "giot"
+ctx = "drag"
+mood = "any"
+text = "Á á thả tui xuống!"
+
+[[line]]
+speaker = "giot"
+ctx = "drop_high"
+text = "...tui ổn"
+
+[[line]]
+speaker = "giot"
+ctx = "throw_fun"
+level = 3
+text = "Lần nữa! Lần nữa!"
+
+[[line]]
+speaker = "giot"
+ctx = "wake"
+text = "Ơ! Tui đâu có ngủ! ...À mà {ten} uống nước chưa?"
+
+[[line]]
+speaker = "giot"
+ctx = "absent_worry"
+text = "{ten} đi đâu mấy bữa nay? Tui tưởng {ten} quên tui rồi..."
+
+[[line]]
+speaker = "giot"
+ctx = "monday"
+level = 3
+text = "Cuối tuần tui ở đây một mình buồn thiu... nhớ {ten} ghê!"
+
+[[line]]
+speaker = "giot"
+ctx = "morning_ask"
+text = "Hôm nay {ten} thấy sao?"
+
+[[line]]
+speaker = "giot"
+ctx = "end_of_day"
+text = "Hôm nay {ly}/{muc_tieu} ly. Về cẩn thận nha!"
+
+[[line]]
+speaker = "giot"
+ctx = "end_of_day"
+weekday = "Fri"
+text = "Hôm nay {ly}/{muc_tieu} ly. Về cẩn thận, hẹn thứ Hai!"
+
+[[line]]
+speaker = "giot"
+ctx = "summon"
+text = "Gọi tui hả? Hôm nay mình được {ly}/{muc_tieu} ly rồi nè"
+
+[[line]]
+speaker = "giot"
+ctx = "hide_timeout"
+text = "Tui ở đây nè! Hehe {ten} thua rồi"
+
+[[line]]
+speaker = "giot"
+ctx = "recall_hide"
+level = 3
+text = "{ten} thắng tui {ly} lần rồi đó, ghê!"
+
+[[line]]
+speaker = "giot"
+ctx = "app_react"
+app = "ide"
+text = "Bug khó hả? Uống nước rồi tính tiếp"
+
+[[line]]
+speaker = "giot"
+ctx = "app_react"
+app = "spreadsheet"
+text = "Tưới cho bảng tính một ly nè"
+
+[[line]]
+speaker = "giot"
+ctx = "high_five"
+level = 2
+text = "Bép! Hehe (^o^)/"
+
+[[line]]
+speaker = "giot"
+ctx = "tea_jealous"
+level = 2
+text = "Thôi được... nhưng thêm một ly nước nha"
+
+[[line]]
+speaker = "giot"
+ctx = "visit_greet"
+text = "Giọt của {nick} sang chơi nè!"
+
+[[line]]
+speaker = "giot"
+ctx = "team"
+text = "Cả phòng uống được {ly} ly rồi nè!"
+
+[[line]]
+speaker = "giot"
+ctx = "team_nudge"
+text = "Nãy {nick} cũng vừa uống đó, mình uống chung nha!"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_invite"
+level = 2
+text = "Ê cưng~ uống tui hông, ngọt lắm nè"
+
+[[line]]
+speaker = "cuc_da"
+ctx = "ice_arrive"
+level = 2
+text = "Mát."
+
+[[line]]
+speaker = "cuc_da"
+ctx = "remind"
+level = 2
+text = "Uống đi."
+
+[[line]]
+speaker = "visitor"
+ctx = "visit"
+text = "Chủ tui uống {ly} ly rồi á!"
+
+# Lời thoại của Bé Giọt.
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+text = "{ten} ơi, nghỉ tay uống ngụm nước nha~"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+text = "Tới giờ uống nước rồi nè {ten}!"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+text = "Một ngụm nước thôi cũng quý lắm nè {ten}"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+text = "Hôm nay mình được {ly}/{muc_tieu} ly rồi, thêm ly nữa nha?"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+text = "Để ly nước gần tay nha {ten}, với tay là uống liền"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+max_level = 2
+text = "Dạ... {ten} ơi, uống chút nước hông?"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+max_level = 2
+text = "Xin lỗi làm phiền... {ten} uống ngụm nước nha?"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+max_level = 2
+text = "Tui... tui mang ly nước tới cho {ten} nè"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+max_level = 2
+text = "Tui ló ra xíu thôi... {ten} nhớ uống nước nha"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+level = 2
+text = "Ê {ten}! Tui ghé chơi, tiện nhắc uống nước luôn nè"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+level = 2
+text = "Tiến độ nè: {ly}/{muc_tieu} ly. Làm thêm ly nữa hông?"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+level = 2
+text = "Làm việc giỏi rồi, giờ uống nước giỏi nữa nha {ten}"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+level = 2
+text = "Tui canh giờ nãy giờ á, tới lượt ly nước rồi nè!"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+level = 2
+text = "Uống ngụm nước rồi kể tui nghe nay làm gì nha"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+level = 3
+text = "Ta-da! Bé Giọt giao nước hỏa tốc tới rồi đây!"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+level = 3
+teasing = true
+text = "Ai dễ thương nhất phòng uống nước nè? À, {ten} đó!"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+level = 3
+text = "Uống đi rồi tui khen, khen thiệt lòng luôn á~"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+level = 3
+teasing = true
+text = "Ly nước ngóng {ten} nãy giờ, mòn mỏi luôn rồi kìa~"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+level = 3
+text = "Tui đếm nha... ba... hai... một... ực ực!"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+level = 3
+teasing = true
+text = "Bé Giọt kiểm tra đột xuất: {ten} uống nước chưa?"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+level = 3
+text = "Ê đồng chí! Tới giờ nạp nước rồi nè~"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+level = 4
+text = "Có {ten} chăm uống nước, tui thấy mình có ích ghê"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+level = 4
+text = "Tui nhắc hoài là tại tui thương {ten} đó nha"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+level = 4
+after_chapter = 1
+text = "May mà hồi đó tui lăn vô bàn phím của {ten} ha~"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+level = 4
+text = "Tui để dành ly nước mát nhất cho {ten} nè"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+level = 4
+text = "Nhắc {ten} uống nước là việc tui thích nhất trên đời"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+time = "morning"
+text = "Sáng rồi nè! Mình khởi động bằng ly nước nha~"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+time = "morning"
+text = "Buổi sáng tươi rói, mời {ten} một ly nước nè"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+time = "morning"
+text = "Sáng sớm tui tưới cây rồi, giờ tới lượt {ten} nè"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+time = "morning"
+text = "Sáng nay {ten} làm hăng ghê, nghỉ xíu uống nước nha"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+time = "after_lunch"
+text = "Ăn trưa no chưa {ten}? Giờ tới ly nước nè"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+time = "after_lunch"
+text = "Nghỉ trưa xong rồi, làm ly nước rồi làm tiếp nha"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+time = "after_lunch"
+text = "Trưa nay ăn gì ngon hông? Uống nước rồi kể tui nghe"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+time = "afternoon"
+text = "Chiều hay buồn ngủ ghê, {ten} đứng dậy rót ly nước nha"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+time = "afternoon"
+text = "Buổi chiều dài ghê, mình uống ly nước giữa hiệp hen"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+time = "afternoon"
+text = "Chiều rồi! Mình đang {ly}/{muc_tieu} ly, thêm một ly nha?"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+time = "end_of_day"
+text = "Sắp tan ca rồi! Một ly nữa rồi về nha {ten}"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+time = "end_of_day"
+text = "Cuối ngày rồi, uống ly nước trước khi về hen"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+time = "end_of_day"
+text = "Gần hết giờ rồi nè, mình chốt ngày bằng ly nước nha!"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+mood = "happy"
+text = "Nay tui vui ghê! {ten} uống nước cho tui vui thêm nha~"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+mood = "happy"
+text = "Tui đang căng mọng nè! {ten} uống thêm ly nữa hen"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+mood = "happy"
+text = "Hihi tui đang vui, mời {ten} một ly nước nè (^_^)"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+mood = "neutral"
+text = "Nay tui thấy bình yên ghê, mình uống ly nước nha {ten}"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+mood = "neutral"
+text = "Uống một ngụm rồi làm tiếp nha {ten}"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+mood = "neutral"
+text = "Ly nước kế tiếp đang chờ {ten} nè"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+mood = "sad"
+text = "Tui hơi xìu xìu... {ten} uống nước với tui nha?"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+mood = "sad"
+text = "Có {ten} uống nước là tui vui lại liền á"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+mood = "sad"
+text = "Nay tui hơi buồn... mình uống chung một ly cho vui nha"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+level = 2
+mood = "sulky"
+text = "Hứ... tui còn dỗi xíu, mà {ten} uống nước đi đã"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+level = 2
+mood = "sulky"
+text = "Tui quay lưng nè, nhưng vẫn nhắc {ten} uống nước á"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+level = 2
+mood = "sulky"
+text = "Dỗi thì dỗi, nước vẫn phải uống nha {ten}!"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+level = 2
+mood = "sulky"
+text = "Uống một ly là tui hết dỗi liền á... thiệt đó"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+mood = "sleepy"
+text = "Ngáp... tui buồn ngủ ghê, mình uống nước chung hen?"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+mood = "sleepy"
+text = "(-_-)zzz ...hả? À, {ten} uống nước đi nè!"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+mood = "sleepy"
+text = "Mắt tui díp lại rồi... {ten} uống ngụm nước giùm tui"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+mood = "dry"
+text = "Tui xẹp xẹp rồi nè... một ly là tui mọng lại liền!"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+mood = "dry"
+text = "Người tui hơi khô khô, mình uống chung một ly nha?"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+mood = "dry"
+text = "Tui nhạt màu xíu rồi á, {ten} tưới tui một ly nha~"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+mood = "dry"
+text = "Hông sao đâu, uống ly này là tui tươi lại liền hà"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+weekday = "Mon"
+text = "Thứ Hai rồi! Mở màn tuần mới bằng ly nước nha {ten}"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+weekday = "Wed"
+text = "Giữa tuần rồi, uống ngụm nước lấy sức nha {ten}"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+weekday = "Fri"
+text = "Thứ Sáu nè! Uống thêm ly nước là cuối tuần tới liền"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+season = "noel"
+text = "Giáng sinh tới rồi! Tui đội mũ Noel đi giao nước nè"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+season = "noel"
+text = "Noel vui vẻ nha {ten}! Nhớ uống nước đều đó~"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+season = "tet"
+text = "Tết tới rồi! Chúc {ten} năm mới vui, uống nước đều nha"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+season = "tet"
+text = "Năm mới an khang! Ly nước đầu xuân cho {ten} nè"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+season = "summer"
+text = "Trời nóng quá, tui sợ bay hơi luôn á"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+season = "summer"
+text = "Hè rồi nè! {ten} uống nước cho mát nha~"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+feeling = "tired"
+text = "Nay {ten} mệt thì mình uống ngụm nước, nghỉ mắt xíu nha"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+feeling = "tired"
+text = "Từ từ thôi nha, uống nước rồi thả lỏng vai chút"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+feeling = "tired"
+text = "Hông cần vội đâu, nhấp ngụm nước rồi nghỉ xíu nè"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+feeling = "great"
+text = "Nay {ten} khí thế ghê! Thêm ly nước cho trọn ngày nha"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+feeling = "great"
+text = "Ngày tuyệt vời thì phải có ly nước tuyệt vời nè!"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+feeling = "okay"
+text = "Ngày bình thường cũng cần ly nước bình thường nè"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+level = 4
+after_chapter = 8
+text = "Nước biển nhiều mà mặn lắm, ly của {ten} ngon hơn!"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+level = 4
+after_chapter = 8
+text = "Tui đi biển về rồi, giờ nhắc {ten} uống nước tiếp nè"
+
+[[line]]
+speaker = "giot"
+ctx = "remind"
+level = 4
+after_chapter = 8
+text = "Đi biển vui thiệt, mà ở đây nhắc {ten} uống nước vui hơn"
+
+[[line]]
+speaker = "giot"
+ctx = "remind_nag"
+text = "Nãy {ten} bận ha, giờ rảnh tay uống miếng nước nha"
+
+[[line]]
+speaker = "giot"
+ctx = "remind_nag"
+text = "Lại là tui đây, tui nhắc lại xíu thôi nha"
+
+[[line]]
+speaker = "giot"
+ctx = "remind_nag"
+text = "Tui biết {ten} bận mà, uống một ngụm thôi cũng được"
+
+[[line]]
+speaker = "giot"
+ctx = "remind_nag"
+max_level = 2
+text = "Dạ, tui ghé lại nè... {ten} uống nước chưa?"
+
+[[line]]
+speaker = "giot"
+ctx = "remind_nag"
+level = 2
+text = "Lần này đừng lơ tui nha~ ly nước đợi nãy giờ á"
+
+[[line]]
+speaker = "giot"
+ctx = "remind_nag"
+level = 2
+text = "Tui lại ló ra nè! Một ngụm thôi rồi làm tiếp nha"
+
+[[line]]
+speaker = "giot"
+ctx = "remind_nag"
+level = 3
+teasing = true
+text = "Tui kiên nhẫn lắm đó nha, {ten} uống nước đi mà~"
+
+[[line]]
+speaker = "giot"
+ctx = "remind_nag"
+level = 3
+teasing = true
+text = "Bé Giọt quay lại nè, lần này phải uống đó nha!"
+
+[[line]]
+speaker = "giot"
+ctx = "remind_nag"
+level = 4
+text = "Tui hông bỏ cuộc đâu, vì tui thương {ten} mà"
+
+[[line]]
+speaker = "giot"
+ctx = "recall_ignored"
+level = 2
+text = "Hồi nãy tui bị lơ á... mà thôi, tui hết giận rồi"
+
+[[line]]
+speaker = "giot"
+ctx = "recall_ignored"
+level = 2
+text = "Lúc nãy chắc {ten} bận lắm ha? Tui hiểu mà"
+
+[[line]]
+speaker = "giot"
+ctx = "recall_ignored"
+level = 2
+text = "Nãy tui đứng đợi mỏi cả chân... hehe, giỡn thôi"
+
+[[line]]
+speaker = "giot"
+ctx = "recall_ignored"
+level = 3
+teasing = true
+text = "Lúc nãy {ten} hông thấy tui hả? Lần này thấy rồi nha"
+
+[[line]]
+speaker = "giot"
+ctx = "recall_ignored"
+level = 4
+text = "Lúc nãy hơi tủi xíu, mà gặp {ten} là vui liền à"
+
+[[line]]
+speaker = "giot"
+ctx = "drank"
+text = "Ực ực~ ngon ghê! Ly thứ {ly} rồi nè"
+
+[[line]]
+speaker = "giot"
+ctx = "drank"
+text = "Giỏi quá! {ly}/{muc_tieu} ly rồi đó (^o^)/"
+
+[[line]]
+speaker = "giot"
+ctx = "drank"
+text = "Yay! Tui đi tưới cây liền đây~"
+
+[[line]]
+speaker = "giot"
+ctx = "drank"
+text = "Nghe tiếng ực ực là tui vui rồi!"
+
+[[line]]
+speaker = "giot"
+ctx = "drank"
+text = "Cảm ơn {ten} nha! Tui thấy mọng nước hẳn ra"
+
+[[line]]
+speaker = "giot"
+ctx = "drank"
+max_level = 2
+text = "Dạ... cảm ơn {ten} nhiều nha (*^_^*)"
+
+[[line]]
+speaker = "giot"
+ctx = "drank"
+max_level = 2
+text = "Hihi... {ten} uống rồi, tui mừng ghê"
+
+[[line]]
+speaker = "giot"
+ctx = "drank"
+level = 2
+text = "Đó, phải vậy chứ! {ly} ly rồi nè {ten}"
+
+[[line]]
+speaker = "giot"
+ctx = "drank"
+level = 2
+text = "Hehe tui nhảy cẫng lên luôn nè!"
+
+[[line]]
+speaker = "giot"
+ctx = "drank"
+level = 2
+text = "Ly này tui ghi sổ liền: {ly}/{muc_tieu} nha!"
+
+[[line]]
+speaker = "giot"
+ctx = "drank"
+level = 3
+text = "Đỉnh quá {ten} ơi! Uống nước thôi mà cũng ngầu"
+
+[[line]]
+speaker = "giot"
+ctx = "drank"
+level = 3
+teasing = true
+text = "Ực ực nghe đã tai ghê, uống nữa cho tui nghe đi~"
+
+[[line]]
+speaker = "giot"
+ctx = "drank"
+level = 3
+teasing = true
+text = "Thấy chưa, uống nước dễ ợt mà {ten}!"
+
+[[line]]
+speaker = "giot"
+ctx = "drank"
+level = 4
+text = "Mỗi ly {ten} uống, tui thấy mình được thương ghê"
+
+[[line]]
+speaker = "giot"
+ctx = "drank"
+level = 4
+text = "Cảm ơn {ten} đã chăm cho bản thân, tui vui lắm"
+
+[[line]]
+speaker = "giot"
+ctx = "drank"
+mood = "happy"
+text = "Ực ực! Tui vui muốn bay lên luôn á (^o^)/"
+
+[[line]]
+speaker = "giot"
+ctx = "drank"
+mood = "dry"
+text = "Tui mọng lại rồi nè! Cảm ơn {ten} nha~"
+
+[[line]]
+speaker = "giot"
+ctx = "drank"
+mood = "sad"
+text = "Hết xìu rồi! Uống nước với {ten} vui ghê"
+
+[[line]]
+speaker = "giot"
+ctx = "drank"
+mood = "sleepy"
+text = "Ơ... tỉnh ngủ luôn! Ly nước hay ghê"
+
+[[line]]
+speaker = "giot"
+ctx = "drank"
+level = 2
+mood = "sulky"
+text = "Hứ... thôi được, ly này tui tha cho đó (*^_^*)"
+
+[[line]]
+speaker = "giot"
+ctx = "drank"
+feeling = "tired"
+text = "Uống rồi thì nghỉ mắt xíu nha {ten}, tui canh cho"
+
+[[line]]
+speaker = "giot"
+ctx = "drank"
+time = "morning"
+text = "Ly buổi sáng ngon nhất luôn á! {ly} ly rồi nè"
+
+[[line]]
+speaker = "giot"
+ctx = "drank"
+season = "summer"
+text = "Ly nước mát giữa trời hè, đã ghê {ten} ơi!"
+
+[[line]]
+speaker = "giot"
+ctx = "drank"
+season = "tet"
+text = "Chúc mừng năm mới bằng một ly nước, chuẩn luôn!"
+
+[[line]]
+speaker = "giot"
+ctx = "drank"
+season = "noel"
+text = "Ly này là quà Noel {ten} tặng tui đó nha~"
+
+[[line]]
+speaker = "giot"
+ctx = "drank"
+level = 4
+after_chapter = 8
+text = "Ngon hơn nước biển nhiều luôn! Tui thử rồi á"
+
+[[line]]
+speaker = "giot"
+ctx = "goal_reached"
+text = "Đủ {muc_tieu} ly rồi! {ten} giỏi quá trời (^o^)/"
+
+[[line]]
+speaker = "giot"
+ctx = "goal_reached"
+text = "Về đích rồi nè! Hôm nay {ten} uống đủ nước rồi đó"
+
+[[line]]
+speaker = "giot"
+ctx = "goal_reached"
+text = "Yay yay! Mục tiêu hôm nay xong rồi nha~"
+
+[[line]]
+speaker = "giot"
+ctx = "goal_reached"
+text = "Đủ nước rồi! Cây trong vườn chắc cũng vui lắm á"
+
+[[line]]
+speaker = "giot"
+ctx = "goal_reached"
+max_level = 2
+text = "Dạ... {ten} đủ nước rồi, tui mừng lắm (*^_^*)"
+
+[[line]]
+speaker = "giot"
+ctx = "goal_reached"
+level = 2
+text = "Đủ chỉ tiêu rồi! Tui nhảy vòng vòng ăn mừng nè"
+
+[[line]]
+speaker = "giot"
+ctx = "goal_reached"
+level = 3
+text = "Đủ {ly} ly rồi đó! {ten} là số một của tui luôn"
+
+[[line]]
+speaker = "giot"
+ctx = "goal_reached"
+level = 4
+text = "Ngày đủ nước là ngày tui thích nhất, cảm ơn {ten}"
+
+[[line]]
+speaker = "giot"
+ctx = "later"
+max_level = 2
+text = "Dạ, lát nữa tui ghé lại nha~"
+
+[[line]]
+speaker = "giot"
+ctx = "later"
+level = 2
+text = "Ừa, lát gặp lại nha {ten}!"
+
+[[line]]
+speaker = "giot"
+ctx = "later"
+text = "Được nè, tui núp sau màn hình chờ {ten} nha"
+
+[[line]]
+speaker = "giot"
+ctx = "later"
+text = "Vậy lát nữa nha, tui đi tưới cây chờ {ten}"
+
+[[line]]
+speaker = "giot"
+ctx = "later"
+level = 2
+text = "Hứa là lát uống đó nha! Tui nhớ dai lắm á~"
+
+[[line]]
+speaker = "giot"
+ctx = "later"
+level = 2
+text = "Ok luôn, lát tui quay lại kiểm tra nha {ten}"
+
+[[line]]
+speaker = "giot"
+ctx = "later"
+level = 3
+teasing = true
+text = "Lát nữa là lát nữa đó nha, tui canh giờ á!"
+
+[[line]]
+speaker = "giot"
+ctx = "later"
+level = 4
+text = "Ừa, {ten} làm xong việc đi, tui đợi được mà"
+
+[[line]]
+speaker = "giot"
+ctx = "ignored"
+text = "Chắc {ten} đang bận... tui đi trước nha"
+
+[[line]]
+speaker = "giot"
+ctx = "ignored"
+max_level = 2
+text = "Dạ... tui về trước, lát tui ghé lại nha"
+
+[[line]]
+speaker = "giot"
+ctx = "ignored"
+text = "Hông sao, {ten} cứ làm việc đi, tui quay lại sau"
+
+[[line]]
+speaker = "giot"
+ctx = "ignored"
+level = 2
+text = "Hứ, lơ tui... thôi tui đi đây"
+
+[[line]]
+speaker = "giot"
+ctx = "ignored"
+level = 2
+text = "Tui đi nha... dỗi xíu thôi á"
+
+[[line]]
+speaker = "giot"
+ctx = "ignored"
+level = 2
+text = "Tui về đây, mà tui còn quay lại đó nha~"
+
+[[line]]
+speaker = "giot"
+ctx = "ignored"
+level = 3
+text = "Hứ! Tui đi dỗi đây... hông ai cản tui hết hả?"
+
+[[line]]
+speaker = "giot"
+ctx = "ignored"
+level = 4
+text = "Thôi tui đi, {ten} bận thì cứ bận, tui chờ được mà"
+
+[[line]]
+speaker = "giot"
+ctx = "make_up"
+level = 2
+text = "Thôi hết giận rồi... tại {ten} dễ thương quá à"
+
+[[line]]
+speaker = "giot"
+ctx = "make_up"
+level = 2
+text = "Hứ... thôi được, làm lành nha {ten}"
+
+[[line]]
+speaker = "giot"
+ctx = "make_up"
+level = 2
+text = "Tui dỗi được có xíu thôi à, hehe"
+
+[[line]]
+speaker = "giot"
+ctx = "make_up"
+level = 3
+text = "Huề nha! Từ giờ hông dỗi nữa... chắc vậy"
+
+[[line]]
+speaker = "giot"
+ctx = "make_up"
+level = 3
+text = "Có {ten} dỗ là tui mềm nhũn liền à (*^_^*)"
+
+[[line]]
+speaker = "giot"
+ctx = "make_up"
+level = 4
+text = "Làm lành rồi thì ôm cái nè {ten}~"
+
+[[line]]
+speaker = "giot"
+ctx = "welcome_back"
+text = "{ten} về chỗ rồi hả? Mừng quá nè"
+
+[[line]]
+speaker = "giot"
+ctx = "welcome_back"
+text = "A, {ten} quay lại rồi! Uống ngụm nước cho đã nha"
+
+[[line]]
+speaker = "giot"
+ctx = "welcome_back"
+max_level = 2
+text = "Dạ... {ten} về rồi hả? Tui đợi nãy giờ á"
+
+[[line]]
+speaker = "giot"
+ctx = "welcome_back"
+level = 2
+text = "Đi đâu về đó {ten}? Kể tui nghe với~"
+
+[[line]]
+speaker = "giot"
+ctx = "welcome_back"
+level = 3
+text = "Về rồi đó hả! Tui nhớ {ten} ghê luôn á"
+
+[[line]]
+speaker = "giot"
+ctx = "welcome_back"
+level = 4
+text = "Thấy {ten} quay lại là tui yên tâm rồi"
+
+[[line]]
+speaker = "giot"
+ctx = "absent_days"
+text = "{ten} về rồi! {so_ngay} ngày hông gặp, tui mừng quá trời!"
+
+[[line]]
+speaker = "giot"
+ctx = "absent_days"
+max_level = 2
+text = "Dạ... {ten} về rồi hả? Tui mừng lắm luôn á"
+
+[[line]]
+speaker = "giot"
+ctx = "absent_days"
+level = 2
+text = "Vắng {so_ngay} ngày mà tui đếm từng ngày luôn á! Mừng ghê"
+
+[[line]]
+speaker = "giot"
+ctx = "absent_days"
+level = 4
+text = "Tui giữ vườn cẩn thận chờ {ten} về nè! Nhớ ghê á"
+
+[[line]]
+speaker = "giot"
+ctx = "monday"
+level = 3
+text = "Thứ Hai rồi! Cuối tuần {ten} vui hông, kể tui nghe với"
+
+[[line]]
+speaker = "giot"
+ctx = "monday"
+level = 3
+text = "Cuối tuần tui tưới cây một mình nè, giờ có {ten} rồi!"
+
+[[line]]
+speaker = "giot"
+ctx = "monday"
+level = 3
+teasing = true
+text = "Ê {ten}, cuối tuần có nhớ tui hông đó? Hehe"
+
+[[line]]
+speaker = "giot"
+ctx = "monday"
+level = 4
+text = "Cuối tuần hông gặp mà tui nhớ {ten} dữ lắm á"
+
+[[line]]
+speaker = "giot"
+ctx = "monday"
+level = 4
+text = "Gặp lại {ten} là thứ Hai cũng thành ngày vui rồi"
+
+[[line]]
+speaker = "giot"
+ctx = "monday"
+level = 4
+after_chapter = 8
+text = "Cuối tuần tui kể vỏ sò nghe chuyện {ten} hoài á"
+
+[[line]]
+speaker = "giot"
+ctx = "morning_ask"
+text = "Chào buổi sáng! Nay {ten} thấy trong người sao nè?"
+
+[[line]]
+speaker = "giot"
+ctx = "morning_ask"
+max_level = 2
+text = "Dạ, chào {ten}... tui hỏi nhỏ xíu, nay khỏe hông?"
+
+[[line]]
+speaker = "giot"
+ctx = "morning_ask"
+level = 2
+text = "Sáng nay {ten} khỏe hông? Kể tui nghe với~"
+
+[[line]]
+speaker = "giot"
+ctx = "morning_ask"
+level = 3
+text = "Ê {ten}, nay tinh thần sao nè, báo cáo tui nghe!"
+
+[[line]]
+speaker = "giot"
+ctx = "morning_ask"
+level = 4
+text = "Tui hỏi thiệt lòng nè: nay {ten} có ổn hông?"
+
+[[line]]
+speaker = "giot"
+ctx = "morning_reply"
+feeling = "great"
+text = "Tuyệt quá! Vậy hôm nay mình bung hết sức nha~"
+
+[[line]]
+speaker = "giot"
+ctx = "morning_reply"
+feeling = "great"
+text = "Yay! {ten} vui thì tui cũng vui lây luôn á"
+
+[[line]]
+speaker = "giot"
+ctx = "morning_reply"
+max_level = 2
+feeling = "great"
+text = "Dạ, nghe vậy tui mừng ghê (*^_^*)"
+
+[[line]]
+speaker = "giot"
+ctx = "morning_reply"
+level = 2
+feeling = "great"
+text = "Ngày đẹp trời rồi! Tui sẽ nhắc nước đúng giờ nha"
+
+[[line]]
+speaker = "giot"
+ctx = "morning_reply"
+level = 3
+feeling = "great"
+text = "Đỉnh! Hôm nay {ten} với tui quẩy nhiệt tình nha"
+
+[[line]]
+speaker = "giot"
+ctx = "morning_reply"
+feeling = "okay"
+text = "Bình thường cũng tốt mà, mình đi từ từ nha"
+
+[[line]]
+speaker = "giot"
+ctx = "morning_reply"
+feeling = "okay"
+text = "Vậy hôm nay tui nhắc nước nhẹ nhàng thôi hen"
+
+[[line]]
+speaker = "giot"
+ctx = "morning_reply"
+max_level = 2
+feeling = "okay"
+text = "Dạ, tui hiểu rồi... hôm nay tui ở gần {ten} nha"
+
+[[line]]
+speaker = "giot"
+ctx = "morning_reply"
+level = 2
+feeling = "okay"
+text = "Ngày bình thường để dành sức cho ngày tuyệt nha~"
+
+[[line]]
+speaker = "giot"
+ctx = "morning_reply"
+level = 3
+feeling = "okay"
+text = "Bình thường thôi hả? Để tui làm nó vui hơn xíu nè"
+
+[[line]]
+speaker = "giot"
+ctx = "morning_reply"
+feeling = "tired"
+text = "Mệt hả... nay tui nhắc nhẹ thôi, {ten} nghỉ mắt nha"
+
+[[line]]
+speaker = "giot"
+ctx = "morning_reply"
+feeling = "tired"
+text = "Thương ghê. Nhớ thả lỏng vai, nhấp ngụm nước nha"
+
+[[line]]
+speaker = "giot"
+ctx = "morning_reply"
+max_level = 2
+feeling = "tired"
+text = "Dạ... vậy tui sẽ nói nhỏ nhỏ thôi nha"
+
+[[line]]
+speaker = "giot"
+ctx = "morning_reply"
+level = 3
+feeling = "tired"
+text = "Mệt thì cứ từ từ, có tui ngồi đây với {ten} nè"
+
+[[line]]
+speaker = "giot"
+ctx = "morning_reply"
+level = 4
+feeling = "tired"
+text = "Có tui đây rồi, hôm nay mình đi chậm thôi nha {ten}"
+
+[[line]]
+speaker = "giot"
+ctx = "end_of_day"
+text = "Hết giờ rồi! Hôm nay {ly}/{muc_tieu} ly, hẹn gặp lại nha"
+
+[[line]]
+speaker = "giot"
+ctx = "end_of_day"
+text = "Tan ca! {ly}/{muc_tieu} ly nè, tui tưới vườn rồi ngủ đây"
+
+[[line]]
+speaker = "giot"
+ctx = "end_of_day"
+max_level = 2
+text = "Dạ, {ten} tan làm hả? Nay mình được {ly}/{muc_tieu} ly á"
+
+[[line]]
+speaker = "giot"
+ctx = "end_of_day"
+level = 2
+text = "Xong một ngày rồi! {ly}/{muc_tieu} ly, {ten} vất vả rồi"
+
+[[line]]
+speaker = "giot"
+ctx = "end_of_day"
+level = 3
+text = "Nay {ly}/{muc_tieu} ly! Về nhà nhớ uống tiếp nha~"
+
+[[line]]
+speaker = "giot"
+ctx = "end_of_day"
+level = 4
+text = "Nay {ly}/{muc_tieu} ly. Cảm ơn {ten} một ngày bên tui nha"
+
+[[line]]
+speaker = "giot"
+ctx = "end_of_day"
+feeling = "tired"
+text = "Nay {ly}/{muc_tieu} ly, mệt rồi thì về nghỉ thiệt khỏe nha"
+
+[[line]]
+speaker = "giot"
+ctx = "end_of_day"
+weekday = "Fri"
+text = "Cuối tuần vui nha {ten}! {ly}/{muc_tieu} ly, hẹn thứ Hai!"
+
+[[line]]
+speaker = "giot"
+ctx = "end_of_day"
+season = "noel"
+text = "Về đón Noel vui nha {ten}! Nay {ly}/{muc_tieu} ly rồi"
+
+[[line]]
+speaker = "giot"
+ctx = "end_of_day"
+season = "tet"
+text = "Nay {ly}/{muc_tieu} ly. Về ăn Tết vui, năm mới an lành nha!"
+
+[[line]]
+speaker = "giot"
+ctx = "summon"
+text = "Tui đây tui đây! Nay mình {ly}/{muc_tieu} ly rồi á"
+
+[[line]]
+speaker = "giot"
+ctx = "summon"
+text = "Có tui nè! Tiến độ hôm nay: {ly}/{muc_tieu} ly~"
+
+[[line]]
+speaker = "giot"
+ctx = "summon"
+max_level = 2
+text = "Dạ, tui ló ra liền nè... nay {ly}/{muc_tieu} ly á"
+
+[[line]]
+speaker = "giot"
+ctx = "summon"
+level = 2
+text = "Tới liền! Nay mình đang {ly}/{muc_tieu} ly nha"
+
+[[line]]
+speaker = "giot"
+ctx = "summon"
+level = 3
+teasing = true
+text = "Nhớ tui hả? Hehe, nay {ly}/{muc_tieu} ly rồi đó"
+
+[[line]]
+speaker = "giot"
+ctx = "summon"
+level = 4
+text = "Tui luôn ở đây mà. Nay mình được {ly}/{muc_tieu} ly rồi"
+
+[[line]]
+speaker = "giot"
+ctx = "summon"
+mood = "sleepy"
+text = "Tui ngái ngủ xíu... nay mình {ly}/{muc_tieu} ly nè"
+
+[[line]]
+speaker = "giot"
+ctx = "summon"
+level = 2
+mood = "sulky"
+text = "Hứ, giờ mới gọi tui... mà nay {ly}/{muc_tieu} ly rồi á"
+
+[[line]]
+speaker = "giot"
+ctx = "summon"
+feeling = "tired"
+text = "Tui đây nè, nay mình {ly}/{muc_tieu} ly, cứ thong thả nha"
+
+[[line]]
+speaker = "giot"
+ctx = "summon"
+level = 4
+after_chapter = 8
+text = "Tui đây! Chuyện biển kể sau, nay {ly}/{muc_tieu} ly rồi nè"
+
+[[line]]
+speaker = "giot"
+ctx = "pet"
+text = "Xoa nữa đi~ (*^_^*)"
+
+[[line]]
+speaker = "giot"
+ctx = "pet"
+text = "Ư... dễ chịu ghê"
+
+[[line]]
+speaker = "giot"
+ctx = "pet"
+max_level = 2
+text = "Ơ... ngại quá à (*^_^*)"
+
+[[line]]
+speaker = "giot"
+ctx = "pet"
+level = 2
+text = "Hihi, tui thích được xoa đầu nhất luôn"
+
+[[line]]
+speaker = "giot"
+ctx = "pet"
+level = 2
+after_chapter = 2
+text = "Con Trỏ xoa đầu tui nè, sướng ghê~"
+
+[[line]]
+speaker = "giot"
+ctx = "pet"
+level = 3
+text = "Xoa nữa là tui tan chảy thành vũng nước luôn á~"
+
+[[line]]
+speaker = "giot"
+ctx = "pet"
+level = 4
+text = "Được {ten} xoa đầu là tui hết mệt liền"
+
+[[line]]
+speaker = "giot"
+ctx = "pet"
+level = 4
+after_chapter = 8
+text = "Ở biển hông ai xoa đầu tui hết, nhớ ghê~"
+
+[[line]]
+speaker = "giot"
+ctx = "pet_too_long"
+text = "Xoa hoài tui chóng mặt nhẹ rồi nè~"
+
+[[line]]
+speaker = "giot"
+ctx = "pet_too_long"
+text = "Hết phần rồi nha, mai xoa tiếp! (^_^)"
+
+[[line]]
+speaker = "giot"
+ctx = "pet_too_long"
+level = 2
+text = "Thôi thôi, đủ rồi, tui sướng quá muốn xỉu luôn"
+
+[[line]]
+speaker = "giot"
+ctx = "pet_too_long"
+level = 3
+text = "Xoa nữa là tui bóng loáng như gương luôn á"
+
+[[line]]
+speaker = "giot"
+ctx = "poke"
+text = "Úi! Nhột~"
+
+[[line]]
+speaker = "giot"
+ctx = "poke"
+text = "Rung rinh rung rinh~"
+
+[[line]]
+speaker = "giot"
+ctx = "poke"
+text = "Úi da! Tui rung muốn rớt cái ly luôn"
+
+[[line]]
+speaker = "giot"
+ctx = "poke"
+max_level = 2
+text = "Dạ... ai chọc tui vậy?"
+
+[[line]]
+speaker = "giot"
+ctx = "poke"
+level = 2
+text = "Tui là thạch nước đó nha, chọc là rung á!"
+
+[[line]]
+speaker = "giot"
+ctx = "poke"
+level = 2
+text = "Boing boing~ vui hông {ten}?"
+
+[[line]]
+speaker = "giot"
+ctx = "poke"
+level = 3
+text = "Chọc nữa đi, tui rung cho coi! Hehe"
+
+[[line]]
+speaker = "giot"
+ctx = "poke_sulk"
+level = 2
+text = "Chọc hoài! Tui dỗi à nha! Hứ"
+
+[[line]]
+speaker = "giot"
+ctx = "poke_sulk"
+level = 2
+text = "Hứ! Tui quay lưng đây, hông chơi nữa"
+
+[[line]]
+speaker = "giot"
+ctx = "poke_sulk"
+level = 2
+text = "Đủ rồi nha... tui phồng má rồi đó"
+
+[[line]]
+speaker = "giot"
+ctx = "poke_sulk"
+level = 3
+text = "Chọc nữa là tui giận... giận xíu thôi! Hứ"
+
+[[line]]
+speaker = "giot"
+ctx = "poke_split"
+text = "Ủa? Tui thành ba đứa rồi?!"
+
+[[line]]
+speaker = "giot"
+ctx = "poke_split"
+text = "Tụi tui là ba giọt nè! Hehe"
+
+[[line]]
+speaker = "giot"
+ctx = "poke_split"
+text = "Phân thân! Ai là tui thiệt đây ta?"
+
+[[line]]
+speaker = "giot"
+ctx = "poke_split"
+text = "Gom lại, gom lại! Ủa, tui là giọt nào?"
+
+[[line]]
+speaker = "giot"
+ctx = "drag"
+text = "Cao quá! Cao quá!"
+
+[[line]]
+speaker = "giot"
+ctx = "drag"
+text = "Ơ ơ, tui bay lên nè!"
+
+[[line]]
+speaker = "giot"
+ctx = "drag"
+max_level = 2
+text = "Dạ... thả tui xuống được hông?"
+
+[[line]]
+speaker = "giot"
+ctx = "drag"
+level = 2
+text = "Đung đưa đung đưa~"
+
+[[line]]
+speaker = "giot"
+ctx = "drag"
+level = 3
+text = "Đi đâu vậy {ten}? Chở tui đi chơi hả?"
+
+[[line]]
+speaker = "giot"
+ctx = "drop_high"
+text = "Bẹp... đợi tui gom lại xíu nha"
+
+[[line]]
+speaker = "giot"
+ctx = "drop_high"
+text = "Tui thành vũng nước rồi... từ từ tui về hình nha"
+
+[[line]]
+speaker = "giot"
+ctx = "drop_high"
+text = "Ui... cái sàn cứng ghê"
+
+[[line]]
+speaker = "giot"
+ctx = "drop_high"
+level = 2
+text = "Hông sao đâu, tui là nước mà, gom lại liền!"
+
+[[line]]
+speaker = "giot"
+ctx = "throw_scared"
+text = "Á á á! Sợ quá!"
+
+[[line]]
+speaker = "giot"
+ctx = "throw_scared"
+text = "Đừng ném tui mà (T_T)"
+
+[[line]]
+speaker = "giot"
+ctx = "throw_scared"
+max_level = 2
+text = "Tui... tui hông biết bay đâu!"
+
+[[line]]
+speaker = "giot"
+ctx = "throw_scared"
+level = 2
+text = "Úi! Chóng mặt... nhẹ tay xíu nha {ten}"
+
+[[line]]
+speaker = "giot"
+ctx = "throw_fun"
+level = 3
+text = "Wheee~ vui quá trời!"
+
+[[line]]
+speaker = "giot"
+ctx = "throw_fun"
+level = 3
+text = "Bay xa hơn nữa đi {ten}!"
+
+[[line]]
+speaker = "giot"
+ctx = "throw_fun"
+level = 3
+text = "Bẹp! Hehe, mép màn hình mềm ghê"
+
+[[line]]
+speaker = "giot"
+ctx = "throw_fun"
+level = 4
+text = "Tin {ten} lắm nên tui hết sợ rồi! Ném nữa đi~"
+
+[[line]]
+speaker = "giot"
+ctx = "shake"
+text = "Chóng mặt quá... trời đất quay vòng vòng"
+
+[[line]]
+speaker = "giot"
+ctx = "shake"
+text = "Ui da... tui thấy ba cái {ten} luôn"
+
+[[line]]
+speaker = "giot"
+ctx = "shake"
+text = "Ơ... tui đứng hông vững nữa nè"
+
+[[line]]
+speaker = "giot"
+ctx = "shake"
+level = 2
+text = "Lắc nhẹ thôi... tui sắp thành sinh tố rồi"
+
+[[line]]
+speaker = "giot"
+ctx = "ride"
+level = 3
+text = "Tui đứng trên này nè! {ten} uống nước chưa?"
+
+[[line]]
+speaker = "giot"
+ctx = "ride"
+level = 3
+text = "Nhìn từ trên này thấy {ten} rõ ghê! Uống nước nha"
+
+[[line]]
+speaker = "giot"
+ctx = "ride"
+level = 3
+text = "Nóc cửa sổ view đẹp ghê! {ly}/{muc_tieu} ly rồi nè"
+
+[[line]]
+speaker = "giot"
+ctx = "ride"
+level = 3
+text = "Tui ngồi đung đưa chân chờ {ten} uống nước nè"
+
+[[line]]
+speaker = "giot"
+ctx = "ride"
+level = 3
+text = "Đừng kéo cửa sổ mạnh nha, tui đang nhắc uống nước á"
+
+[[line]]
+speaker = "giot"
+ctx = "ride"
+level = 4
+text = "Ngồi đây ngắm {ten} làm việc vui ghê. Uống nước nha!"
+
+[[line]]
+speaker = "giot"
+ctx = "ride_fall"
+level = 3
+text = "Ủa? Sàn đâu rồi?!"
+
+[[line]]
+speaker = "giot"
+ctx = "ride_fall"
+level = 3
+text = "Á! Cái cửa sổ đi đâu mất rồi?!"
+
+[[line]]
+speaker = "giot"
+ctx = "ride_fall"
+level = 3
+text = "Ơ ơ ơ... rớt rồiii!"
+
+[[line]]
+speaker = "giot"
+ctx = "ride_fling"
+level = 3
+text = "{ten} lái ẩu quá!"
+
+[[line]]
+speaker = "giot"
+ctx = "ride_fling"
+level = 3
+text = "Từ từ thôi! Tui say cửa sổ rồi nè"
+
+[[line]]
+speaker = "giot"
+ctx = "ride_fling"
+level = 3
+teasing = true
+text = "Bẹp! Lần sau chạy chậm chậm nha bác tài~"
+
+[[line]]
+speaker = "giot"
+ctx = "doze"
+level = 2
+text = "Zzz..."
+
+[[line]]
+speaker = "giot"
+ctx = "doze"
+level = 2
+text = "(-_-)zzz"
+
+[[line]]
+speaker = "giot"
+ctx = "doze"
+level = 2
+text = "Zzz... ực ực... Zzz"
+
+[[line]]
+speaker = "giot"
+ctx = "doze"
+level = 2
+text = "Zzz... mưa... mát quá... Zzz"
+
+[[line]]
+speaker = "giot"
+ctx = "doze"
+level = 4
+after_chapter = 6
+text = "Zzz... biển... Zzz"
+
+[[line]]
+speaker = "giot"
+ctx = "wake"
+level = 2
+text = "Hả? Tui đang nhắm mắt suy nghĩ thôi mà!"
+
+[[line]]
+speaker = "giot"
+ctx = "wake"
+level = 2
+text = "Á! Hết hồn... {ten} uống nước chưa đó?"
+
+[[line]]
+speaker = "giot"
+ctx = "wake"
+level = 2
+text = "Ơ... tui mơ thấy mưa... à, uống nước nha {ten}"
+
+[[line]]
+speaker = "giot"
+ctx = "wake"
+level = 3
+text = "Hông có ngủ! Tui đang... canh giờ uống nước á!"
+
+[[line]]
+speaker = "giot"
+ctx = "stretch"
+text = "{ten} ngồi lâu rồi á, đứng dậy vươn vai với tui nha!"
+
+[[line]]
+speaker = "giot"
+ctx = "stretch"
+text = "Hai tay giơ cao nè {ten}, như cái cây vươn đón nắng á"
+
+[[line]]
+speaker = "giot"
+ctx = "stretch"
+text = "Xoay cổ qua trái, qua phải nè, {ten} xoay chung nha~"
+
+[[line]]
+speaker = "giot"
+ctx = "stretch"
+max_level = 2
+text = "Dạ... mình vươn vai xíu hông {ten}?"
+
+[[line]]
+speaker = "giot"
+ctx = "stretch"
+level = 2
+text = "Đứng dậy đi lại xíu đi {ten}, tui tập chung nè!"
+
+[[line]]
+speaker = "giot"
+ctx = "stretch"
+level = 3
+teasing = true
+text = "Vươn vai nào! Hông vươn là tui thọt lét á, hihi"
+
+[[line]]
+speaker = "giot"
+ctx = "stretch"
+feeling = "tired"
+text = "Thả lỏng vai, nghỉ mắt xíu nha {ten}"
+
+[[line]]
+speaker = "giot"
+ctx = "ambient"
+level = 3
+text = "La la la~ tưới cây nè"
+
+[[line]]
+speaker = "giot"
+ctx = "ambient"
+level = 3
+text = "Hông có gì đâu, tui đi dạo xíu thôi"
+
+[[line]]
+speaker = "giot"
+ctx = "ambient"
+level = 3
+text = "Cầu tuột nè! Wheee~"
+
+[[line]]
+speaker = "giot"
+ctx = "ambient"
+level = 3
+text = "Ngáp... buồn ngủ ghê"
+
+[[line]]
+speaker = "giot"
+ctx = "ambient"
+level = 3
+text = "Mưa đẹp ghê... tui ngắm xíu thôi"
+
+[[line]]
+speaker = "giot"
+ctx = "ambient"
+level = 3
+after_chapter = 2
+text = "Hehe, Con Trỏ đứng lại chờ tui với!"
+
+[[line]]
+speaker = "giot"
+ctx = "ambient"
+level = 3
+text = "Tập thể dục nè! Một hai, một hai~"
+
+[[line]]
+speaker = "giot"
+ctx = "ambient"
+level = 4
+text = "Tui chỉ ghé chơi thôi, {ten} làm tiếp đi nha"
+
+[[line]]
+speaker = "giot"
+ctx = "ambient"
+level = 4
+after_chapter = 8
+text = "Ước gì màn hình này có sóng biển như hôm đó~"
+
+[[line]]
+speaker = "giot"
+ctx = "hide_found"
+level = 3
+text = "Bị bắt rồi! {ten} tinh mắt ghê (^_^)"
+
+[[line]]
+speaker = "giot"
+ctx = "hide_found"
+level = 3
+text = "Hehe, {ten} thắng {ly} lần rồi đó!"
+
+[[line]]
+speaker = "giot"
+ctx = "hide_found"
+level = 3
+text = "Sao {ten} tìm ra hay vậy? Lần sau tui trốn kỹ hơn!"
+
+[[line]]
+speaker = "giot"
+ctx = "hide_found"
+level = 3
+text = "Thua rồi! Tỉ số: {ten} {ly}, tui {so_ngay} nha"
+
+[[line]]
+speaker = "giot"
+ctx = "hide_found"
+level = 4
+teasing = true
+text = "Tìm ra tui nhanh vậy, chắc {ten} để ý tui lắm ha~"
+
+[[line]]
+speaker = "giot"
+ctx = "hide_timeout"
+level = 3
+teasing = true
+text = "Tui thắng nè! Tỉ số giờ là {ten} {ly}, tui {so_ngay}"
+
+[[line]]
+speaker = "giot"
+ctx = "hide_timeout"
+level = 3
+teasing = true
+text = "Hông thấy tui hả? Tui trốn giỏi ghê chưa!"
+
+[[line]]
+speaker = "giot"
+ctx = "hide_timeout"
+level = 3
+text = "Ló ra nè! Lần sau {ten} tìm kỹ hơn nha~"
+
+[[line]]
+speaker = "giot"
+ctx = "hide_timeout"
+level = 3
+text = "Tui đợi {ten} tìm nãy giờ á, ra luôn nè!"
+
+[[line]]
+speaker = "giot"
+ctx = "high_five_offer"
+level = 2
+after_chapter = 2
+text = "Con Trỏ ơi, đập tay với tui hông?"
+
+[[line]]
+speaker = "giot"
+ctx = "high_five_offer"
+level = 2
+text = "Giơ tay lên nè! Bép một cái nha?"
+
+[[line]]
+speaker = "giot"
+ctx = "high_five_offer"
+level = 2
+text = "Đập tay ăn mừng nè {ten}!"
+
+[[line]]
+speaker = "giot"
+ctx = "high_five_offer"
+level = 2
+text = "Ê, đập tay một cái hông? Bép liền á!"
+
+[[line]]
+speaker = "giot"
+ctx = "high_five_offer"
+level = 3
+text = "Tay tui giơ mỏi rồi nè~ đập tay đi mà!"
+
+[[line]]
+speaker = "giot"
+ctx = "high_five_offer"
+level = 3
+after_chapter = 2
+text = "Con Trỏ ơi, tay tui giơ mỏi rồi nè~"
+
+[[line]]
+speaker = "giot"
+ctx = "high_five"
+level = 2
+text = "Bép! Đã ghê!"
+
+[[line]]
+speaker = "giot"
+ctx = "high_five"
+level = 2
+after_chapter = 2
+text = "Bép! Con Trỏ số một!"
+
+[[line]]
+speaker = "giot"
+ctx = "high_five"
+level = 2
+text = "Bép! Tay tui mềm mà đập vẫn kêu nha!"
+
+[[line]]
+speaker = "giot"
+ctx = "high_five"
+level = 3
+text = "Bép! Tụi mình ăn ý ghê ha"
+
+[[line]]
+speaker = "giot"
+ctx = "high_five_hug"
+level = 2
+after_chapter = 2
+text = "Nhanh quá! Ôm cái nè Con Trỏ~"
+
+[[line]]
+speaker = "giot"
+ctx = "high_five_hug"
+level = 2
+text = "Nhanh dữ vậy! Ôm cái nè~"
+
+[[line]]
+speaker = "giot"
+ctx = "high_five_hug"
+level = 2
+after_chapter = 2
+text = "Ôm luôn! Con Trỏ là bạn thân của tui mà"
+
+[[line]]
+speaker = "giot"
+ctx = "high_five_hug"
+level = 2
+text = "Ôm chặt nè! Hihi (*^_^*)"
+
+[[line]]
+speaker = "giot"
+ctx = "high_five_miss"
+level = 2
+text = "Thôi... để lần sau đập tay nha"
+
+[[line]]
+speaker = "giot"
+ctx = "high_five_miss"
+level = 2
+after_chapter = 2
+text = "Con Trỏ bận rồi hả... hông sao đâu"
+
+[[line]]
+speaker = "giot"
+ctx = "high_five_miss"
+level = 2
+after_chapter = 2
+text = "Tay tui mỏi rồi, lần sau nha Con Trỏ~"
+
+[[line]]
+speaker = "giot"
+ctx = "high_five_miss"
+level = 2
+text = "Hụt rồi hả... hông sao, lần sau nha~"
+
+[[line]]
+speaker = "giot"
+ctx = "high_five_miss"
+level = 2
+text = "Tay tui mỏi rồi, lần sau nha~"
+
+[[line]]
+speaker = "giot"
+ctx = "garden_water"
+text = "Tưới cây nè! Ly thứ {ly} rồi đó"
+
+[[line]]
+speaker = "giot"
+ctx = "garden_water"
+text = "Mỗi ly của {ten} là một lần tưới nè~"
+
+[[line]]
+speaker = "giot"
+ctx = "garden_water"
+text = "Lớn lên nha cây ơi! {ten} vừa uống nước đó"
+
+[[line]]
+speaker = "giot"
+ctx = "garden_water"
+text = "Tưới tưới~ cây nhú thêm xíu rồi kìa!"
+
+[[line]]
+speaker = "giot"
+ctx = "garden_water"
+max_level = 2
+text = "Dạ, tui tưới cây giùm {ten} nha"
+
+[[line]]
+speaker = "giot"
+ctx = "garden_water"
+level = 2
+text = "Cây ơi, {ly}/{muc_tieu} ly rồi, ráng lớn nha!"
+
+[[line]]
+speaker = "giot"
+ctx = "garden_water"
+level = 3
+text = "Tưới xong rồi! Cây với tui đều mọng nước hết"
+
+[[line]]
+speaker = "giot"
+ctx = "garden_water"
+level = 4
+text = "Cây của tụi mình lớn từng ngày, nhờ {ten} đó"
+
+[[line]]
+speaker = "giot"
+ctx = "garden_view"
+text = "Vườn của tụi mình nè! Đẹp hông?"
+
+[[line]]
+speaker = "giot"
+ctx = "garden_view"
+text = "Cây đang lớn từng chút một nè {ten}"
+
+[[line]]
+speaker = "giot"
+ctx = "garden_view"
+max_level = 2
+text = "Dạ, đây là chậu cây của tụi mình nè"
+
+[[line]]
+speaker = "giot"
+ctx = "garden_view"
+level = 2
+text = "Ngắm cây xíu cho đỡ mỏi mắt nè {ten}"
+
+[[line]]
+speaker = "giot"
+ctx = "garden_view"
+level = 4
+text = "Cây này là của chung tụi mình đó nha~"
+
+[[line]]
+speaker = "giot"
+ctx = "garden_view"
+level = 4
+after_chapter = 8
+text = "Hồi tui đi biển, cây vẫn lớn đều nè. Ngoan ghê!"
+
+[[line]]
+speaker = "giot"
+ctx = "garden_droop"
+text = "Cây hơi rũ lá... mình tưới thêm là tươi lại liền!"
+
+[[line]]
+speaker = "giot"
+ctx = "garden_droop"
+text = "Cây cụp lá xíu thôi, hông sao đâu, tưới là tươi lại"
+
+[[line]]
+speaker = "giot"
+ctx = "garden_droop"
+text = "Cây hơi mệt xíu, uống với tui vài ly là khỏe re"
+
+[[line]]
+speaker = "giot"
+ctx = "garden_droop"
+level = 2
+text = "Cây hơi buồn, {ten} uống nước để tui tưới cho nó nha"
+
+[[line]]
+speaker = "giot"
+ctx = "garden_harvest"
+text = "Thu hoạch nè! Rổ quả có {ly} quả rồi đó!"
+
+[[line]]
+speaker = "giot"
+ctx = "garden_harvest"
+text = "Hái quả nè! Quả này của {ten} với tui đó"
+
+[[line]]
+speaker = "giot"
+ctx = "garden_harvest"
+text = "Ngọt ghê! Cất vô rổ nha, giờ là {ly} quả rồi"
+
+[[line]]
+speaker = "giot"
+ctx = "garden_harvest"
+level = 2
+text = "Wow, quả to ghê! Công {ten} uống nước đó nha"
+
+[[line]]
+speaker = "giot"
+ctx = "plant_intro"
+plant = "watermelon"
+text = "Dưa hấu nè! Trong ruột toàn nước, giống tui ghê"
+
+[[line]]
+speaker = "giot"
+ctx = "plant_intro"
+level = 2
+plant = "watermelon"
+text = "Dưa hấu ruột đỏ, vỏ xanh, tui mê nhất luôn á"
+
+[[line]]
+speaker = "giot"
+ctx = "plant_intro"
+plant = "orange"
+text = "Hạt cam nè! Mai mốt ra quả tròn, thơm lừng luôn"
+
+[[line]]
+speaker = "giot"
+ctx = "plant_intro"
+level = 2
+plant = "orange"
+text = "Cây cam chua chua ngọt ngọt, giống tui lúc dỗi á"
+
+[[line]]
+speaker = "giot"
+ctx = "plant_intro"
+plant = "strawberry"
+text = "Dâu tây nè! Quả đỏ nhỏ xinh, tui mê lắm á"
+
+[[line]]
+speaker = "giot"
+ctx = "plant_intro"
+level = 2
+plant = "strawberry"
+text = "Dâu tây thích chỗ mát, giống tui y chang"
+
+[[line]]
+speaker = "giot"
+ctx = "plant_intro"
+plant = "sunflower"
+text = "Hướng dương nè! Cây này mê nắng, còn tui sợ nắng"
+
+[[line]]
+speaker = "giot"
+ctx = "plant_intro"
+level = 3
+plant = "sunflower"
+text = "Hướng dương lúc nào cũng tươi tắn như {ten} á"
+
+[[line]]
+speaker = "giot"
+ctx = "plant_intro"
+plant = "cactus"
+text = "Xương rồng uống ít nước được, chứ {ten} thì hông nha!"
+
+[[line]]
+speaker = "giot"
+ctx = "plant_intro"
+level = 4
+plant = "cactus"
+text = "Xương rồng có gai vậy chứ hiền khô à, tui biết mà"
+
+[[line]]
+speaker = "giot"
+ctx = "quiz_intro"
+level = 2
+text = "Đố vui nè! {ten} chọn đi~"
+
+[[line]]
+speaker = "giot"
+ctx = "quiz_intro"
+level = 2
+text = "Tui có câu đố về nước nè, chơi hông?"
+
+[[line]]
+speaker = "giot"
+ctx = "quiz_intro"
+level = 2
+text = "Câu đố hôm nay! Suy nghĩ kỹ nha {ten}"
+
+[[line]]
+speaker = "giot"
+ctx = "quiz_intro"
+level = 3
+text = "Đố {ten} câu này nè, khó lắm á! Hehe"
+
+[[line]]
+speaker = "giot"
+ctx = "quiz_right"
+level = 2
+text = "Đúng rồi! {ten} giỏi ghê (^o^)/"
+
+[[line]]
+speaker = "giot"
+ctx = "quiz_right"
+level = 2
+text = "Chính xác! Tui vỗ tay nè"
+
+[[line]]
+speaker = "giot"
+ctx = "quiz_right"
+level = 3
+text = "Trúng phóc! {ten} hiểu nước còn hơn tui luôn"
+
+[[line]]
+speaker = "giot"
+ctx = "quiz_right"
+level = 4
+text = "Đúng luôn! Tui biết {ten} làm được mà"
+
+[[line]]
+speaker = "giot"
+ctx = "quiz_wrong"
+level = 2
+text = "Hông phải rồi nè, để tui kể nha~"
+
+[[line]]
+speaker = "giot"
+ctx = "quiz_wrong"
+level = 2
+text = "Gần đúng rồi á! Nghe tui giải thích nè"
+
+[[line]]
+speaker = "giot"
+ctx = "quiz_wrong"
+level = 2
+text = "Câu này khó thiệt, tui cũng từng nhầm á"
+
+[[line]]
+speaker = "giot"
+ctx = "quiz_wrong"
+level = 3
+text = "Sai xíu thôi, hông sao hết! Tui kể nè"
+
+[[line]]
+speaker = "giot"
+ctx = "app_react"
+app = "ide"
+text = "Code lâu rồi đó, nhấp ngụm nước rồi debug tiếp nha"
+
+[[line]]
+speaker = "giot"
+ctx = "app_react"
+app = "ide"
+text = "Đang chờ build hả? Uống ly nước trong lúc chờ nè"
+
+[[line]]
+speaker = "giot"
+ctx = "app_react"
+app = "terminal"
+text = "Gõ lệnh giỏi ghê! Gõ xong uống ngụm nước nha {ten}"
+
+[[line]]
+speaker = "giot"
+ctx = "app_react"
+app = "terminal"
+text = "Chờ lệnh chạy xong thì uống ly nước nha~"
+
+[[line]]
+speaker = "giot"
+ctx = "app_react"
+app = "spreadsheet"
+text = "Bao nhiêu ô số đó, nghỉ mắt uống nước xíu nha"
+
+[[line]]
+speaker = "giot"
+ctx = "app_react"
+app = "document"
+text = "Viết nhiều rồi đó, uống ngụm nước lấy ý tưởng nè"
+
+[[line]]
+speaker = "giot"
+ctx = "app_react"
+app = "document"
+text = "Đọc tài liệu mỏi mắt hông? Uống nước nghỉ xíu nha"
+
+[[line]]
+speaker = "giot"
+ctx = "app_react"
+app = "slides"
+text = "Làm slide đẹp ghê! Uống nước rồi làm tiếp nha"
+
+[[line]]
+speaker = "giot"
+ctx = "app_react"
+app = "slides"
+text = "Sắp thuyết trình hả? Uống ngụm nước trước nha~"
+
+[[line]]
+speaker = "giot"
+ctx = "app_react"
+app = "browser"
+text = "Lướt web chút thì nhớ ghé uống nước nha {ten}"
+
+[[line]]
+speaker = "giot"
+ctx = "app_react"
+app = "browser"
+text = "Mở nhiều tab ghê! Thêm một tab uống nước nè"
+
+[[line]]
+speaker = "giot"
+ctx = "app_react"
+app = "chat"
+text = "Đang nhắn tin hả? Uống ngụm nước rồi trả lời tiếp nha"
+
+[[line]]
+speaker = "giot"
+ctx = "app_react"
+app = "chat"
+text = "Tin nhắn chờ được mà, ly nước thì đang chờ {ten} nè"
+
+[[line]]
+speaker = "giot"
+ctx = "app_react"
+app = "design"
+text = "Vẽ đẹp ghê! Nghỉ tay uống nước rồi vẽ tiếp nha"
+
+[[line]]
+speaker = "giot"
+ctx = "app_react"
+app = "design"
+text = "Chỉnh từng pixel mỏi mắt lắm, uống nước xíu nha"
+
+[[line]]
+speaker = "giot"
+ctx = "app_react"
+app = "meeting"
+text = "Họp hả? Tui ngồi im nè... nhấp ngụm nước nha"
+
+[[line]]
+speaker = "giot"
+ctx = "app_react"
+app = "meeting"
+text = "Nói nhiều khát lắm đó, nhấp ngụm nước nha {ten}"
+
+[[line]]
+speaker = "giot"
+ctx = "tea_joke"
+level = 2
+text = "Hứ! Lại trà sữa! Ly này hông tính nha"
+
+[[line]]
+speaker = "giot"
+ctx = "tea_joke"
+level = 2
+text = "Tui ghen á nha! Trà sữa đâu phải nước lọc"
+
+[[line]]
+speaker = "giot"
+ctx = "tea_joke"
+level = 3
+text = "Trà sữa hả? Tui giả bộ hông nghe thấy nha~"
+
+[[line]]
+speaker = "giot"
+ctx = "tea_jealous"
+level = 2
+text = "Hứ... {ten} chọn Trà Sữa. Tui ghen xíu thôi á"
+
+[[line]]
+speaker = "giot"
+ctx = "tea_jealous"
+level = 2
+text = "Hông sao... mai mốt nhớ tui nhiều hơn nha"
+
+[[line]]
+speaker = "giot"
+ctx = "tea_jealous"
+level = 3
+text = "Trà Sữa ngọt, nhưng tui thương {ten} hơn đó nha"
+
+[[line]]
+speaker = "giot"
+ctx = "tea_chased"
+level = 2
+text = "Hộc hộc... đuổi được rồi! Giờ uống nước nha?"
+
+[[line]]
+speaker = "giot"
+ctx = "tea_chased"
+level = 2
+text = "Phù... mệt quá. {ten} uống nước giùm tui nha"
+
+[[line]]
+speaker = "giot"
+ctx = "tea_chased"
+level = 2
+text = "Thắng rồi! Ăn mừng bằng ly nước lọc nè {ten}"
+
+[[line]]
+speaker = "giot"
+ctx = "tea_chased"
+level = 2
+text = "Hộc... Trà Sữa chạy nhanh ghê. Mình uống nước hen"
+
+[[line]]
+speaker = "giot"
+ctx = "ice_arrive"
+level = 2
+text = "Cục Đá tới chơi nè! Mát rượi luôn~"
+
+[[line]]
+speaker = "giot"
+ctx = "ice_arrive"
+level = 2
+text = "Ủa Cục Đá! Nay trời nóng lắm hả?"
+
+[[line]]
+speaker = "giot"
+ctx = "ice_arrive"
+level = 2
+text = "Em họ của tui đó {ten}! Ít nói mà dễ thương lắm"
+
+[[line]]
+speaker = "giot"
+ctx = "ice_idle"
+level = 2
+text = "Ngồi cạnh Cục Đá mát ghê á"
+
+[[line]]
+speaker = "giot"
+ctx = "ice_idle"
+level = 2
+text = "Cục Đá ít nói vậy chứ thương tui lắm đó"
+
+[[line]]
+speaker = "giot"
+ctx = "ice_idle"
+level = 2
+text = "Cục Đá ơi, đừng tan nhanh quá nha~"
+
+[[line]]
+speaker = "giot"
+ctx = "ice_idle"
+level = 2
+text = "Tụi tui là họ hàng, đều từ nước mà ra á"
+
+[[line]]
+speaker = "giot"
+ctx = "cloud_arrive"
+text = "Mẹ! Mẹ tới thăm con hả?"
+
+[[line]]
+speaker = "giot"
+ctx = "cloud_arrive"
+text = "Mẹ ơi! Con nhớ Mẹ quá trời!"
+
+[[line]]
+speaker = "giot"
+ctx = "cloud_arrive"
+text = "Mây Mẹ kìa {ten}! Mẹ của tui đó"
+
+[[line]]
+speaker = "giot"
+ctx = "cloud_leave"
+text = "Mẹ về mạnh giỏi nha! Nhớ ghé con nữa đó~"
+
+[[line]]
+speaker = "giot"
+ctx = "cloud_leave"
+text = "Tạm biệt Mẹ! Con sẽ ngoan, chăm {ten} kỹ nha"
+
+[[line]]
+speaker = "giot"
+ctx = "cloud_leave"
+text = "Mẹ đi rồi... mà con còn có {ten} nè"
+
+[[line]]
+speaker = "giot"
+ctx = "visit_greet"
+text = "Ủa, Giọt nhà {nick} kìa! Vô chơi nè~"
+
+[[line]]
+speaker = "giot"
+ctx = "visit_greet"
+text = "Có khách! Giọt của {nick} ghé nè {ten}!"
+
+[[line]]
+speaker = "giot"
+ctx = "visit_greet"
+max_level = 2
+text = "Dạ, chào Giọt của {nick}... tui hơi ngại xíu"
+
+[[line]]
+speaker = "giot"
+ctx = "visit_bye"
+text = "Bái bai! Nhắn {nick} uống nước đều nha~"
+
+[[line]]
+speaker = "giot"
+ctx = "visit_bye"
+text = "Mai qua chơi nữa nha Giọt của {nick}!"
+
+[[line]]
+speaker = "giot"
+ctx = "visit_bye"
+text = "Về cẩn thận nha! Gửi lời chào {nick} giùm tui"
+
+[[line]]
+speaker = "giot"
+ctx = "team"
+text = "Đếm cả phòng thì mình đang có {ly} ly đó nha"
+
+[[line]]
+speaker = "giot"
+ctx = "team"
+text = "Cả phòng {ly} ly rồi nè, mình góp thêm một ly hông?"
+
+[[line]]
+speaker = "giot"
+ctx = "team"
+text = "Cả phòng cùng uống nước, vui ghê! {ly} ly rồi á"
+
+[[line]]
+speaker = "giot"
+ctx = "team_nudge"
+text = "{nick} vừa uống một ly đó, {ten} uống chung cho vui nha!"
+
+[[line]]
+speaker = "giot"
+ctx = "team_nudge"
+text = "Giọt của {nick} vừa được tưới nè, tới lượt mình hen"
+
+[[line]]
+speaker = "giot"
+ctx = "team_nudge"
+text = "Nghe nói {nick} mới uống nước, mình theo liền nha~"
+
+[[line]]
+speaker = "giot"
+ctx = "postcard"
+level = 4
+after_chapter = 7
+text = "Gửi {ten}: biển xanh lắm! Nhớ uống nước nha~"
+
+[[line]]
+speaker = "giot"
+ctx = "postcard"
+level = 4
+after_chapter = 7
+text = "Tui đang ngắm biển nè! {ten} uống đủ {muc_tieu} ly nha"
+
+[[line]]
+speaker = "giot"
+ctx = "postcard"
+level = 4
+after_chapter = 7
+text = "Sóng to lắm á! Ở nhà {ten} uống nước đều hông?"
+
+[[line]]
+speaker = "giot"
+ctx = "postcard"
+level = 4
+after_chapter = 7
+text = "Biển mặn lắm, tui nhớ ly nước của {ten} ghê"
+
+[[line]]
+speaker = "giot"
+ctx = "postcard"
+level = 4
+after_chapter = 7
+text = "Kính râm của tui ngầu hông? Uống nước giùm tui nha"
+
+[[line]]
+speaker = "giot"
+ctx = "postcard"
+level = 4
+text = "Nhớ {ten} nhiều! Cục Đá có tưới cây đều hông?"
+
+[[line]]
+speaker = "giot"
+ctx = "postcard"
+level = 4
+after_chapter = 7
+text = "Nay {ten} {ly}/{muc_tieu} ly rồi ha? Tui ở biển vẫn đếm nè"
+
+[[line]]
+speaker = "giot"
+ctx = "postcard"
+level = 4
+text = "Gửi {ten}: tui nhớ {ten} lắm! Uống nước nha~"
+
+[[line]]
+speaker = "giot"
+ctx = "postcard"
+level = 4
+text = "Nay {ten} {ly}/{muc_tieu} ly rồi ha? Tui vẫn đếm nè"
+
+[[line]]
+speaker = "giot"
+ctx = "recall_total"
+text = "Từ hồi quen nhau, {ten} uống được {ly} ly rồi đó!"
+
+[[line]]
+speaker = "giot"
+ctx = "recall_total"
+text = "Tổng cộng {ly} ly rồi á! Tui đếm kỹ lắm"
+
+[[line]]
+speaker = "giot"
+ctx = "recall_total"
+level = 2
+text = "Từng ly một mà giờ thành {ly} ly rồi, {ten} thấy hông?"
+
+[[line]]
+speaker = "giot"
+ctx = "recall_streak"
+text = "{ten} đủ nước {so_ngay} ngày liền rồi á, giỏi ghê!"
+
+[[line]]
+speaker = "giot"
+ctx = "recall_streak"
+text = "Chuỗi {so_ngay} ngày đủ nước nè! Giữ tiếp nha~"
+
+[[line]]
+speaker = "giot"
+ctx = "recall_streak"
+level = 4
+text = "{so_ngay} ngày liền đủ nước, tui tự hào về {ten} lắm"
+
+[[line]]
+speaker = "giot"
+ctx = "recall_best"
+text = "Kỷ lục của {ten} là {ly} ly trong một ngày đó!"
+
+[[line]]
+speaker = "giot"
+ctx = "recall_best"
+text = "Có bữa {ten} uống tới {ly} ly, tui nhớ hoài luôn á"
+
+[[line]]
+speaker = "giot"
+ctx = "recall_best"
+level = 2
+text = "Ngày đỉnh nhất của {ten} là {ly} ly á, ghê chưa!"
+
+[[line]]
+speaker = "giot"
+ctx = "recall_yesterday"
+text = "Bữa trước {ten} được {ly}/{muc_tieu} ly đó"
+
+[[line]]
+speaker = "giot"
+ctx = "recall_yesterday"
+text = "Lần trước mình được {ly}/{muc_tieu} ly, nay đi tiếp nha"
+
+[[line]]
+speaker = "giot"
+ctx = "recall_yesterday"
+level = 2
+text = "Tui nhớ bữa trước {ten} uống {ly} ly á, nay tiếp nha"
+
+[[line]]
+speaker = "giot"
+ctx = "recall_met"
+text = "Mình quen nhau được {so_ngay} ngày rồi đó!"
+
+[[line]]
+speaker = "giot"
+ctx = "recall_met"
+text = "{so_ngay} ngày rồi á, nhanh ghê ha {ten}"
+
+[[line]]
+speaker = "giot"
+ctx = "recall_met"
+level = 3
+text = "Tui nhớ ngày đầu gặp {ten}, tui run quá trời luôn"
+
+[[line]]
+speaker = "giot"
+ctx = "recall_fruits"
+text = "Rổ quả của tụi mình có {ly} quả rồi nè!"
+
+[[line]]
+speaker = "giot"
+ctx = "recall_fruits"
+text = "Tụi mình hái được {ly} quả rồi á, ngon ghê"
+
+[[line]]
+speaker = "giot"
+ctx = "recall_fruits"
+level = 2
+text = "{ly} quả rồi đó! Toàn nhờ mấy ly nước của {ten}"
+
+[[line]]
+speaker = "giot"
+ctx = "recall_hide"
+level = 3
+text = "Tỉ số trốn tìm: {ten} {ly}, tui {so_ngay}. Hehe!"
+
+[[line]]
+speaker = "giot"
+ctx = "recall_hide"
+level = 3
+teasing = true
+text = "Lần sau tui trốn kỹ hơn nữa đó, {ten} coi chừng~"
+
+[[line]]
+speaker = "giot"
+ctx = "recall_cast"
+text = "Màn hình này giờ đông vui hơn hồi đầu rồi ha {ten}"
+
+[[line]]
+speaker = "giot"
+ctx = "recall_cast"
+text = "Gặp ai mới tui cũng hồi hộp, may mà có {ten} kế bên"
+
+[[line]]
+speaker = "giot"
+ctx = "recall_cast"
+level = 2
+after_chapter = 2
+text = "Nhớ hồi tui gặp Con Trỏ lần đầu hông? Run ghê luôn"
+
+[[line]]
+speaker = "giot"
+ctx = "recall_cast"
+level = 2
+after_chapter = 3
+text = "Mây Mẹ dặn tui phải chăm {ten} thiệt kỹ đó nha"
+
+[[line]]
+speaker = "giot"
+ctx = "recall_cast"
+level = 4
+after_chapter = 8
+text = "Bữa tui đi biển, Cục Đá trông vườn kỹ lắm á"
+
+[[line]]
+speaker = "giot"
+ctx = "recall_absence"
+text = "Hồi {ten} vắng {so_ngay} ngày, tui tưới cây chờ nè"
+
+[[line]]
+speaker = "giot"
+ctx = "recall_absence"
+text = "Lần {ten} đi {so_ngay} ngày, tui nhớ ghê. Giờ vui rồi!"
+
+[[line]]
+speaker = "giot"
+ctx = "recall_absence"
+level = 2
+text = "Nhớ hồi {ten} vắng hông? Tui giữ vườn cẩn thận lắm á"
+
+# Lời thoại nhân vật phụ: Trà Sữa, Cục Đá, Mây Mẹ và Giọt khách.
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_invite"
+level = 2
+text = "Cưng ơi~ trân châu dai dai đang chờ cưng nè"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_invite"
+level = 2
+text = "Psst... bên này nè cưng~ có trân châu luôn á"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_invite"
+level = 2
+text = "Làm một ly cho đời thêm ngọt hông cưng~"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_invite"
+level = 2
+text = "Tui ngọt, tui thơm, lại có trân châu. Chọn tui đi~"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_invite"
+level = 2
+text = "Ly này tui pha bằng cả tấm lòng đó cưng~"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_invite"
+level = 2
+text = "Đá ít, ngọt nhiều, đúng gu cưng luôn nè~"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_invite"
+level = 2
+text = "Kính râm này để che bớt độ ngọt của tui á~"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_invite"
+level = 2
+text = "Ghé ngang thôi... mà cưng thử một ngụm hông~"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_invite"
+level = 2
+text = "Tui mới pha xong nè, còn mát lạnh luôn á~"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_invite"
+level = 2
+time = "morning"
+text = "Sáng sớm làm ly trà sữa cho tỉnh hông cưng~"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_invite"
+level = 2
+time = "after_lunch"
+text = "Ăn trưa xong rồi, tráng miệng bằng tui nè cưng~"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_invite"
+level = 2
+time = "afternoon"
+text = "Chiều buồn ngủ hả cưng? Có tui ngọt lịm đây nè~"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_invite"
+level = 2
+time = "end_of_day"
+text = "Sắp tan ca rồi, thưởng cho mình ly trà sữa nha~"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_invite"
+level = 2
+weekday = "Mon"
+text = "Thứ Hai uể oải hả cưng? Ngọt chút cho tỉnh nè~"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_invite"
+level = 2
+weekday = "Fri"
+text = "Thứ Sáu rồi cưng ơi~ ăn mừng bằng trà sữa hông?"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_invite"
+level = 2
+season = "noel"
+text = "Giáng sinh rồi, làm ly trà sữa nóng hông cưng~"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_invite"
+level = 2
+season = "tet"
+text = "Chúc cưng năm mới ngọt như tui~ mở hàng một ly nha!"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_invite"
+level = 2
+season = "summer"
+text = "Nóng vầy mà có ly trà sữa đá thì mát hết sảy~"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_invite"
+level = 2
+feeling = "tired"
+text = "Mệt hả cưng~ tui ghé xíu thôi, hông làm phiền đâu"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_invite"
+level = 2
+feeling = "great"
+text = "Hôm nay cưng vui ha? Thêm chút ngọt cho trọn nè~"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_invite"
+level = 3
+text = "Lại là tui nè cưng~ nhớ tui hông?"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_invite"
+level = 3
+teasing = true
+text = "Giọt canh cưng kỹ ghê, mà tui vẫn lẻn tới được nè~"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_invite"
+level = 3
+text = "Tui thuộc gu cưng rồi nha~ để tui lo hết cho"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_invite"
+level = 4
+text = "Quen lâu vậy rồi, một ly vì tình nghĩa nha cưng~"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_invite"
+level = 4
+text = "Ly này tui pha riêng cho cưng đó, nếm thử nha~"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_invite"
+level = 4
+text = "Thân vầy rồi, cho tui một cơ hội nha cưng~"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_win"
+level = 2
+text = "Biết ngay mà~ ai cưỡng lại được tui chứ!"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_win"
+level = 2
+text = "Cưng có gu ghê đó~ hẹn lần sau nha!"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_win"
+level = 2
+text = "Ngọt hông cưng? Tui nói rồi mà~"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_win"
+level = 2
+text = "Trân châu xin cảm ơn cưng nhiều nha~"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_win"
+level = 2
+text = "Một điểm cho Trà Sữa! Bái bai~ (^o^)/"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_win"
+level = 2
+teasing = true
+text = "Hihi, thắng rồi nha~"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_win"
+level = 2
+text = "Cưng dễ thương ghê, tui đi đây~ (^_^)"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_win"
+level = 2
+text = "Thôi tui đi, trả sân lại cho Giọt đó~"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_win"
+level = 3
+text = "Lần nào gặp cưng cũng vui hết á~"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_win"
+level = 3
+teasing = true
+text = "Thắng rồi nên tui đi liền nè~"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_win"
+level = 4
+text = "Tụi mình hợp nhau ghê ha cưng~"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_win"
+level = 4
+text = "Cảm ơn cưng đã chọn tui, tui nhớ hoài đó~"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_flee"
+level = 2
+text = "Ơ ơ, giỡn chút thôi mà! Tui đi liền~"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_flee"
+level = 2
+text = "Rượt chi dữ vậy Giọt! Rớt trân châu hết bây giờ!"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_flee"
+level = 2
+text = "Á, nước lọc tới! Rút lui, rút lui~"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_flee"
+level = 2
+text = "Hứ! Lần sau tui quay lại, ngọt hơn cho coi!"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_flee"
+level = 2
+text = "Từ từ, kính râm tui rớt nè! (>_<)"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_flee"
+level = 2
+text = "Được rồi, được rồi, nhường Giọt lần này!"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_flee"
+level = 2
+text = "Giọt dữ quá à! Cưng nhớ tui nha~"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_flee"
+level = 2
+text = "Ống hút tui cong hết rồi nè, chạy thôi!"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_flee"
+level = 3
+text = "Lại rượt nữa hả! Tui thuộc đường chạy rồi nha~"
+
+[[line]]
+speaker = "tra_sua"
+ctx = "tea_flee"
+level = 4
+text = "Chơi với nhau lâu vậy mà Giọt vẫn rượt tui hà!"
+
+[[line]]
+speaker = "cuc_da"
+ctx = "remind"
+level = 2
+text = "Nước."
+
+[[line]]
+speaker = "cuc_da"
+ctx = "remind"
+level = 2
+text = "Uống nước."
+
+[[line]]
+speaker = "cuc_da"
+ctx = "remind"
+level = 2
+text = "Một ly."
+
+[[line]]
+speaker = "cuc_da"
+ctx = "remind"
+level = 2
+text = "Tới giờ."
+
+[[line]]
+speaker = "cuc_da"
+ctx = "remind"
+level = 2
+text = "Nhớ uống."
+
+[[line]]
+speaker = "cuc_da"
+ctx = "ice_arrive"
+level = 2
+text = "Chào."
+
+[[line]]
+speaker = "cuc_da"
+ctx = "ice_arrive"
+level = 2
+text = "Tới rồi."
+
+[[line]]
+speaker = "cuc_da"
+ctx = "ice_arrive"
+level = 2
+text = "Nóng ghê."
+
+[[line]]
+speaker = "cuc_da"
+ctx = "ice_arrive"
+level = 2
+text = "Hè rồi."
+
+[[line]]
+speaker = "cuc_da"
+ctx = "ice_arrive"
+level = 2
+text = "Ghé chơi."
+
+[[line]]
+speaker = "cuc_da"
+ctx = "ice_idle"
+level = 2
+text = "Mát ha."
+
+[[line]]
+speaker = "cuc_da"
+ctx = "ice_idle"
+level = 2
+text = "Yên ghê."
+
+[[line]]
+speaker = "cuc_da"
+ctx = "ice_idle"
+level = 2
+text = "Ừ."
+
+[[line]]
+speaker = "cuc_da"
+ctx = "ice_idle"
+level = 2
+text = "Ngồi chút."
+
+[[line]]
+speaker = "cuc_da"
+ctx = "ice_idle"
+level = 2
+text = "Đang tan."
+
+[[line]]
+speaker = "cuc_da"
+ctx = "ice_idle"
+level = 2
+text = "Gió mát."
+
+[[line]]
+speaker = "cuc_da"
+ctx = "ice_idle"
+level = 2
+text = "Dễ chịu."
+
+[[line]]
+speaker = "cuc_da"
+ctx = "ice_idle"
+level = 2
+mood = "sulky"
+text = "Đừng dỗi."
+
+[[line]]
+speaker = "cuc_da"
+ctx = "ice_idle"
+level = 2
+mood = "sad"
+text = "Đừng buồn."
+
+[[line]]
+speaker = "cuc_da"
+ctx = "ice_idle"
+level = 2
+mood = "sleepy"
+text = "Ngủ đi."
+
+[[line]]
+speaker = "cuc_da"
+ctx = "ice_idle"
+level = 2
+mood = "happy"
+text = "Vui ha."
+
+[[line]]
+speaker = "cuc_da"
+ctx = "ice_leave"
+level = 2
+text = "Tan rồi."
+
+[[line]]
+speaker = "cuc_da"
+ctx = "ice_leave"
+level = 2
+text = "Ướt rồi."
+
+[[line]]
+speaker = "cuc_da"
+ctx = "ice_leave"
+level = 2
+text = "Nhỏ dần."
+
+[[line]]
+speaker = "cuc_da"
+ctx = "ice_leave"
+level = 2
+text = "Chảy rồi."
+
+[[line]]
+speaker = "cuc_da"
+ctx = "ice_keeper"
+level = 4
+text = "Tưới nè."
+
+[[line]]
+speaker = "cuc_da"
+ctx = "ice_keeper"
+level = 4
+text = "Cây ổn."
+
+[[line]]
+speaker = "cuc_da"
+ctx = "ice_keeper"
+level = 4
+text = "Yên tâm."
+
+[[line]]
+speaker = "cuc_da"
+ctx = "ice_keeper"
+level = 4
+text = "Đang trông."
+
+[[line]]
+speaker = "cuc_da"
+ctx = "ice_keeper"
+level = 4
+after_chapter = 7
+text = "Giọt dặn."
+
+[[line]]
+speaker = "cuc_da"
+ctx = "ice_keeper"
+level = 4
+text = "Vườn đây."
+
+[[line]]
+speaker = "cuc_da"
+ctx = "ice_keeper"
+level = 4
+after_chapter = 7
+text = "Đi biển."
+
+[[line]]
+speaker = "cuc_da"
+ctx = "ice_keeper"
+level = 4
+text = "Lớn dần."
+
+[[line]]
+speaker = "may_me"
+ctx = "cloud_arrive"
+text = "Con ơi... Mẹ ghé thăm con nè"
+
+[[line]]
+speaker = "may_me"
+ctx = "cloud_arrive"
+text = "Gió đưa Mẹ tới đây... con có khỏe hông?"
+
+[[line]]
+speaker = "may_me"
+ctx = "cloud_arrive"
+text = "Mẹ bay chậm lắm... mà tới rồi nè con"
+
+[[line]]
+speaker = "may_me"
+ctx = "cloud_arrive"
+text = "Mẹ nghe nói con ở đây vui lắm... Mẹ ghé coi nè"
+
+[[line]]
+speaker = "may_me"
+ctx = "cloud_arrive"
+text = "Ơ kìa... con của Mẹ đây rồi"
+
+[[line]]
+speaker = "may_me"
+ctx = "cloud_arrive"
+max_level = 2
+text = "Chào {ten}... Mẹ là Mây Mẹ của Giọt đó"
+
+[[line]]
+speaker = "may_me"
+ctx = "cloud_arrive"
+text = "Mẹ ghé thăm con với {ten} một chút nha..."
+
+[[line]]
+speaker = "may_me"
+ctx = "cloud_arrive"
+mood = "sad"
+text = "Sao con buồn vậy... có Mẹ ở đây rồi nè"
+
+[[line]]
+speaker = "may_me"
+ctx = "cloud_arrive"
+mood = "sleepy"
+text = "Con buồn ngủ hả... để Mẹ che mát cho con nha"
+
+[[line]]
+speaker = "may_me"
+ctx = "cloud_arrive"
+mood = "dry"
+text = "Để Mẹ rắc chút mưa cho con mát nha..."
+
+[[line]]
+speaker = "may_me"
+ctx = "cloud_arrive"
+mood = "happy"
+text = "Con cười tươi quá... Mẹ nhìn mà vui lây"
+
+[[line]]
+speaker = "may_me"
+ctx = "cloud_arrive"
+level = 2
+mood = "sulky"
+text = "Con phồng má hả... Mẹ thổi gió mát cho con nè"
+
+[[line]]
+speaker = "may_me"
+ctx = "cloud_arrive"
+season = "summer"
+text = "Trời nóng quá... Mẹ tới che nắng cho con nè"
+
+[[line]]
+speaker = "may_me"
+ctx = "cloud_arrive"
+season = "tet"
+text = "Năm mới... Mẹ mang mưa xuân tới cho con nè"
+
+[[line]]
+speaker = "may_me"
+ctx = "cloud_arrive"
+season = "noel"
+text = "Mùa Giáng sinh... Mẹ mang sương lấp lánh cho con nè"
+
+[[line]]
+speaker = "may_me"
+ctx = "cloud_arrive"
+level = 3
+text = "Lâu quá mới gặp... con lớn hơn rồi đó"
+
+[[line]]
+speaker = "may_me"
+ctx = "cloud_arrive"
+level = 4
+text = "Mẹ về thăm con với {ten} đây... nhớ hai đứa quá"
+
+[[line]]
+speaker = "may_me"
+ctx = "cloud_thanks"
+text = "Cảm ơn {ten}... đã chăm Giọt nhà Mẹ nha"
+
+[[line]]
+speaker = "may_me"
+ctx = "cloud_thanks"
+text = "{so_ngay} ngày rồi đó... Mẹ cảm ơn {ten} nhiều lắm"
+
+[[line]]
+speaker = "may_me"
+ctx = "cloud_thanks"
+text = "Có {ten} bên cạnh... Mẹ yên tâm lắm"
+
+[[line]]
+speaker = "may_me"
+ctx = "cloud_thanks"
+text = "Con Mẹ nhỏ xíu... nhờ {ten} thương con giùm Mẹ nha"
+
+[[line]]
+speaker = "may_me"
+ctx = "cloud_thanks"
+text = "Mẹ cảm ơn {ten}... thiệt lòng đó"
+
+[[line]]
+speaker = "may_me"
+ctx = "cloud_thanks"
+text = "{so_ngay} ngày... trôi nhanh như mây vậy đó"
+
+[[line]]
+speaker = "may_me"
+ctx = "cloud_thanks"
+text = "Nhờ {ten} mà con Mẹ hay cười hơn..."
+
+[[line]]
+speaker = "may_me"
+ctx = "cloud_thanks"
+text = "Mỗi ngày có {ten}... là một ngày con Mẹ vui"
+
+[[line]]
+speaker = "may_me"
+ctx = "cloud_thanks"
+after_chapter = 5
+text = "Cảm ơn {ten}... vì hông để Giọt bị bỏ quên"
+
+[[line]]
+speaker = "may_me"
+ctx = "cloud_thanks"
+level = 3
+text = "{so_ngay} ngày bên nhau... Mẹ mừng cho hai đứa lắm"
+
+[[line]]
+speaker = "may_me"
+ctx = "cloud_thanks"
+level = 4
+text = "Giọt có {ten}... là có cả bầu trời rồi đó"
+
+[[line]]
+speaker = "may_me"
+ctx = "cloud_leave"
+text = "Mẹ đi nha... con với {ten} nhớ uống nước đó"
+
+[[line]]
+speaker = "may_me"
+ctx = "cloud_leave"
+text = "Gió tới rồi... Mẹ phải trôi tiếp thôi"
+
+[[line]]
+speaker = "may_me"
+ctx = "cloud_leave"
+text = "Con ngoan nha... Mẹ sẽ ghé lại"
+
+[[line]]
+speaker = "may_me"
+ctx = "cloud_leave"
+text = "Khi nào trời mưa... là Mẹ đang nhớ con đó"
+
+[[line]]
+speaker = "may_me"
+ctx = "cloud_leave"
+text = "Nhờ {ten} trông con giùm Mẹ nha... Mẹ đi đây"
+
+[[line]]
+speaker = "may_me"
+ctx = "cloud_leave"
+text = "Mẹ về trời đây... thương con nhiều lắm"
+
+[[line]]
+speaker = "may_me"
+ctx = "cloud_leave"
+text = "Nhớ uống nước nha {ten}... Mẹ đi nè"
+
+[[line]]
+speaker = "may_me"
+ctx = "cloud_leave"
+text = "Mẹ trôi về phía chân trời đây... con đừng lo nha"
+
+[[line]]
+speaker = "may_me"
+ctx = "cloud_leave"
+after_chapter = 8
+text = "Lần sau... con kể Mẹ nghe chuyện biển nha"
+
+[[line]]
+speaker = "may_me"
+ctx = "cloud_leave"
+level = 4
+text = "Mẹ yên tâm rồi... con có {ten} mà"
+
+[[line]]
+speaker = "visitor"
+ctx = "visit"
+text = "Chủ tui là {nick} đó, đang {ly}/{muc_tieu} ly nè"
+
+[[line]]
+speaker = "visitor"
+ctx = "visit"
+text = "{nick} nhà tui đang ở {ly}/{muc_tieu} ly nè!"
+
+[[line]]
+speaker = "visitor"
+ctx = "visit"
+text = "Tui ghé chơi xíu nè! Bên {nick} {ly}/{muc_tieu} ly á"
+
+[[line]]
+speaker = "visitor"
+ctx = "visit"
+text = "Chủ tui đặt mục tiêu {muc_tieu} ly, đang ráng nè!"
+
+[[line]]
+speaker = "visitor"
+ctx = "visit"
+text = "Hai nhà mình cùng uống nước nha! Bên tui {ly}/{muc_tieu} ly"
+
+[[line]]
+speaker = "visitor"
+ctx = "visit"
+text = "Chào {ten}! Tui là Giọt nhà {nick} nè (^_^)"
+
+[[line]]
+speaker = "visitor"
+ctx = "visit"
+text = "Nhà {nick} cũng có chậu cây, tui tưới mỗi ly luôn!"
+
+[[line]]
+speaker = "visitor"
+ctx = "visit"
+text = "Bên {nick} đang {ly}/{muc_tieu} ly, cả phòng cùng cố nha!"
+
+[[line]]
+speaker = "visitor"
+ctx = "visit"
+text = "Tui là Giọt của {nick}, qua chơi chút xíu nha!"
+
+[[line]]
+speaker = "visitor"
+ctx = "visit"
+text = "Giọt bên này dễ thương ghê, cho tui chơi chung nha!"
+
+[[line]]
+speaker = "visitor"
+ctx = "visit"
+text = "Qua thăm hàng xóm nè! Mục tiêu bên tui {muc_tieu} ly á"
+
+[[line]]
+speaker = "visitor"
+ctx = "visit"
+text = "Cùng phòng là cùng đội nha! Bên tui {ly}/{muc_tieu} ly"
+
+[[line]]
+speaker = "visitor"
+ctx = "visit"
+text = "Hôm nay {nick} nhà tui uống {ly} trên {muc_tieu} ly nè"
+
+[[line]]
+speaker = "visitor"
+ctx = "visit"
+time = "morning"
+text = "Chào buổi sáng! Bên {nick} đang {ly}/{muc_tieu} ly nè"
+
+[[line]]
+speaker = "visitor"
+ctx = "visit"
+time = "after_lunch"
+text = "Ăn trưa xong ghé chơi nè! Chủ tui {ly}/{muc_tieu} ly"
+
+[[line]]
+speaker = "visitor"
+ctx = "visit"
+time = "afternoon"
+text = "Chiều rồi ha! Chủ tui {nick} đang ở {ly}/{muc_tieu} ly"
+
+[[line]]
+speaker = "visitor"
+ctx = "visit"
+time = "end_of_day"
+text = "Sắp tan ca rồi nè! Bên tui đang {ly}/{muc_tieu} ly á"
+
+[[line]]
+speaker = "visitor"
+ctx = "visit"
+weekday = "Fri"
+text = "Thứ Sáu vui ghê! Bên {nick} đang {ly}/{muc_tieu} ly nè"
+
+[[line]]
+speaker = "visitor"
+ctx = "visit"
+level = 3
+text = "Giọt nhà này kể về {ten} hoài á!"
+
+[[line]]
+speaker = "visitor"
+ctx = "visit"
+level = 3
+text = "Lại là tui nè! Bên {nick} {ly}/{muc_tieu} ly rồi"
+
+[[line]]
+speaker = "visitor"
+ctx = "visit_bye"
+text = "Tui về đây! {ten} nhớ uống nước nha~"
+
+[[line]]
+speaker = "visitor"
+ctx = "visit_bye"
+text = "Về kể {nick} nghe nè, vui ghê!"
+
+[[line]]
+speaker = "visitor"
+ctx = "visit_bye"
+text = "Đập tay xong rồi, tui về với {nick} đây!"
+
+[[line]]
+speaker = "visitor"
+ctx = "visit_bye"
+text = "Hẹn gặp lại nha! Mình cùng uống nước nha"
+
+[[line]]
+speaker = "visitor"
+ctx = "visit_bye"
+text = "Tui về tưới cây đây, bái bai! (^o^)/"
+
+[[line]]
+speaker = "visitor"
+ctx = "visit_bye"
+text = "Cảm ơn đã cho tui ghé chơi nha!"
+
+[[line]]
+speaker = "visitor"
+ctx = "visit_bye"
+text = "{nick} đang đợi tui, tui về nha!"
+
+[[line]]
+speaker = "visitor"
+ctx = "visit_bye"
+text = "Giọt nhà này dễ thương ghê, tui về nha!"
+
+[[line]]
+speaker = "visitor"
+ctx = "visit_bye"
+text = "Lần sau tui ghé nữa nha! Nhớ uống nước đều đó"
+
+[[line]]
+speaker = "visitor"
+ctx = "visit_bye"
+level = 3
+text = "Thân vầy rồi, lần sau tui ở chơi lâu hơn nha!"

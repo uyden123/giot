@@ -1,0 +1,70 @@
+# Cấu hình của Giọt
+# File này nằm ở %APPDATA%\giot\config.toml. Sửa xong thì bấm chuột phải vào icon Giọt ở khay đồng hồ,
+# chọn "Tải lại cấu hình". Nếu file viết sai, Giọt sẽ báo và tạm dùng giá trị mặc định, không mất dữ liệu.
+# Xóa file này thì lần chạy sau Giọt tạo lại bản mặc định.
+
+[schedule]
+# Các ngày đi làm: Mon Tue Wed Thu Fri Sat Sun
+work_days = ["Mon", "Tue", "Wed", "Thu", "Fri"]
+# Giờ bắt đầu và kết thúc ca làm (24 giờ, dạng HH:MM)
+start = "08:00"
+end = "17:30"
+# Giờ nghỉ trưa: Giọt không nhắc trong khoảng này
+lunch_start = "12:00"
+lunch_end = "13:00"
+# Cứ khoảng bao nhiêu phút nhắc một lần
+interval_minutes = 45
+# Lệch ngẫu nhiên cộng trừ bao nhiêu phút, cho đỡ đều đều
+jitter_minutes = 5
+# Mục tiêu mỗi ngày (số ly)
+daily_goal_cups = 8
+# Ngày nghỉ lễ, Giọt không nhắc, dạng "YYYY-MM-DD"
+skip_dates = []  # ví dụ ["2027-01-01", "2027-04-30"]
+
+[behavior]
+# Bao nhiêu giây không ai đụng tới thì Giọt dỗi và rút đi
+ignore_timeout_seconds = 20
+# Bị lơ thì bao nhiêu phút sau Giọt nhắc lại
+nag_retry_minutes = 10
+# Nhắc lại tối đa mấy lần, sau đó im tới chu kỳ kế tiếp
+max_nags = 2
+# Không đụng chuột, bàn phím quá bao nhiêu phút thì tính là bạn đang nghỉ
+idle_reset_minutes = 5
+# Ngồi làm liên tục bao nhiêu phút thì Giọt rủ vươn vai
+sitting_alert_minutes = 90
+# Không hiện khi đang trình chiếu, xem phim toàn màn hình hay chơi game
+respect_fullscreen = true
+# Thỉnh thoảng Giọt ló ra chơi một mình (từ cấp bạn thân)
+ambient_moments = true
+app_reactions = false  # bật thì Giọt bình luận theo app đang mở (chỉ đọc tên process)
+# Tiếng "bloop" nhẹ khi Giọt xuất hiện
+sound = false
+
+[character]
+# "giot" là Giọt vẽ bằng code; hoặc tên một thư mục trong %APPDATA%\giot\skins\
+skin = "giot"
+# Phóng to thu nhỏ Giọt (1.0 là chuẩn)
+scale = 1.0
+entrances = "all"  # hoặc danh sách id, ví dụ ["peek_side", "hang_rope", "window_ride"]
+user_title = ""    # để trống thì Giọt hỏi lúc gặp lần đầu; điền tên riêng nếu muốn
+# Cho phép Trà Sữa, Cục Đá, Mây Mẹ ghé chơi
+side_characters = true
+
+[garden]
+# Chậu cây của Giọt, mỗi ly bạn uống là Giọt tưới một lần
+enabled = true
+corner = "near_clock"  # near_clock | far_from_clock
+
+[lan]
+# Giọt sang nhà hàng xóm qua mạng nội bộ (UDP). Mặc định TẮT.
+# Chỉ nên bật ở mạng công ty hoặc mạng nhà, đừng bật ở Wi-Fi công cộng.
+# Lần đầu bật, Windows Firewall có thể hỏi quyền.
+enabled = false
+nickname = ""        # bắt buộc điền khi bật, tối đa 20 ký tự
+room = "default"     # chỉ các máy cùng mã phòng mới thấy nhau
+port = 47231
+
+[lines]
+# Câu nhắc riêng của bạn, Giọt sẽ nói xen vào. Ví dụ:
+# custom = ["Uống nước đi rồi họp tiếp nha {ten}!", "Ly nước đang đợi {ten} kìa~"]
+custom = []

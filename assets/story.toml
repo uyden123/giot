@@ -1,0 +1,93 @@
+# "Hành trình về biển": siêu dữ liệu các chương. Lời thoại của mỗi chương là cảnh `story_<id>` trong scenes.toml.
+# Thêm mùa mới = thêm chương ở đây + cảnh trong scenes.toml, không sửa code.
+# Schema: docs/arch/architecture.md § Data schemas.
+#
+# trigger: first_run   = kể ngay lần xuất hiện đầu tiên
+#          threshold   = đủ min_cups (tổng số ly) và min_level, chương trước đã kể -> kể ở lần xuất hiện kế tiếp
+#          next_workday = đủ điều kiện vào ngày D -> kể ở lần xuất hiện đầu tiên của ngày làm việc đầu tiên sau D
+# day_mode = "trip": cả ngày hôm đó Giọt đi vắng, lời nhắc là bưu thiếp, Cục Đá trông vườn.
+
+[[chapter]]
+id = 0
+title = "Xin chào"
+season = 1
+min_cups = 0
+min_level = 1
+trigger = "first_run"
+scene = "story_0"
+
+[[chapter]]
+id = 1
+title = "Ly nước bị bỏ quên"
+season = 1
+min_cups = 10
+min_level = 1
+trigger = "threshold"
+scene = "story_1"
+
+[[chapter]]
+id = 2
+title = "Hàng xóm đáng sợ"
+season = 1
+min_cups = 30
+min_level = 2
+trigger = "threshold"
+scene = "story_2"
+
+[[chapter]]
+id = 3
+title = "Mây Mẹ"
+season = 1
+min_cups = 60
+min_level = 2
+trigger = "threshold"
+scene = "story_3"
+
+[[chapter]]
+id = 4
+title = "Món quà"
+season = 1
+min_cups = 100
+min_level = 3
+trigger = "threshold"
+scene = "story_4"
+rewards = ["water_star"]
+
+[[chapter]]
+id = 5
+title = "Nỗi sợ lớn nhất"
+season = 1
+min_cups = 150
+min_level = 3
+trigger = "threshold"
+scene = "story_5"
+
+[[chapter]]
+id = 6
+title = "Ước mơ"
+season = 1
+min_cups = 220
+min_level = 4
+trigger = "threshold"
+scene = "story_6"
+
+[[chapter]]
+id = 7
+title = "Chuyến đi"
+season = 1
+min_cups = 300
+min_level = 4
+trigger = "next_workday"
+scene = "story_7"
+day_mode = "trip"
+
+[[chapter]]
+id = 8
+title = "Trở về"
+season = 1
+min_cups = 300
+min_level = 4
+trigger = "next_workday"
+scene = "story_8"
+rewards = ["seashell"]
+opens_season = 2
