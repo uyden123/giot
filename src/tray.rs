@@ -10,6 +10,7 @@
 
 use crate::emotion::Mood;
 use crate::event::{MenuCmd, TrayEvent};
+use crate::minigame::GameId;
 use crate::render::tray_icon;
 use crate::time::TimeOfDay;
 use crate::win::sysinfo;
@@ -50,6 +51,35 @@ pub struct MenuState {
     pub chapters: Vec<(u8, String)>,
     /// `Some` only while LAN is on: (nickname, cups) sorted by name.
     pub room: Option<Vec<(String, u32)>>,
+    /// Games the "Chơi với Giọt" submenu offers with their stored best score (0 = never played), already filtered by level; empty (`[behavior] minigames` off) drops the submenu.
+    pub games: Vec<(GameId, u32)>,
+    /// The "Bộ sưu tập" submenu; `None` drops it.
+    pub collection: Option<CollectionView>,
+    // Inputs for the grouped menu layout in docs/arch/architecture.md § Tray.
+    /// Today's quests as (title, progress, target) for the "Nhiệm vụ hôm nay" rows; empty = `[progress] quests` off.
+    pub quests: Vec<(String, u32, u32)>,
+    /// Unlocked tricks as (`TrickKind::index`, name) for "Biểu diễn đi!"; empty drops the submenu.
+    pub tricks: Vec<(u8, String)>,
+    pub pomodoro: Option<crate::pomodoro::PomodoroMenu>,
+    /// `[pet] enabled`.
+    pub pet_mode: bool,
+    /// `[lan] enabled`: shows "Kiểm tra LAN".
+    pub lan_enabled: bool,
+    /// `[facts] enabled`: shows "Kể chuyện hay".
+    pub facts: bool,
+    /// Dew balance for the "Mở sổ tay" row.
+    pub dew: u32,
+    /// A newer version is available (its text) for the "Cập nhật" row.
+    pub update: Option<String>,
+}
+
+/// What "Bộ sưu tập" shows: counts of found secrets and every achievement as (row text, earned). The world builds the row text:
+/// the title once earned, the hint (never the title) before.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CollectionView {
+    pub eggs_found: usize,
+    pub eggs_total: usize,
+    pub achievements: Vec<(String, bool)>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -66,22 +96,72 @@ pub struct MenuModel {
     pub items: Vec<MenuItem>,
 }
 
-/// Order: Uống rồi! (+1), Vườn của Giọt, Kể chuyện lại ▸, Cả phòng hôm nay ▸ (LAN only), Tạm dừng 1 giờ,
-/// Tạm dừng hết hôm nay, Khởi động cùng Windows (checked), Mở file cấu hình, Tải lại cấu hình, Thoát.
+/// The grouped layout of docs/arch/architecture.md § Tray and menu: Uống rồi! (+1), Mở sổ tay, Vườn của Giọt, Nhiệm vụ hôm nay ▸, Giọt ▸, Tập trung ▸, Chơi với Giọt ▸, Kể chuyện hay ▸ (with Kể chuyện lại ▸), Bộ sưu tập ▸,
+/// Cả phòng hôm nay ▸ (LAN only), Tạm dừng 1 giờ, Tạm dừng hết hôm nay, Khởi động cùng Windows (checked), Mở file cấu hình, Tải lại cấu hình, Kiểm tra cập nhật, Thoát. A submenu with nothing to show is dropped.
 pub fn build_menu(state: &MenuState) -> MenuModel {
     let command = |cmd: MenuCmd, label: &str| MenuItem::Command { cmd, label: label.to_owned(), checked: false };
-    let mut items = vec![command(MenuCmd::Drink, "Uống rồi! (+1)")];
+    let submenu = |label: &str, items: Vec<MenuItem>| MenuItem::Submenu { label: label.to_owned(), items };
+    let mut items = vec![command(MenuCmd::Drink, "Uống rồi! (+1)"), command(MenuCmd::OpenPanel(0), &format!("Mở sổ tay ({} giọt sương)", state.dew))];
     items.extend(state.garden.then(|| command(MenuCmd::Garden, "Vườn của Giọt")));
-    items.extend([
-        MenuItem::Submenu { label: "Kể chuyện lại".to_owned(), items: state.chapters.iter().map(|(id, title)| command(MenuCmd::Retell(*id), title)).collect() },
-    ]);
+    if !state.quests.is_empty() {
+        let mut rows: Vec<MenuItem> = state.quests.iter().map(|(title, progress, target)| MenuItem::Info(format!("{title} ({progress}/{target})"))).collect();
+        rows.extend([MenuItem::Separator, command(MenuCmd::QuestCard, "Xem thẻ nhiệm vụ"), command(MenuCmd::StickerBook, "Sổ sticker")]);
+        items.push(submenu("Nhiệm vụ hôm nay", rows));
+    }
+    let mut giot = vec![command(MenuCmd::OpenPanel(1), "Tủ đồ"), command(MenuCmd::OpenPanel(3), "Nhà của Giọt")];
+    if !state.tricks.is_empty() {
+        let mut rows = vec![command(MenuCmd::PerformRandom, "Giọt chọn")];
+        rows.extend(state.tricks.iter().map(|(index, name)| command(MenuCmd::Perform(*index), name)));
+        giot.push(submenu("Biểu diễn đi!", rows));
+    }
+    giot.push(MenuItem::Command { cmd: MenuCmd::TogglePetMode, label: "Chế độ thú cưng".to_owned(), checked: state.pet_mode });
+    items.push(submenu("Giọt", giot));
+    if let Some(pomo) = &state.pomodoro {
+        let mut rows = vec![command(MenuCmd::PomodoroToggle, if pomo.running { "Dừng tập trung" } else { "Bắt đầu tập trung" })];
+        if pomo.running {
+            rows.push(command(MenuCmd::PomodoroNext, "Vòng tiếp theo"));
+            rows.push(MenuItem::Info(pomo.status.clone()));
+        }
+        rows.push(MenuItem::Separator);
+        rows.push(MenuItem::Info(format!("Hôm nay: {} vòng", pomo.rounds_today)));
+        rows.push(MenuItem::Info(format!("Tất cả: {} vòng, {} phút", pomo.rounds_total, pomo.focus_minutes_total)));
+        items.push(submenu("Tập trung", rows));
+    }
+    if !state.games.is_empty() {
+        let rows = state
+            .games
+            .iter()
+            .map(|(game, best)| {
+                let label = if *best > 0 { format!("{} (cao nhất: {best})", game.name_vi()) } else { game.name_vi().to_owned() };
+                command(MenuCmd::Play(*game), &label)
+            })
+            .collect();
+        items.push(submenu("Chơi với Giọt", rows));
+    }
+    let mut stories = Vec::new();
+    stories.extend(state.facts.then(|| command(MenuCmd::Fact, "Bạn có biết?")));
+    stories.push(submenu("Kể chuyện lại", state.chapters.iter().map(|(id, title)| command(MenuCmd::Retell(*id), title)).collect()));
+    items.push(submenu("Kể chuyện hay", stories));
+    if let Some(view) = &state.collection {
+        let earned = view.achievements.iter().filter(|(_, earned)| *earned).count();
+        let mut rows = vec![
+            MenuItem::Info(format!("Bí mật đã tìm: {}/{}", view.eggs_found, view.eggs_total)),
+            MenuItem::Info(format!("Thành tựu: {}/{}", earned, view.achievements.len())),
+            MenuItem::Separator,
+        ];
+        rows.extend(view.achievements.iter().map(|(text, _)| MenuItem::Info(text.clone())));
+        items.push(submenu("Bộ sưu tập", rows));
+    }
     if let Some(room) = &state.room {
-        let rows = if room.is_empty() {
+        let mut rows = if room.is_empty() {
             vec![MenuItem::Info("Chưa thấy ai trong phòng".to_owned())]
         } else {
             room.iter().map(|(nick, cups)| MenuItem::Info(format!("{nick}: {cups} ly"))).collect()
         };
-        items.push(MenuItem::Submenu { label: "Cả phòng hôm nay".to_owned(), items: rows });
+        if state.lan_enabled {
+            rows.extend([MenuItem::Separator, command(MenuCmd::LanDiag, "Kiểm tra LAN")]);
+        }
+        items.push(submenu("Cả phòng hôm nay", rows));
     }
     items.extend([
         MenuItem::Separator,
@@ -91,6 +171,7 @@ pub fn build_menu(state: &MenuState) -> MenuModel {
         MenuItem::Command { cmd: MenuCmd::ToggleAutostart, label: "Khởi động cùng Windows".to_owned(), checked: state.autostart },
         command(MenuCmd::OpenConfig, "Mở file cấu hình"),
         command(MenuCmd::ReloadConfig, "Tải lại cấu hình"),
+        command(MenuCmd::CheckUpdate, state.update.as_deref().unwrap_or("Kiểm tra cập nhật")),
         MenuItem::Separator,
         command(MenuCmd::Quit, "Thoát"),
     ]);
@@ -502,13 +583,15 @@ mod tests {
 
     #[test]
     fn menu_follows_spec_order_without_lan() {
-        let model = build_menu(&MenuState { autostart: false, garden: true, chapters: vec![(0, "Xin chào".into()), (1, "Ly nước bị bỏ quên".into())], room: None });
+        let model = build_menu(&MenuState { autostart: false, garden: true, dew: 42, chapters: vec![(0, "Xin chào".into()), (1, "Ly nước bị bỏ quên".into())], ..MenuState::default() });
         assert_eq!(
             top_level(&model),
             [
                 "Uống rồi! (+1)",
+                "Mở sổ tay (42 giọt sương)",
                 "Vườn của Giọt",
-                "Kể chuyện lại",
+                "Giọt",
+                "Kể chuyện hay",
                 "-",
                 "Tạm dừng 1 giờ",
                 "Tạm dừng hết hôm nay",
@@ -516,6 +599,7 @@ mod tests {
                 "Khởi động cùng Windows",
                 "Mở file cấu hình",
                 "Tải lại cấu hình",
+                "Kiểm tra cập nhật",
                 "-",
                 "Thoát"
             ]
@@ -523,9 +607,13 @@ mod tests {
         let commands: Vec<MenuCmd> = model.items.iter().filter_map(|i| if let MenuItem::Command { cmd, .. } = i { Some(*cmd) } else { None }).collect();
         assert_eq!(
             commands,
-            [MenuCmd::Drink, MenuCmd::Garden, MenuCmd::Pause1h, MenuCmd::PauseToday, MenuCmd::ToggleAutostart, MenuCmd::OpenConfig, MenuCmd::ReloadConfig, MenuCmd::Quit]
+            [MenuCmd::Drink, MenuCmd::OpenPanel(0), MenuCmd::Garden, MenuCmd::Pause1h, MenuCmd::PauseToday, MenuCmd::ToggleAutostart, MenuCmd::OpenConfig, MenuCmd::ReloadConfig, MenuCmd::CheckUpdate, MenuCmd::Quit]
         );
-        let retell = submenu(&model, "Kể chuyện lại").map(<[MenuItem]>::to_vec);
+        let stories = submenu(&model, "Kể chuyện hay").expect("stories submenu");
+        let retell = stories.iter().find_map(|i| match i {
+            MenuItem::Submenu { label, items } if label == "Kể chuyện lại" => Some(items.clone()),
+            _ => None,
+        });
         assert_eq!(
             retell,
             Some(vec![
@@ -534,6 +622,7 @@ mod tests {
             ])
         );
         assert!(submenu(&model, "Cả phòng hôm nay").is_none());
+        assert!(submenu(&model, "Nhiệm vụ hôm nay").is_none() && submenu(&model, "Tập trung").is_none(), "nothing to show drops the submenu");
     }
 
     #[test]
@@ -547,7 +636,7 @@ mod tests {
         assert_eq!(checked(&MenuState { autostart: true, ..MenuState::default() }), Some(true));
         assert_eq!(checked(&MenuState::default()), Some(false));
         let model = build_menu(&MenuState::default());
-        assert_eq!(submenu(&model, "Kể chuyện lại"), Some(&[][..]));
+        assert_eq!(submenu(&model, "Kể chuyện hay"), Some(&[MenuItem::Submenu { label: "Kể chuyện lại".into(), items: Vec::new() }][..]));
         let only_checked = model.items.iter().filter(|i| matches!(i, MenuItem::Command { checked: true, .. })).count();
         assert_eq!(only_checked, 0);
     }
@@ -555,16 +644,84 @@ mod tests {
     #[test]
     fn lan_room_submenu_sits_after_story_and_lists_rows_in_given_order() {
         let room = vec![("An".to_owned(), 3), ("Bình".to_owned(), 6)];
-        let model = build_menu(&MenuState { autostart: false, garden: true, chapters: Vec::new(), room: Some(room) });
+        let model = build_menu(&MenuState { autostart: false, garden: true, room: Some(room), lan_enabled: true, ..MenuState::default() });
         let labels = top_level(&model);
-        let story = labels.iter().position(|l| l == "Kể chuyện lại");
+        let story = labels.iter().position(|l| l == "Kể chuyện hay");
         let lan = labels.iter().position(|l| l == "Cả phòng hôm nay");
         let pause = labels.iter().position(|l| l == "Tạm dừng 1 giờ");
         assert!(story < lan && lan < pause && lan.is_some());
-        assert_eq!(submenu(&model, "Cả phòng hôm nay"), Some(&[MenuItem::Info("An: 3 ly".into()), MenuItem::Info("Bình: 6 ly".into())][..]));
+        assert_eq!(
+            submenu(&model, "Cả phòng hôm nay"),
+            Some(
+                &[
+                    MenuItem::Info("An: 3 ly".into()),
+                    MenuItem::Info("Bình: 6 ly".into()),
+                    MenuItem::Separator,
+                    MenuItem::Command { cmd: MenuCmd::LanDiag, label: "Kiểm tra LAN".into(), checked: false },
+                ][..]
+            )
+        );
 
         let empty = build_menu(&MenuState { room: Some(Vec::new()), ..MenuState::default() });
         assert_eq!(submenu(&empty, "Cả phòng hôm nay"), Some(&[MenuItem::Info("Chưa thấy ai trong phòng".into())][..]));
+    }
+
+    #[test]
+    fn play_and_collection_submenus_sit_around_the_story_one() {
+        let state = MenuState {
+            garden: true,
+            games: vec![(GameId::CatchDrops, 0), (GameId::Reflex, 87)],
+            collection: Some(CollectionView { eggs_found: 3, eggs_total: 29, achievements: vec![("Ly đầu tiên".into(), true), ("Đủ mười trò: chơi thử cả mười trò chơi".into(), false)] }),
+            ..MenuState::default()
+        };
+        let model = build_menu(&state);
+        let labels = top_level(&model);
+        let at = |name: &str| labels.iter().position(|l| l == name);
+        assert!(at("Vườn của Giọt") < at("Chơi với Giọt") && at("Chơi với Giọt") < at("Kể chuyện hay") && at("Kể chuyện hay") < at("Bộ sưu tập"));
+        assert_eq!(
+            submenu(&model, "Chơi với Giọt"),
+            Some(
+                &[
+                    MenuItem::Command { cmd: MenuCmd::Play(GameId::CatchDrops), label: "Hứng nước".into(), checked: false },
+                    MenuItem::Command { cmd: MenuCmd::Play(GameId::Reflex), label: "Phản xạ (cao nhất: 87)".into(), checked: false },
+                ][..]
+            )
+        );
+        let rows = submenu(&model, "Bộ sưu tập").expect("collection submenu");
+        assert_eq!(rows[0], MenuItem::Info("Bí mật đã tìm: 3/29".into()));
+        assert_eq!(rows[1], MenuItem::Info("Thành tựu: 1/2".into()));
+        let bare = build_menu(&MenuState::default());
+        assert!(submenu(&bare, "Chơi với Giọt").is_none() && submenu(&bare, "Bộ sưu tập").is_none());
+    }
+
+    #[test]
+    fn the_progress_giot_focus_and_update_rows_follow_the_state() {
+        let state = MenuState {
+            quests: vec![("Uống 3 ly".into(), 1, 3), ("Xoa đầu Giọt 2 lần".into(), 2, 2)],
+            tricks: vec![(0, "Đi giật lùi".into()), (3, "Tạo bong bóng".into())],
+            pomodoro: Some(crate::pomodoro::PomodoroMenu { status: "Đang tập trung, còn 12 phút".into(), running: true, rounds_today: 2, rounds_total: 9, focus_minutes_total: 225 }),
+            pet_mode: true,
+            facts: true,
+            update: Some("Cập nhật lên 0.2.1".into()),
+            ..MenuState::default()
+        };
+        let model = build_menu(&state);
+        let quests = submenu(&model, "Nhiệm vụ hôm nay").expect("quests");
+        assert_eq!(quests[0], MenuItem::Info("Uống 3 ly (1/3)".into()));
+        assert!(quests.iter().any(|i| matches!(i, MenuItem::Command { cmd: MenuCmd::QuestCard, .. })) && quests.iter().any(|i| matches!(i, MenuItem::Command { cmd: MenuCmd::StickerBook, .. })));
+        let giot = submenu(&model, "Giọt").expect("giot");
+        assert!(giot.iter().any(|i| matches!(i, MenuItem::Command { cmd: MenuCmd::OpenPanel(1), .. })) && giot.iter().any(|i| matches!(i, MenuItem::Command { cmd: MenuCmd::OpenPanel(3), .. })));
+        assert!(giot.iter().any(|i| matches!(i, MenuItem::Command { cmd: MenuCmd::TogglePetMode, checked: true, .. })), "pet mode is a checked row");
+        let perform = giot.iter().find_map(|i| match i {
+            MenuItem::Submenu { label, items } if label == "Biểu diễn đi!" => Some(items),
+            _ => None,
+        });
+        assert_eq!(perform.map(|rows| rows.len()), Some(3), "Giọt chọn plus the two unlocked tricks");
+        let pomo = submenu(&model, "Tập trung").expect("pomodoro");
+        assert!(matches!(&pomo[0], MenuItem::Command { cmd: MenuCmd::PomodoroToggle, label, .. } if label == "Dừng tập trung"));
+        assert!(pomo.contains(&MenuItem::Info("Hôm nay: 2 vòng".into())));
+        assert!(submenu(&model, "Kể chuyện hay").is_some_and(|rows| matches!(&rows[0], MenuItem::Command { cmd: MenuCmd::Fact, .. })));
+        assert!(model.items.iter().any(|i| matches!(i, MenuItem::Command { cmd: MenuCmd::CheckUpdate, label, .. } if label == "Cập nhật lên 0.2.1")));
     }
 
     #[test]

@@ -1,9 +1,12 @@
 //! Pure tiny-skia drawing. Thin shared helpers used by every art module live here; submodules hold the art.
 
+pub mod cards;
 pub mod garden;
+pub mod house;
 pub mod particles;
 pub mod postcard;
 pub mod props;
+pub mod stickers;
 pub mod text;
 pub mod tray_icon;
 

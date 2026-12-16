@@ -140,6 +140,8 @@ pub struct TickInput {
     pub busy: bool,
     /// A show is currently on screen.
     pub showing: bool,
+    /// The machine probe (`win::power::probe`); `MachineState::default()` = nothing known.
+    pub machine: crate::machine::MachineState,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -404,7 +406,7 @@ mod tests {
     }
 
     fn present(now: LocalDateTime) -> TickInput {
-        TickInput { now, idle_seconds: 0, locked: false, busy: false, showing: false }
+        TickInput { now, idle_seconds: 0, locked: false, busy: false, showing: false, machine: crate::machine::MachineState::default() }
     }
 
     fn due_at(t: LocalDateTime) -> SchedulerState {

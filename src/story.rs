@@ -47,6 +47,25 @@ pub struct Chapter {
     /// Season that becomes active after this chapter.
     #[serde(default)]
     pub opens_season: Option<u8>,
+    /// Extra unlock rules besides `min_cups` and `min_level`; every one must hold (seasons 2 and 3: streaks, stickers, harvests, a side character met...).
+    #[serde(default)]
+    pub requires: Vec<crate::unlock::Unlock>,
+    /// Cast the chapter brings (informational: `Story::validate` checks each is in the chapter's scene).
+    #[serde(default)]
+    pub cast: Vec<crate::character::CharacterId>,
+    /// Dew paid when the chapter is told for the first time (`economy::EarnSource::Chapter` base); 0 = the default amount.
+    #[serde(default)]
+    pub dew: u32,
+    /// Items granted with the accessories in `rewards` on the first full telling (pots, seeds, fertilizers, decorations, skins).
+    #[serde(default)]
+    pub items: Vec<crate::economy::ItemRef>,
+}
+
+impl Chapter {
+    /// Every extra rule in `requires` holds for `facts` (vacuously true when there are none).
+    pub fn requires_met(&self, facts: &crate::unlock::UnlockFacts) -> bool {
+        self.requires.iter().all(|rule| rule.met(facts))
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
@@ -89,6 +108,8 @@ pub struct StoryInput {
     pub level: u8,
     pub today: Date,
     pub is_workday: bool,
+    /// The snapshot `Chapter::requires` is checked against (`UnlockFacts::from_memory`).
+    pub facts: crate::unlock::UnlockFacts,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -117,7 +138,7 @@ impl Story {
         for c in &self.chapters {
             let prev_told = prev.is_none_or(|p| progress.told.contains(&p.id));
             let known = progress.told.contains(&c.id) || progress.queue.iter().any(|p| p.id == c.id);
-            if prev_told && !known && input.total_cups >= c.min_cups && input.level >= c.min_level {
+            if prev_told && !known && input.total_cups >= c.min_cups && input.level >= c.min_level && c.requires_met(&input.facts) {
                 // A late refresh must not push the chapter after a trip one day further than "the work day after the trip".
                 let eligible_on = match (prev.and_then(|p| p.day_mode), progress.trip_day) {
                     (Some(DayMode::Trip), Some(trip)) if trip <= input.today => trip,
@@ -138,6 +159,9 @@ impl Story {
         }
         let pending = progress.queue.iter().find(|p| !progress.told.contains(&p.id))?;
         let chapter = self.chapter(pending.id)?;
+        if !chapter.requires_met(&input.facts) {
+            return None;
+        }
         match chapter.trigger {
             Trigger::NextWorkday if !(input.is_workday && input.today > pending.eligible_on) => None,
             _ => Some(chapter.id),
@@ -172,25 +196,46 @@ impl Story {
         self.chapters.iter().filter(|c| progress.told.contains(&c.id)).map(|c| (c.id, c.title.clone())).collect()
     }
 
-    /// Structural checks: ids 0..n contiguous, `min_cups`/`min_level` non-decreasing, exactly one `first_run` (chapter
-    /// 0), levels 1..=4, scene ids non-empty and unique, `opens_season` above `season`.
+    /// Structural checks: exactly chapters 0..=24 in order, season by id range (1: 0..=8, 2: 9..=16, 3: 17..=24), `opens_season` only on 8 and 16
+    /// and always the next season, `min_cups`/`min_level` non-decreasing, exactly one `first_run` (chapter 0), levels 1..=4, scene `story_<id>`,
+    /// titles of 1..=`TITLE_MAX_CHARS` chars, valid and non-repeating `items`/`rewards`, `requires` never naming a chapter at or after itself.
     pub fn validate(&self) -> Vec<String> {
         let mut errs = Vec::new();
+        if self.chapters.len() != CHAPTER_COUNT {
+            errs.push(format!("story needs {CHAPTER_COUNT} chapters (0..={}), has {}", CHAPTER_COUNT - 1, self.chapters.len()));
+        }
         for (i, c) in self.chapters.iter().enumerate() {
+            let mut bad = |what: &str| errs.push(format!("chapter {}: {what}", c.id));
             if c.id as usize != i {
-                errs.push(format!("chapter {}: ids must be 0..n in order", c.id));
+                bad("ids must be 0..n in order");
             }
             if !(1..=4).contains(&c.min_level) {
-                errs.push(format!("chapter {}: min_level outside 1..=4", c.id));
+                bad("min_level outside 1..=4");
             }
-            if c.scene.is_empty() || self.chapters.iter().filter(|o| o.scene == c.scene).count() > 1 {
-                errs.push(format!("chapter {}: scene id empty or shared", c.id));
+            if c.scene != format!("story_{}", c.id) {
+                bad("scene must be story_<id>");
             }
-            if c.opens_season.is_some_and(|s| s <= c.season) {
-                errs.push(format!("chapter {}: opens_season must be above season", c.id));
+            if c.season != season_of(c.id) {
+                bad("season does not match its id range");
+            }
+            if c.opens_season != opens_season_of(c.id) {
+                bad("opens_season belongs only on chapter 8 (season 2) and 16 (season 3)");
             }
             if (c.trigger == Trigger::FirstRun) != (i == 0) {
-                errs.push(format!("chapter {}: exactly chapter 0 is first_run", c.id));
+                bad("exactly chapter 0 is first_run");
+            }
+            let title_chars = c.title.chars().count();
+            if title_chars == 0 || title_chars > TITLE_MAX_CHARS {
+                bad("title must be 1..=30 chars");
+            }
+            if c.requires.iter().any(|r| matches!(r, crate::unlock::Unlock::Chapter(n) if *n >= c.id)) {
+                bad("requires names a chapter that is not told before it");
+            }
+            if has_repeat(&c.rewards) || has_repeat(&c.items) {
+                bad("rewards and items must not repeat");
+            }
+            if c.items.iter().any(|item| !item_is_valid(*item)) {
+                bad("items names a pot or decoration that does not exist");
             }
         }
         for w in self.chapters.windows(2) {
@@ -199,6 +244,51 @@ impl Story {
             }
         }
         errs
+    }
+
+    /// Chapters whose scene exists but does not list every actor in `cast`; a missing scene is `Scenes::missing_required`'s to report.
+    pub fn validate_cast(&self, scenes: &crate::scene::Scenes) -> Vec<String> {
+        let mut errs = Vec::new();
+        for c in &self.chapters {
+            let Some(scene) = scenes.get(&c.scene) else { continue };
+            for who in c.cast.iter().filter(|who| !scene.cast.contains(who)) {
+                errs.push(format!("chapter {}: cast {who:?} is not in scene {}", c.id, c.scene));
+            }
+        }
+        errs
+    }
+}
+
+pub const CHAPTER_COUNT: usize = 25;
+pub const TITLE_MAX_CHARS: usize = 30;
+
+/// Season 1 is chapters 0..=8, season 2 is 9..=16, season 3 is 17..=24.
+fn season_of(id: u8) -> u8 {
+    match id {
+        0..=8 => 1,
+        9..=16 => 2,
+        _ => 3,
+    }
+}
+
+fn opens_season_of(id: u8) -> Option<u8> {
+    match id {
+        8 => Some(2),
+        16 => Some(3),
+        _ => None,
+    }
+}
+
+fn has_repeat<T: PartialEq>(list: &[T]) -> bool {
+    list.iter().enumerate().any(|(i, a)| list[..i].contains(a))
+}
+
+fn item_is_valid(item: crate::economy::ItemRef) -> bool {
+    use crate::economy::ItemRef;
+    match item {
+        ItemRef::Pot(pot) => pot.is_valid(),
+        ItemRef::Decor(decor) => usize::from(decor.0) < crate::tuning::HOUSE_DECOR_MAX,
+        _ => true,
     }
 }
 
@@ -223,7 +313,7 @@ mod tests {
     }
 
     fn input(total_cups: u64, level: u8, today: Date) -> StoryInput {
-        StoryInput { total_cups, level, today, is_workday: !today.weekday().is_weekend() }
+        StoryInput { total_cups, level, today, is_workday: !today.weekday().is_weekend(), facts: Default::default() }
     }
 
     fn told_through(last: u8) -> StoryProgress {
@@ -345,5 +435,84 @@ mod tests {
         assert_eq!(StoryProgress::default().season, 1);
         let parsed: StoryProgress = toml::from_str("told = [0]").expect("partial [story] parses");
         assert_eq!((parsed.season, parsed.told), (1, vec![0]));
+    }
+
+    fn full_facts() -> crate::unlock::UnlockFacts {
+        crate::unlock::UnlockFacts {
+            level: 4,
+            total_cups: 100_000,
+            streak: 99,
+            quests_done: 999,
+            stickers_found: 999,
+            sticker_sets_complete: u16::MAX,
+            achievements: u64::MAX,
+            eggs: u64::MAX,
+            eggs_found: 99,
+            plants_harvested: u32::MAX,
+            harvest_total: 999,
+            games_played: 999,
+            games_won: 999,
+            pomodoros: 99,
+            performances: 99,
+            facts_told: 999,
+            chapters_told: u32::MAX,
+            met: u16::MAX,
+            days_known: 9999,
+        }
+    }
+
+    #[test]
+    fn the_embedded_story_has_chapters_zero_to_twenty_four_in_three_seasons() {
+        let s = story();
+        assert_eq!(s.chapters.iter().map(|c| c.id).collect::<Vec<_>>(), (0..=24).collect::<Vec<u8>>());
+        assert_eq!(s.chapters.iter().filter(|c| c.season == 2).map(|c| c.id).collect::<Vec<_>>(), (9..=16).collect::<Vec<u8>>());
+        assert_eq!(s.chapters.iter().filter(|c| c.season == 3).map(|c| c.id).collect::<Vec<_>>(), (17..=24).collect::<Vec<u8>>());
+        assert_eq!((s.chapter(9).map(|c| c.min_cups), s.chapter(16).map(|c| c.min_cups)), (Some(400), Some(1500)));
+        assert_eq!((s.chapter(17).map(|c| c.min_cups), s.chapter(24).map(|c| c.min_cups)), (Some(1600), Some(3500)));
+        assert_eq!((s.chapter(8).and_then(|c| c.opens_season), s.chapter(16).and_then(|c| c.opens_season)), (Some(2), Some(3)));
+        assert!(s.chapters[9..].iter().all(|c| c.dew > 0 && !c.items.is_empty() && !c.cast.is_empty()));
+    }
+
+    #[test]
+    fn requires_gate_both_the_queue_and_the_telling() {
+        let s = story();
+        let gated = s.chapters.iter().find(|c| !c.requires.is_empty()).expect("a season 2 chapter has requires");
+        let mut p = told_through(gated.id - 1);
+        let rich_cups = input(100_000, 4, day(2));
+        assert!(s.refresh(&mut p, rich_cups).is_empty(), "cups and level alone do not open it");
+        let with_facts = StoryInput { facts: full_facts(), ..rich_cups };
+        assert_eq!(s.refresh(&mut p, with_facts), vec![gated.id]);
+        assert_eq!(s.next_to_tell(&p, rich_cups), None, "queued, but the rule no longer holds");
+        assert_eq!(s.next_to_tell(&p, with_facts), Some(gated.id));
+    }
+
+    #[test]
+    fn validate_catches_misplaced_seasons_titles_items_and_casts() {
+        let mut s = story();
+        s.chapters[12].season = 3;
+        s.chapters[16].opens_season = None;
+        s.chapters[10].title = "x".repeat(31);
+        s.chapters[11].items = vec![crate::economy::ItemRef::Pot(crate::pots::PotId(200))];
+        s.chapters[13].rewards = vec![AccessoryKind::Bell, AccessoryKind::Bell];
+        s.chapters[14].requires = vec![crate::unlock::Unlock::Chapter(14)];
+        let errs = s.validate().join("\n");
+        for expected in ["chapter 12: season", "chapter 16: opens_season", "chapter 10: title", "chapter 11: items", "chapter 13: rewards", "chapter 14: requires"] {
+            assert!(errs.contains(expected), "{expected} not reported in {errs}");
+        }
+        s.chapters.pop();
+        assert!(s.validate().iter().any(|e| e.contains("25 chapters")));
+    }
+
+    #[test]
+    fn cast_must_be_listed_in_the_chapter_scene() {
+        use crate::scene::{Advance, Scene, Scenes};
+        let s = story();
+        let scene_for = |c: &Chapter, cast| Scene { id: c.scene.clone(), cast, advance: Advance::default(), steps: Vec::new() };
+        let full = Scenes { scenes: s.chapters.iter().map(|c| scene_for(c, c.cast.clone())).collect() };
+        assert_eq!(s.validate_cast(&full), Vec::<String>::new());
+        let sun = s.chapters.iter().find(|c| c.cast.contains(&crate::character::CharacterId::OngMatTroi)).expect("a sun chapter");
+        let short = Scenes { scenes: vec![scene_for(sun, Vec::new())] };
+        assert_eq!(s.validate_cast(&short).len(), sun.cast.len());
+        assert!(s.validate_cast(&Scenes::default()).is_empty(), "missing scenes are reported elsewhere");
     }
 }

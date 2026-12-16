@@ -455,6 +455,10 @@ fn accent(speaker: CharacterId) -> Rgb {
         CharacterId::CucDa => [92, 176, 204],
         CharacterId::MayMe => [150, 140, 196],
         CharacterId::Visitor => [84, 172, 136],
+        CharacterId::OngMatTroi => [226, 150, 48],
+        CharacterId::MeoMuop => [176, 120, 72],
+        CharacterId::BinhGiuNhiet => [120, 132, 148],
+        CharacterId::HatMua => [96, 160, 220],
     }
 }
 

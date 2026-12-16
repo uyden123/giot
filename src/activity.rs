@@ -881,7 +881,7 @@ impl Entrance for Activity {
                     self.step_t = 0.0;
                 }
             }
-            Reaction::Clicked(_) => {}
+            Reaction::Clicked(_) | Reaction::Tapped { .. } => {}
         }
     }
 }

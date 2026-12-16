@@ -4,6 +4,9 @@ use super::*;
 use crate::ambient::AmbientKind;
 use crate::character::CharacterId;
 use crate::config::Config;
+use crate::easter::EasterEgg;
+use crate::event::MenuCmd;
+use crate::minigame::GameId;
 use crate::frame::{MonitorInfo, MouseEvent, MouseKind};
 use crate::geom::{PointF, RectF};
 use crate::lan::Packet;
@@ -73,7 +76,7 @@ impl Harness {
     }
 
     fn tick(&mut self) {
-        let input = TickInput { now: self.now(), idle_seconds: 0, locked: false, busy: false, showing: self.world.wants_frames() };
+        let input = TickInput { now: self.now(), idle_seconds: 0, locked: false, busy: false, showing: self.world.wants_frames(), machine: Default::default() };
         let e = self.world.on_tick(&input, self.mono(), &LanInbox::default());
         self.effects.extend(e);
     }
@@ -85,6 +88,7 @@ impl Harness {
             mono_ms: self.mono(),
             dt: FRAME_MS as f32 / 1000.0,
             cursor: CURSOR,
+            double_click_ms: 500,
             left_down: false,
             mouse,
             monitors: vec![monitor()],
@@ -92,6 +96,7 @@ impl Harness {
             windows: req.windows.then(|| self.windows.clone()),
             tracked: None,
             app: None,
+            fullscreen: false,
         }
     }
 
@@ -404,8 +409,8 @@ fn lan_neighbor_brings_a_visit_into_the_next_reminder() {
         plant: crate::garden::PlantKind::Orange,
         stage: crate::garden::GardenStage::Sprout,
     };
-    let inbox = LanInbox { datagrams: vec![(IpAddr::V4(Ipv4Addr::new(192, 168, 1, 20)), lan::encode(&packet).into_bytes())], own_ips: Vec::new() };
-    let input = TickInput { now: h.now(), idle_seconds: 0, locked: false, busy: false, showing: false };
+    let inbox = LanInbox { datagrams: vec![(IpAddr::V4(Ipv4Addr::new(192, 168, 1, 20)), lan::encode(&packet).into_bytes())], own_ips: Vec::new(), nets: Vec::new() };
+    let input = TickInput { now: h.now(), idle_seconds: 0, locked: false, busy: false, showing: false, machine: Default::default() };
     let effects = h.world.on_tick(&input, h.mono(), &inbox);
     assert!(effects.iter().any(|e| matches!(e, Effect::LanSend(line) if line.starts_with("GIOT|1|"))));
     assert_eq!(h.world.menu_state(false).room, Some(vec![("Minh".to_string(), 4)]));
@@ -472,7 +477,9 @@ fn menu_commands_map_to_effects_and_shows() {
 #[test]
 fn summon_shows_the_pot_and_hides_after_the_idle_time() {
     let now = at(MONDAY, 10, 0);
-    let mut h = Harness::new(Config::default(), settled_memory(MONDAY), now, 23);
+    let mut cfg = Config::default();
+    cfg.facts.enabled = false;
+    let mut h = Harness::new(cfg, settled_memory(MONDAY), now, 23);
     h.clock_jump();
     let e = h.world.on_tray(TrayEvent::LeftClick, now, h.mono());
     assert!(!e.contains(&Effect::SaveMemory) || h.world.wants_frames());
@@ -488,6 +495,7 @@ fn with_the_garden_off_summon_and_the_menu_show_no_pot() {
     let now = at(MONDAY, 10, 0);
     let mut cfg = Config::default();
     cfg.garden.enabled = false;
+    cfg.facts.enabled = false;
     let mut h = Harness::new(cfg, settled_memory(MONDAY), now, 23);
     h.clock_jump();
     assert!(!h.world.menu_state(false).garden);
@@ -1102,4 +1110,283 @@ fn may_me_never_shows_before_chapter_3_in_normal_play() {
         h.play_observed(300, |show| others.extend(show.test_other().filter(|o| !others.contains(o))));
         assert!(!others.contains(&CharacterId::MayMe), "{request:?} brought her out before chapter 3");
     }
+}
+
+#[test]
+fn a_game_blocks_a_due_reminder_which_then_appears_when_the_game_ends() {
+    let mut h = Harness::new(Config::default(), settled_memory(MONDAY), at(MONDAY, 9, 0), 21);
+    h.clock_jump();
+    let fx = h.world.on_menu(MenuCmd::Play(GameId::CatchDrops), h.now(), h.mono());
+    h.effects.extend(fx);
+    h.frame();
+    h.frame();
+    assert!(h.show().is_some_and(|s| s.test_game_running()), "the game is on screen");
+    let layers = h.frame().layers;
+    assert!(layers.iter().any(|l| l.id == LayerId::Game && l.visible), "the game layer is up");
+    h.wait(3 * 60_000);
+    h.tick();
+    assert!(h.world.pending.is_none() && h.world.memory().scheduler.last_remind.is_none(), "the due reminder waits while the game runs");
+    let quit = MouseEvent { layer: LayerId::Game, kind: MouseKind::RightDown, pos: PointF::new(0.0, 0.0), t_ms: h.mono() + FRAME_MS };
+    h.frame_with(vec![quit]);
+    assert!(h.until(60, |w| !w.wants_frames()), "the quit ends the show");
+    let m = h.world.memory();
+    assert_eq!((m.games.played(GameId::CatchDrops), m.games.best(GameId::CatchDrops), m.collection.counters.games_won), (1, 0, 0), "a quit counts as played only");
+    h.tick();
+    assert!(matches!(h.world.pending, Some(ShowRequest::Reminder(_))), "the reminder shows up right after the game");
+}
+
+#[test]
+fn a_calendar_egg_plays_its_scene_once_a_day_and_is_recorded() {
+    let noel = Date { year: 2026, month: 12, day: 24 };
+    let mut h = Harness::new(Config::default(), settled_memory(noel), at(noel, 9, 0), 8);
+    h.clock_jump();
+    h.world.core.memory.scheduler.next_remind = Some(at(noel, 15, 0));
+    h.tick();
+    assert_eq!(h.world.pending, Some(ShowRequest::Egg(EasterEgg::Noel)));
+    h.play_through(120);
+    let m = h.world.memory();
+    assert!(m.collection.eggs.contains(&EasterEgg::Noel) && m.today.eggs.contains(&EasterEgg::Noel));
+    h.wait(60_000);
+    h.tick();
+    assert!(h.world.pending.is_none() && !h.world.wants_frames(), "the same egg never plays twice in a day");
+}
+
+#[test]
+fn the_tray_menu_offers_both_new_submenus() {
+    let h = Harness::new(Config::default(), settled_memory(MONDAY), at(MONDAY, 9, 0), 1);
+    let model = tray::build_menu(&h.world.menu_state(false));
+    let submenu = |label: &str| model.items.iter().any(|i| matches!(i, tray::MenuItem::Submenu { label: l, .. } if l == label));
+    assert!(submenu("Chơi với Giọt") && submenu("Bộ sưu tập"));
+}
+
+// Round 2: progress, cards, performances, Pomodoro, pet mode, the panel, machine remarks, updates.
+
+use crate::director::CardKind;
+use crate::economy::{EarnSource, ItemRef};
+use crate::machine::{Battery, MachineState};
+use crate::panel::PanelAction;
+use crate::quests::{ActiveQuest, QuestMetric};
+
+fn first_quest(h: &Harness, metric: QuestMetric) -> String {
+    h.world.core.catalogs.quests.quests.iter().find(|q| q.metric == metric && !q.weekly).expect("a quest of this metric").id.clone()
+}
+
+fn layers_of(out: &FrameOutput) -> Vec<LayerId> {
+    out.layers.iter().map(|l| l.id).collect()
+}
+
+#[test]
+fn a_cup_finishes_a_quest_pays_dew_pastes_a_sticker_and_giot_says_so() {
+    let now = at(MONDAY, 10, 0);
+    let mut h = Harness::new(Config::default(), settled_memory(MONDAY), now, 41);
+    h.clock_jump();
+    let id = first_quest(&h, QuestMetric::Cups);
+    h.world.core.memory.quests.today = vec![ActiveQuest { id, target: 1, progress: 0, done: false }];
+    h.world.core.memory.quests.date = Some(MONDAY);
+    let dew = h.world.memory().wallet.dew;
+    h.world.on_menu(MenuCmd::Drink, now, h.mono());
+    let m = h.world.memory();
+    assert!(m.quests.today[0].done, "the cup counted for the quest");
+    assert!(m.wallet.dew >= dew + economy::earn_amount(EarnSource::Cup, 1) + economy::earn_amount(EarnSource::Quest, 1), "the cup and the quest paid");
+    assert_eq!(m.quests.perfect_days, 1, "the only quest of the day was the last one");
+    assert!(!m.stickers.owned.is_empty(), "a finished quest pastes a sticker");
+    assert!(h.world.core.remarks.iter().any(|r| r.ctx == Ctx::QuestAllDone));
+    h.play_through(90);
+    assert!(h.world.core.remarks.is_empty(), "Giọt said what she owed or the show dropped it");
+}
+
+#[test]
+fn the_morning_draw_gives_three_quests_once_a_day() {
+    let now = at(MONDAY, 9, 0);
+    let mut h = Harness::new(Config::default(), settled_memory(MONDAY), now, 3);
+    h.clock_jump();
+    assert_eq!(h.world.memory().quests.today.len(), crate::tuning::QUESTS_PER_DAY);
+    assert!(h.world.core.quest_new_pending);
+    let drawn = h.world.memory().quests.today.clone();
+    h.tick();
+    assert_eq!(h.world.memory().quests.today, drawn, "the same day keeps its quests");
+    assert_eq!(h.world.menu_state(false).quests.len(), crate::tuning::QUESTS_PER_DAY);
+    let mut off = Config::default();
+    off.progress.quests = false;
+    let mut h = Harness::new(off, settled_memory(MONDAY), now, 3);
+    h.clock_jump();
+    assert!(h.world.memory().quests.today.is_empty() && h.world.menu_state(false).quests.is_empty());
+}
+
+#[test]
+fn the_quest_card_and_the_fact_card_are_shows_with_buttons() {
+    let now = at(MONDAY, 10, 0);
+    let mut h = Harness::new(Config::default(), settled_memory(MONDAY), now, 17);
+    h.clock_jump();
+    h.world.on_menu(MenuCmd::QuestCard, now, h.mono());
+    assert_eq!(h.world.pending, Some(ShowRequest::Card(CardKind::Quests)));
+    assert!(h.until(30, |w| w.show.as_ref().is_some_and(|s| s.test_paper() && s.test_button(0).is_some())), "the card and its [Đóng] button come up");
+    let out = h.frame();
+    assert!(layers_of(&out).contains(&LayerId::Card));
+    h.wait(3_000);
+    h.frame();
+    let p = h.show().and_then(|s| s.test_button(0)).expect("the button");
+    h.click(p);
+    assert!(h.until(30, |w| !w.wants_frames()), "closing the card ends the show");
+
+    h.world.on_menu(MenuCmd::Fact, h.now(), h.mono());
+    assert!(h.until(30, |w| w.show.as_ref().is_some_and(|s| s.test_paper() && s.test_button(0).is_some())));
+    h.wait(3_000);
+    h.frame();
+    let p = h.show().and_then(|s| s.test_button(0)).expect("[Hay quá!]");
+    h.click(p);
+    let m = h.world.memory();
+    assert_eq!(m.collection.counters.facts_told, 1);
+    assert_eq!(m.collection.counters.facts_liked, 1, "[Hay quá!] is counted and teaches the topic");
+    assert!(m.facts.seen_count() == 1 && m.today.facts_told == 1);
+}
+
+#[test]
+fn a_performance_plays_to_the_bow_then_is_logged_counted_and_paid() {
+    let now = at(MONDAY, 10, 0);
+    let mut h = Harness::new(Config::default(), settled_memory(MONDAY), now, 29);
+    h.clock_jump();
+    let dew = h.world.memory().wallet.dew;
+    h.world.on_menu(MenuCmd::PerformRandom, now, h.mono());
+    assert_eq!(h.world.pending, Some(ShowRequest::Perform(None)));
+    let mut performed = false;
+    h.play_observed(120, |s| performed |= matches!(s.test_pose(), Some(crate::character::Pose::Bow { .. } | crate::character::Pose::Moonwalk { .. } | crate::character::Pose::Magic { .. } | crate::character::Pose::Juggle { .. } | crate::character::Pose::Beatbox { .. } | crate::character::Pose::Puppet { .. })));
+    assert!(performed, "a routine pose was on screen");
+    let m = h.world.memory();
+    assert_eq!(m.perform.counts.iter().sum::<u32>(), 1);
+    assert_eq!(m.collection.counters.performances, 1);
+    assert_eq!(m.wallet.dew, dew + economy::earn_amount(EarnSource::Performance, 1));
+    assert!(!h.world.menu_state(false).tricks.is_empty(), "the tray lists the unlocked tricks");
+}
+
+#[test]
+fn a_pomodoro_shows_the_companion_holds_reminders_and_asks_for_water_at_the_break() {
+    let now = at(MONDAY, 9, 0);
+    let mut h = Harness::new(Config::default(), settled_memory(MONDAY), now, 53);
+    h.clock_jump();
+    h.world.on_menu(MenuCmd::PomodoroToggle, now, h.mono());
+    assert!(h.world.core.pomodoro.is_some() && h.world.wants_frames(), "the focus Giọt keeps frames running");
+    assert!(h.until(60, |w| w.show.is_none() && w.pending.is_none() && w.core.remarks.is_empty()), "her start line ends");
+    let out = h.frame();
+    assert!(layers_of(&out).contains(&LayerId::Companion), "after her start line she sits on the companion layer");
+    assert!(h.world.anim_fps() <= 30, "at its own low frame rate");
+    for _ in 0..30 {
+        h.wait(60_000);
+        h.tick();
+        assert!(!matches!(h.world.pending, Some(ShowRequest::Reminder(_))), "a reminder waits out the focus round");
+        if h.world.core.pomo_break.is_some() {
+            break;
+        }
+    }
+    assert_eq!(h.world.memory().pomodoro.rounds_today, 1);
+    assert_eq!(h.world.memory().collection.counters.pomodoros, 1);
+    h.frame();
+    assert!(h.show().is_some(), "the break prompt starts as soon as the stage is free");
+    h.world.on_menu(MenuCmd::PomodoroToggle, h.now(), h.mono());
+    assert!(h.world.core.pomodoro.is_none(), "the toggle stops a running session");
+}
+
+#[test]
+fn pet_mode_keeps_a_small_layer_alive_and_hides_while_an_app_is_fullscreen() {
+    let now = at(MONDAY, 9, 0);
+    let mut cfg = Config::default();
+    cfg.pet.enabled = true;
+    let mut h = Harness::new(cfg, settled_memory(MONDAY), now, 61);
+    h.clock_jump();
+    assert!(h.world.wants_frames(), "pet mode is the one thing that keeps the timer running with nothing else shown");
+    assert_eq!(h.world.anim_fps(), 15);
+    let out = h.frame();
+    assert_eq!(layers_of(&out), vec![LayerId::Companion]);
+    let mut input = h.input(Vec::new());
+    input.fullscreen = true;
+    let out = h.world.on_frame(&input, &mut h.fonts);
+    assert!(out.layers.is_empty(), "hidden while an app is fullscreen");
+    assert_eq!(h.world.anim_fps(), 2, "and only polling for the end of it");
+    let mut off = Config::default();
+    off.pet.enabled = false;
+    let h = Harness::new(off, settled_memory(MONDAY), now, 61);
+    assert!(!h.world.wants_frames(), "everything released as before");
+}
+
+#[test]
+fn the_panel_opens_takes_purchases_and_closes_on_esc_focus_loss_or_the_close_action() {
+    let now = at(MONDAY, 10, 0);
+    let mut h = Harness::new(Config::default(), settled_memory(MONDAY), now, 71);
+    h.clock_jump();
+    h.take_effects();
+    let open = h.world.on_menu(MenuCmd::OpenPanel(4), now, h.mono());
+    assert!(open.contains(&Effect::PanelFocus(true)) && h.world.panel_open());
+    let out = h.frame();
+    assert_eq!(layers_of(&out), vec![LayerId::Panel]);
+    assert!(h.world.anim_fps() <= crate::panel::PANEL_FPS, "the panel alone runs at its own rate");
+    let rect = out.layers[0].rect;
+    let mut sheet = tiny_skia::Pixmap::new(rect.width() as u32, rect.height() as u32).expect("pixmap");
+    h.world.render(LayerId::Panel, &mut sheet.as_mut(), &mut h.fonts);
+    assert!(sheet.data().iter().any(|b| *b != 0), "the shop tab draws its paper");
+
+    let item = h.world.core.catalogs.shop.entries.iter().find(|e| e.stock == crate::shop::Stock::Basic && e.unlock.is_none()).expect("a basic entry").item;
+    h.world.core.memory.wallet.dew = 5_000;
+    h.world.apply_panel_action(PanelAction::Buy(item), MONDAY);
+    assert!(economy::has(h.world.memory(), item) && h.world.memory().wallet.dew < 5_000, "bought and paid");
+    assert!(h.world.core.remarks.iter().any(|r| r.ctx == Ctx::ShopBuy));
+
+    h.world.on_key(crate::panel::PanelKey::Esc);
+    h.frame();
+    assert!(!h.world.panel_open(), "Esc closes it");
+    assert!(h.take_effects().contains(&Effect::PanelFocus(false)));
+    h.world.on_menu(MenuCmd::OpenPanel(0), h.now(), h.mono());
+    h.world.on_panel_focus_lost();
+    h.frame();
+    assert!(!h.world.panel_open(), "losing the foreground closes it");
+}
+
+#[test]
+fn a_giant_fertilizer_works_on_a_fruiting_plant_and_a_decoration_grant_unlocks_it() {
+    let now = at(MONDAY, 10, 0);
+    let mut h = Harness::new(Config::default(), settled_memory(MONDAY), now, 5);
+    h.clock_jump();
+    let c = &mut h.world.core;
+    c.memory.garden.growth = *crate::tuning::STAGE_THRESHOLDS.last().expect("stages");
+    economy::grant(&mut c.memory, ItemRef::Fertilizer(crate::garden::FertilizerKind::Giant));
+    let stage_before = c.memory.garden.giant;
+    c.apply_item_action(PanelAction::Use(ItemRef::Fertilizer(crate::garden::FertilizerKind::Giant)), MONDAY);
+    assert!(c.memory.garden.giant > stage_before, "the giant fertilizer jumps stages at once");
+    assert!(c.remarks.iter().any(|r| r.ctx == Ctx::FertilizerUsed) && c.remarks.iter().any(|r| r.ctx == Ctx::GiantStage));
+    assert!(economy::grant(&mut c.memory, ItemRef::Decor(crate::house::DecorId(3))));
+    assert!(c.memory.house.unlocked.contains(&3));
+}
+
+#[test]
+fn a_machine_remark_plays_one_line_with_its_number_and_counts_as_said_today() {
+    let now = at(MONDAY, 10, 0);
+    let mut h = Harness::new(Config::default(), settled_memory(MONDAY), now, 83);
+    h.clock_jump();
+    h.world.core.memory.scheduler.next_remind = Some(now.add_seconds(3 * 3600));
+    h.world.core.memory.scheduler.last_remind = None;
+    let battery = MachineState { battery: Some(Battery { percent: 15, charging: false, on_ac: false }), uptime_hours: 1, monitors: 1 };
+    let input = TickInput { now, idle_seconds: 0, locked: false, busy: false, showing: false, machine: battery };
+    h.world.on_tick(&input, h.mono(), &LanInbox::default());
+    assert_eq!(h.world.pending, Some(ShowRequest::Machine(crate::machine::MachineEvent::BatteryLow)));
+    assert!(h.world.memory().today.machine.contains(&crate::machine::MachineEvent::BatteryLow));
+    h.play_through(60);
+    h.world.on_tick(&input, h.mono(), &LanInbox::default());
+    assert_eq!(h.world.pending, None, "once a day");
+}
+
+#[test]
+fn a_found_update_is_announced_once_and_the_status_reaches_the_panel() {
+    use crate::update::{UpdateStatus, Version};
+    let now = at(MONDAY, 10, 0);
+    let mut h = Harness::new(Config::default(), settled_memory(MONDAY), now, 97);
+    h.clock_jump();
+    let newer = Version { major: 9, minor: 0, patch: 0 };
+    h.world.on_update_step(UpdateStatus::Available { version: newer }, now);
+    assert_eq!(h.world.update_status(), &UpdateStatus::Available { version: newer });
+    assert_eq!(h.world.pending, Some(ShowRequest::Remark), "Giọt says update_found");
+    assert_eq!(h.world.menu_state(false).update.as_deref(), Some("Cập nhật lên 9.0.0"));
+    h.world.pending = None;
+    h.world.on_update_step(UpdateStatus::ReadyToInstall { version: newer }, now);
+    assert_eq!(h.world.pending, None, "the same version is announced once");
+    let check = h.world.on_menu(MenuCmd::CheckUpdate, now, h.mono());
+    assert!(h.world.panel_open() && !check.contains(&Effect::UpdateCheck), "with an update ready the menu row opens the About tab");
 }

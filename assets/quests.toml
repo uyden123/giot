@@ -1,0 +1,647 @@
+# Nhiệm vụ mỗi ngày: mỗi sáng Giọt rút 3 nhiệm vụ trong bảng này, thêm một nhiệm vụ tuần (weekly = true) vào đầu tuần.
+# Schema: docs/arch/architecture.md § Progress.
+#   id        = mã ổn định (lưu trong memory.toml)
+#   title     = dòng hiện trên thẻ, tối đa 40 ký tự, {n} được thay bằng mục tiêu
+#   metric    = cái được đếm (QuestMetric), group = nhóm (QuestGroup)
+#   target    = mục tiêu theo cấp 1..4 (4 số, hoặc 1 số dùng cho mọi cấp)
+#   min_level = cấp tối thiểu (mặc định 1), weekdays = ["Mon", ...] (trống = mọi thứ), weekly = true cho nhiệm vụ tuần
+# Gồm hơn 60 nhiệm vụ ngày và 9 nhiệm vụ tuần, chia đều 10 nhóm; một số chỉ rút vào đúng thứ trong tuần.
+
+[[quest]]
+id = "cups_day"
+title = "Uống {n} ly nước hôm nay"
+metric = "cups"
+group = "drinking"
+target = [4, 5, 6, 8]
+
+[[quest]]
+id = "cups_steady"
+title = "Nạp đủ {n} ly trong ngày"
+metric = "cups"
+group = "drinking"
+target = [3, 4, 6, 7]
+
+[[quest]]
+id = "cups_sip_all_day"
+title = "Nhấp từng ngụm, gom đủ {n} ly"
+metric = "cups"
+group = "drinking"
+target = [5, 6, 7, 8]
+min_level = 2
+
+[[quest]]
+id = "cups_light"
+title = "Một ngày nhẹ nhàng với {n} ly"
+metric = "cups"
+group = "drinking"
+target = [3, 3, 4, 5]
+weekdays = ["Sat", "Sun"]
+
+[[quest]]
+id = "morning_cups"
+title = "Uống {n} ly trước 10 giờ sáng"
+metric = "cups_morning"
+group = "drinking"
+target = [1, 1, 2, 2]
+
+[[quest]]
+id = "morning_boot"
+title = "Khởi động tuần với {n} ly đầu ngày"
+metric = "cups_morning"
+group = "drinking"
+target = [1, 2, 2, 3]
+weekdays = ["Mon"]
+
+[[quest]]
+id = "afternoon_cups"
+title = "Uống {n} ly sau bữa trưa"
+metric = "cups_afternoon"
+group = "drinking"
+target = [1, 2, 3, 3]
+
+[[quest]]
+id = "afternoon_push"
+title = "Chiều nay nạp thêm {n} ly nha"
+metric = "cups_afternoon"
+group = "drinking"
+target = [2, 2, 3, 4]
+min_level = 2
+
+[[quest]]
+id = "goal_today"
+title = "Chạm mục tiêu nước hôm nay"
+metric = "goal_reached"
+group = "drinking"
+target = [1, 1, 1, 1]
+
+[[quest]]
+id = "goal_friday"
+title = "Chốt mục tiêu nước trước cuối tuần"
+metric = "goal_reached"
+group = "drinking"
+target = [1, 1, 1, 1]
+weekdays = ["Fri"]
+
+[[quest]]
+id = "morning_answer"
+title = "Trả lời câu hỏi buổi sáng của Giọt"
+metric = "morning_answered"
+group = "drinking"
+target = [1, 1, 1, 1]
+
+[[quest]]
+id = "pets_day"
+title = "Vuốt Giọt {n} lần"
+metric = "pets"
+group = "petting"
+target = [3, 4, 5, 6]
+
+[[quest]]
+id = "pets_gentle"
+title = "Xoa đầu Giọt {n} lần cho cưng"
+metric = "pets"
+group = "petting"
+target = [2, 3, 4, 5]
+weekdays = ["Wed", "Thu"]
+
+[[quest]]
+id = "pokes_light"
+title = "Chọc nhẹ Giọt {n} lần (nhột đó)"
+metric = "pokes"
+group = "petting"
+target = [3, 4, 5, 6]
+
+[[quest]]
+id = "pokes_monday"
+title = "Chọc Giọt {n} lần cho tỉnh ngủ"
+metric = "pokes"
+group = "petting"
+target = [2, 3, 4, 5]
+weekdays = ["Mon"]
+
+[[quest]]
+id = "tickles_day"
+title = "Cù Giọt {n} lần cho cười"
+metric = "tickles"
+group = "petting"
+target = [2, 3, 4, 5]
+
+[[quest]]
+id = "dblclick_day"
+title = "Nhấp đôi vào Giọt {n} lần"
+metric = "double_clicks"
+group = "playing"
+target = [2, 3, 3, 4]
+
+[[quest]]
+id = "wheel_day"
+title = "Lăn chuột lên Giọt {n} nấc"
+metric = "wheel_notches"
+group = "playing"
+target = [8, 10, 12, 15]
+
+[[quest]]
+id = "wheel_big"
+title = "Lăn chuột thổi Giọt phồng {n} nấc"
+metric = "wheel_notches"
+group = "playing"
+target = [10, 12, 15, 20]
+min_level = 2
+weekdays = ["Sat", "Sun"]
+
+[[quest]]
+id = "throw_day"
+title = "Tung Giọt bay {n} lần"
+metric = "throws"
+group = "playing"
+target = [1, 2, 3, 3]
+
+[[quest]]
+id = "throw_friday"
+title = "Thử tung Giọt {n} lần cho vui"
+metric = "throws"
+group = "playing"
+target = [2, 2, 3, 4]
+min_level = 2
+weekdays = ["Fri"]
+
+[[quest]]
+id = "fun_gestures"
+title = "Thử {n} cử chỉ vui với Giọt"
+metric = "fun_gestures"
+group = "playing"
+target = [2, 3, 4, 5]
+min_level = 2
+
+[[quest]]
+id = "fun_surprise"
+title = "Làm {n} cử chỉ lạ cho Giọt bất ngờ"
+metric = "fun_gestures"
+group = "playing"
+target = [1, 2, 3, 4]
+min_level = 2
+weekdays = ["Tue", "Thu"]
+
+[[quest]]
+id = "fun_triple"
+title = "Bấm, giữ, búng: {n} cử chỉ nha"
+metric = "fun_gestures"
+group = "playing"
+target = [2, 3, 3, 4]
+min_level = 2
+
+[[quest]]
+id = "five_day"
+title = "Đập tay với Giọt {n} lần"
+metric = "high_fives"
+group = "social"
+target = [1, 1, 2, 3]
+min_level = 2
+
+[[quest]]
+id = "five_wed"
+title = "Đập tay giữa tuần, {n} lần nhé"
+metric = "high_fives"
+group = "social"
+target = [1, 2, 2, 3]
+min_level = 2
+weekdays = ["Wed"]
+
+[[quest]]
+id = "visit_day"
+title = "Đón {n} bạn ghé thăm hôm nay"
+metric = "visits"
+group = "social"
+target = [1, 1, 1, 2]
+min_level = 2
+
+[[quest]]
+id = "visit_friday"
+title = "Mời {n} bạn qua chơi cuối tuần"
+metric = "visits"
+group = "social"
+target = [1, 1, 2, 2]
+min_level = 2
+weekdays = ["Fri"]
+
+[[quest]]
+id = "summon_day"
+title = "Gọi Giọt ra {n} lần"
+metric = "summons"
+group = "social"
+target = [1, 2, 2, 3]
+
+[[quest]]
+id = "summon_more"
+title = "Mở Giọt từ khay hệ thống {n} lần"
+metric = "summons"
+group = "social"
+target = [2, 3, 3, 4]
+weekdays = ["Tue"]
+
+[[quest]]
+id = "games_played"
+title = "Chơi {n} ván cùng Giọt"
+metric = "games_played"
+group = "games"
+target = [1, 1, 2, 2]
+
+[[quest]]
+id = "games_two"
+title = "Làm {n} ván giải trí giữa giờ"
+metric = "games_played"
+group = "games"
+target = [1, 2, 2, 3]
+min_level = 2
+weekdays = ["Tue", "Thu"]
+
+[[quest]]
+id = "games_won"
+title = "Thắng {n} ván hôm nay"
+metric = "games_won"
+group = "games"
+target = [1, 1, 1, 2]
+min_level = 2
+
+[[quest]]
+id = "games_won_fri"
+title = "Cuối tuần thắng {n} ván nha"
+metric = "games_won"
+group = "games"
+target = [1, 1, 2, 2]
+min_level = 2
+weekdays = ["Fri"]
+
+[[quest]]
+id = "games_distinct"
+title = "Thử {n} trò chơi khác nhau"
+metric = "games_distinct"
+group = "games"
+target = [1, 2, 2, 3]
+min_level = 2
+
+[[quest]]
+id = "games_explorer"
+title = "Khám phá {n} trò mới của Giọt"
+metric = "games_distinct"
+group = "games"
+target = [2, 2, 3, 3]
+min_level = 3
+
+[[quest]]
+id = "quiz_right"
+title = "Trả lời đúng {n} câu đố"
+metric = "quiz_right"
+group = "games"
+target = [1, 2, 2, 3]
+min_level = 2
+
+[[quest]]
+id = "quiz_sharp"
+title = "Đố vui: đúng {n} câu để Giọt phục"
+metric = "quiz_right"
+group = "games"
+target = [2, 3, 3, 4]
+min_level = 2
+weekdays = ["Wed"]
+
+[[quest]]
+id = "hide_play"
+title = "Chơi trốn tìm {n} lần"
+metric = "hide_seek_played"
+group = "games"
+target = [1, 1, 1, 2]
+min_level = 3
+
+[[quest]]
+id = "water_day"
+title = "Tưới cây {n} lần"
+metric = "waterings"
+group = "garden"
+target = [1, 2, 2, 3]
+
+[[quest]]
+id = "water_weekend"
+title = "Chăm cây {n} lần cuối tuần"
+metric = "waterings"
+group = "garden"
+target = [2, 2, 3, 3]
+weekdays = ["Sat", "Sun"]
+
+[[quest]]
+id = "harvest_day"
+title = "Thu hoạch {n} quả trong vườn"
+metric = "harvests"
+group = "garden"
+target = [1, 1, 1, 2]
+
+[[quest]]
+id = "harvest_weekend"
+title = "Hái thêm {n} quả cho cuối tuần"
+metric = "harvests"
+group = "garden"
+target = [1, 1, 1, 1]
+weekdays = ["Sat"]
+
+[[quest]]
+id = "touch_leaves"
+title = "Vuốt lá cây {n} lần"
+metric = "plant_touches"
+group = "garden"
+target = [2, 3, 4, 5]
+
+[[quest]]
+id = "weeds_day"
+title = "Nhổ {n} cọng cỏ dại"
+metric = "weeds_pulled"
+group = "garden"
+target = [1, 2, 2, 3]
+
+[[quest]]
+id = "pests_day"
+title = "Phẩy {n} con sâu khỏi cây"
+metric = "pests_flicked"
+group = "garden"
+target = [1, 2, 2, 3]
+
+[[quest]]
+id = "friends_day"
+title = "Gặp {n} bạn nhỏ ghé vườn"
+metric = "friends_met"
+group = "garden"
+target = [1, 1, 2, 2]
+
+[[quest]]
+id = "friends_spring"
+title = "Đón {n} vị khách bay lượn nha"
+metric = "friends_met"
+group = "garden"
+target = [1, 2, 2, 3]
+weekdays = ["Mon", "Tue"]
+
+[[quest]]
+id = "eggs_day"
+title = "Tìm {n} bí mật nho nhỏ của Giọt"
+metric = "eggs_found"
+group = "eggs"
+target = [1, 1, 1, 1]
+min_level = 2
+
+[[quest]]
+id = "eggs_hunter"
+title = "Săn {n} bí mật trong ngày"
+metric = "eggs_found"
+group = "eggs"
+target = [1, 1, 2, 2]
+min_level = 3
+
+[[quest]]
+id = "facts_day"
+title = "Nghe {n} chuyện hay của Giọt"
+metric = "facts_told"
+group = "eggs"
+target = [1, 2, 2, 3]
+
+[[quest]]
+id = "facts_curious"
+title = "Tò mò thêm {n} chuyện lạ"
+metric = "facts_told"
+group = "eggs"
+target = [2, 2, 3, 3]
+weekdays = ["Mon", "Thu"]
+
+[[quest]]
+id = "facts_liked"
+title = "Bấm hay quá cho {n} chuyện"
+metric = "facts_liked"
+group = "eggs"
+target = [1, 1, 2, 2]
+
+[[quest]]
+id = "facts_liked_fri"
+title = "Chọn {n} chuyện thích nhất tuần"
+metric = "facts_liked"
+group = "eggs"
+target = [1, 2, 2, 3]
+weekdays = ["Fri"]
+
+[[quest]]
+id = "events_day"
+title = "Xem {n} trò vui bất ngờ của Giọt"
+metric = "events_seen"
+group = "events"
+target = [1, 1, 2, 2]
+
+[[quest]]
+id = "events_double"
+title = "Bắt gặp {n} khoảnh khắc lạ của Giọt"
+metric = "events_seen"
+group = "events"
+target = [1, 2, 2, 3]
+min_level = 2
+
+[[quest]]
+id = "show_day"
+title = "Mời Giọt biểu diễn {n} tiết mục"
+metric = "performances"
+group = "events"
+target = [1, 1, 2, 2]
+
+[[quest]]
+id = "show_weekend"
+title = "Xem {n} tiết mục giải trí cuối tuần"
+metric = "performances"
+group = "events"
+target = [1, 2, 2, 3]
+weekdays = ["Sat", "Sun"]
+
+[[quest]]
+id = "pomo_day"
+title = "Hoàn thành {n} hiệp tập trung"
+metric = "pomodoros"
+group = "focus"
+target = [1, 2, 2, 3]
+
+[[quest]]
+id = "pomo_start_week"
+title = "Tập trung {n} hiệp để mở màn tuần"
+metric = "pomodoros"
+group = "focus"
+target = [1, 1, 2, 2]
+weekdays = ["Mon"]
+
+[[quest]]
+id = "pomo_deep"
+title = "Cày sâu {n} hiệp cùng Giọt"
+metric = "pomodoros"
+group = "focus"
+target = [2, 3, 3, 4]
+min_level = 2
+weekdays = ["Tue", "Wed"]
+
+[[quest]]
+id = "outfit_day"
+title = "Thay đồ cho Giọt {n} lần"
+metric = "outfit_changes"
+group = "style"
+target = [1, 1, 2, 2]
+
+[[quest]]
+id = "outfit_trend"
+title = "Phối đồ mới {n} lần cho Giọt"
+metric = "outfit_changes"
+group = "style"
+target = [1, 2, 2, 3]
+min_level = 2
+weekdays = ["Fri", "Sat"]
+
+[[quest]]
+id = "decor_day"
+title = "Sắp xếp {n} món trong nhà Giọt"
+metric = "decor_placed"
+group = "style"
+target = [1, 2, 2, 3]
+
+[[quest]]
+id = "decor_sunday"
+title = "Dọn nhà Giọt, đặt {n} món nhé"
+metric = "decor_placed"
+group = "style"
+target = [2, 2, 3, 3]
+weekdays = ["Sun"]
+
+[[quest]]
+id = "sticker_book"
+title = "Mở sổ sticker {n} lần ngắm"
+metric = "sticker_book_opened"
+group = "style"
+target = [1, 1, 1, 1]
+
+[[quest]]
+id = "sticker_flip"
+title = "Lật sổ sticker xem {n} lần"
+metric = "sticker_book_opened"
+group = "style"
+target = [1, 2, 2, 2]
+weekdays = ["Sat", "Sun"]
+
+[[quest]]
+id = "cups_hero"
+title = "Ngày giỏi: uống {n} ly nước"
+metric = "cups"
+group = "drinking"
+target = [6, 7, 8, 10]
+min_level = 3
+
+[[quest]]
+id = "cups_marathon"
+title = "Chạy nước rút {n} ly hôm nay"
+metric = "cups"
+group = "drinking"
+target = [5, 6, 8, 9]
+min_level = 2
+weekdays = ["Mon", "Tue"]
+
+[[quest]]
+id = "pets_cuddle"
+title = "Cưng nựng Giọt {n} lần"
+metric = "pets"
+group = "petting"
+target = [4, 5, 6, 8]
+min_level = 3
+
+[[quest]]
+id = "summon_monday"
+title = "Hỏi thăm Giọt {n} lần đầu tuần"
+metric = "summons"
+group = "social"
+target = [1, 1, 2, 2]
+weekdays = ["Mon"]
+
+[[quest]]
+id = "water_morning"
+title = "Tưới cây {n} lần từ sớm"
+metric = "waterings"
+group = "garden"
+target = [1, 1, 2, 2]
+weekdays = ["Mon", "Wed", "Fri"]
+
+[[quest]]
+id = "harvest_hunt"
+title = "Thu hoạch liền {n} quả"
+metric = "harvests"
+group = "garden"
+target = [1, 2, 2, 3]
+min_level = 3
+
+[[quest]]
+id = "w_cups"
+title = "Tuần này uống tổng cộng {n} ly"
+metric = "cups"
+group = "drinking"
+target = [25, 30, 35, 40]
+weekly = true
+
+[[quest]]
+id = "w_goal"
+title = "Chạm mục tiêu nước {n} ngày trong tuần"
+metric = "goal_reached"
+group = "drinking"
+target = [2, 3, 3, 4]
+weekly = true
+
+[[quest]]
+id = "w_harvest"
+title = "Thu hoạch {n} quả trong tuần"
+metric = "harvests"
+group = "garden"
+target = [1, 2, 3, 3]
+weekly = true
+
+[[quest]]
+id = "w_games"
+title = "Chơi {n} ván trong tuần"
+metric = "games_played"
+group = "games"
+target = [3, 4, 5, 6]
+weekly = true
+
+[[quest]]
+id = "w_pomo"
+title = "Hoàn thành {n} hiệp tập trung trong tuần"
+metric = "pomodoros"
+group = "focus"
+target = [3, 4, 6, 8]
+weekly = true
+
+[[quest]]
+id = "w_eggs"
+title = "Tìm {n} bí mật trong tuần"
+metric = "eggs_found"
+group = "eggs"
+target = [1, 1, 2, 2]
+weekly = true
+
+[[quest]]
+id = "w_facts"
+title = "Nghe {n} chuyện hay trong tuần"
+metric = "facts_told"
+group = "eggs"
+target = [3, 4, 5, 6]
+weekly = true
+
+[[quest]]
+id = "w_pets"
+title = "Vuốt Giọt {n} lần trong tuần"
+metric = "pets"
+group = "petting"
+target = [10, 15, 20, 25]
+weekly = true
+
+[[quest]]
+id = "w_style"
+title = "Thay đồ cho Giọt {n} lần trong tuần"
+metric = "outfit_changes"
+group = "style"
+target = [2, 3, 4, 5]
+weekly = true

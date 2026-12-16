@@ -12,19 +12,41 @@ use std::net::IpAddr;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum LayerId {
     Garden,
+    /// Giọt's little house beside the pot (`house`, `render::house`); shown only while the pot is.
+    House,
     /// Standalone stage props not attached to an actor (the Thùng Rác in chapter 2).
     Prop,
+    /// The bounded play area of the running minigame (`minigame::Minigame`); above the props, below every actor so Giọt, the commentator, stands in front of it.
+    Game,
+    /// The small walking Giọt of pet mode and the focused Giọt of the Pomodoro (`petmode`, `pomodoro`), at `[pet] fps`; below every actor so a show covers it.
+    Companion,
     Cast,
     Visitor,
     Giot,
     Postcard,
+    /// A paper card on the desk: quests, sticker book, weekly diary, "Bạn có biết?" (`render::cards::CardSpec`); its buttons are a button-only bubble above it.
+    Card,
     Bubble,
+    /// The corner panel "Sổ tay của Giọt" (`panel`), above everything; the one layer the shell lets take focus (only because the user opened it).
+    Panel,
 }
 
 impl LayerId {
     /// Bottom to top.
-    pub const ALL: [LayerId; 7] =
-        [LayerId::Garden, LayerId::Prop, LayerId::Cast, LayerId::Visitor, LayerId::Giot, LayerId::Postcard, LayerId::Bubble];
+    pub const ALL: [LayerId; 12] = [
+        LayerId::Garden,
+        LayerId::House,
+        LayerId::Prop,
+        LayerId::Game,
+        LayerId::Companion,
+        LayerId::Cast,
+        LayerId::Visitor,
+        LayerId::Giot,
+        LayerId::Postcard,
+        LayerId::Card,
+        LayerId::Bubble,
+        LayerId::Panel,
+    ];
 
     pub fn z(self) -> usize {
         self as usize
@@ -123,6 +145,10 @@ pub enum MouseKind {
     /// `WM_CAPTURECHANGED`. May arrive after `LeftUp` (the overlay released capture itself): a no-op unless a drag is
     /// active, in which case it ends the drag like `LeftUp`.
     CaptureLost,
+    /// `WM_MOUSEWHEEL` over the layer: signed notches (`delta / 120`, positive = wheel forward/up), never 0. Windows
+    /// routes it to the window under the cursor only while "scroll inactive windows" is on (the Windows 10/11 default);
+    /// when it is off the wheel gestures simply never fire.
+    Wheel(i16),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -164,6 +190,8 @@ pub struct FrameInput {
     /// Seconds since the previous frame (`mono_ms` difference), clamped to `tuning::FRAME_DT_MAX_S`.
     pub dt: f32,
     pub cursor: PointF,
+    /// The system double-click time (`GetDoubleClickTime`), ms; 0 when unknown (`tuning::DOUBLE_CLICK_MS_FALLBACK` applies).
+    pub double_click_ms: u32,
     /// Logical primary button held (`sysinfo::left_button_down`). `false` while a drag is active = implicit `LeftUp`
     /// (the release happened where no layer could see it).
     pub left_down: bool,
@@ -179,6 +207,8 @@ pub struct FrameInput {
     /// `Some` only when `request.app` was set and the exe maps to a category. The exe name itself never reaches the
     /// core; neither is stored or logged.
     pub app: Option<AppCategory>,
+    /// An app is fullscreen or presenting right now (`sysinfo::notifications_busy`, read by the shell at most once a second and cached). Pet mode hides on it; everything else keeps using the Tick's `busy`.
+    pub fullscreen: bool,
 }
 
 /// Placement of one visible layer for this frame.
@@ -193,6 +223,12 @@ pub struct LayerSpec {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SoundId {
     Bloop,
+    /// A bubble or balloon pops (events, minigames).
+    Pop,
+    /// A point scored, a secret or achievement found.
+    Ding,
+    /// A wrong answer or a miss in a minigame.
+    Boop,
 }
 
 /// Side effects only the shell may perform. Mouse capture is not here: the overlay owns it (§ Frame contract).
@@ -221,6 +257,16 @@ pub enum Effect {
     LanClose,
     /// Broadcast one encoded packet line (`lan::encode`) if the socket is open.
     LanSend(String),
+    /// Deferred (modal): the shell assembles the LAN diagnostics snapshot (`lan_diag::LanDiag`, `lan_diag::render`) and shows it in a copyable message box. Only while `[lan] enabled`.
+    ShowLanDiag,
+    /// Give the panel window the foreground (`true`, when the user opens it) or give it back (`false`).
+    PanelFocus(bool),
+    /// Write these edited settings (`settings::FIELDS` index, value) into config.toml in place (`config_edit::apply`), then reload the config. Deferred file work.
+    SaveSettings(Vec<(usize, crate::settings::SettingValue)>),
+    /// Start the update check thread (`win::http`); the result comes back as `AppEvent::UpdateStep`.
+    UpdateCheck,
+    /// Install the verified `giot.new.exe` (`win::install`) after the user confirmed in the panel.
+    UpdateInstall,
     Quit,
 }
 
@@ -236,8 +282,10 @@ pub struct FrameOutput {
 pub struct LanInbox {
     /// `LanLink::drain` (each datagram truncated to `LAN_MAX_PACKET_BYTES + 1` bytes).
     pub datagrams: Vec<(IpAddr, Vec<u8>)>,
-    /// `LanLink::local_ips`, to drop our own broadcasts.
+    /// The IPv4 addresses of our own adapters (`win::adapters::enumerate`), to drop our own broadcasts.
     pub own_ips: Vec<IpAddr>,
+    /// Subnets of our own adapters (`lan::Adapter::net`), for `lan::is_lan_source`.
+    pub nets: Vec<(std::net::Ipv4Addr, u8)>,
 }
 
 #[cfg(test)]
@@ -266,8 +314,13 @@ mod tests {
     }
 
     #[test]
+    fn the_game_layer_sits_between_props_and_actors() {
+        assert!(LayerId::Game > LayerId::Prop && LayerId::Game < LayerId::Cast);
+    }
+
+    #[test]
     fn z_order_puts_bubble_on_top() {
-        assert_eq!(LayerId::ALL.iter().map(|l| l.z()).collect::<Vec<_>>(), (0..7).collect::<Vec<_>>());
+        assert_eq!(LayerId::ALL.iter().map(|l| l.z()).collect::<Vec<_>>(), (0..12).collect::<Vec<_>>());
         assert!(LayerId::Bubble > LayerId::Postcard && LayerId::Giot > LayerId::Cast);
     }
 }

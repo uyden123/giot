@@ -14,8 +14,10 @@ use tiny_skia::PixmapMut;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Who {
     Actor(CharacterId),
-    /// The trip-day postcard (button strip anchored to the card).
+    /// The trip-day postcard or a paper card (button strip anchored to it).
     Card,
+    /// Whoever is at the window of Giọt's house.
+    House,
 }
 
 /// What ends a bubble.
@@ -209,11 +211,13 @@ pub(super) struct Beat {
     pub hold_ms: Option<u32>,
     /// Quiz question id answered by this beat's buttons.
     pub quiz: Option<String>,
+    /// A prop the scene raises from this step until the next one starts.
+    pub prop: Option<crate::scene::ScenePropKind>,
 }
 
 impl Beat {
     pub fn line(who: CharacterId, ctx: Ctx) -> Beat {
-        Beat { who: Who::Actor(who), text: BeatText::Ctx(ctx), action: SceneAction::None, expr: None, choices: Vec::new(), advance: Advance::Timed, hold_ms: None, quiz: None }
+        Beat { who: Who::Actor(who), text: BeatText::Ctx(ctx), action: SceneAction::None, expr: None, choices: Vec::new(), advance: Advance::Timed, hold_ms: None, quiz: None, prop: None }
     }
 
     pub fn from_step(step: &Step, advance: Advance) -> Beat {
@@ -231,6 +235,7 @@ impl Beat {
             advance,
             hold_ms: step.hold_ms,
             quiz: None,
+            prop: step.prop,
         }
     }
 }
@@ -242,6 +247,8 @@ pub(super) enum Completion {
     Chapter(u8),
     Anniversary(u32),
     LevelUp(u8),
+    /// An easter egg scene: records the egg and announces it.
+    Egg(crate::easter::EasterEgg),
 }
 
 pub(super) enum Cursor {

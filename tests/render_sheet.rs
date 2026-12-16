@@ -1,5 +1,6 @@
 //! Review sheet for the whole cast of art: every expression, pose, cast member, accessory, garden stage per plant, bubbles with buttons, props, the tray icon at 16/20/24/32 px and the postcard, written through `render::save_png_sheet`.
 //! Run: `GIOT_SHEET_DIR=<dir> cargo test --test render_sheet -- --ignored` (needs the Windows system fonts for labels and text).
+//! The art added in 0.2.0 has its own in-module `#[ignore]` sheet tests (`cargo test --lib -- --ignored sheet`, same variable): `garden_<plant>` for each of the 21 kinds, `garden_overview_0/1`, `garden_interaction`, `minigame_*`, `event_<kind>`, `entrance_*`.
 
 use giot::bubble::{self, BubbleSpec, BubbleStyle};
 use giot::cast;
@@ -86,6 +87,7 @@ fn params(pose: Pose, e: Expression, scale: f32) -> DrawParams<'static> {
         scale,
         talking: false,
         leaving: false,
+        alive: giot::alive::AliveFrame::NEUTRAL,
     }
 }
 
@@ -219,7 +221,7 @@ fn garden(fonts: &mut Fonts) {
     let cols = GardenStage::ALL.len() + extras;
     let mut s = Sheet::new(cols as u32, cols * PlantKind::ALL.len(), cell, false);
     for (row, plant) in PlantKind::ALL.into_iter().enumerate() {
-        let view = |growth: f32| PotView { plant, growth, freshness: 1.0, t: 1.2, sparkle: None, rain: None, apricot_branch: false, butterfly: false };
+        let view = |growth: f32| PotView { plant, growth, freshness: 1.0, t: 1.2, sparkle: None, rain: None, apricot_branch: false, butterfly: false, ..PotView::default() };
         let mut cells: Vec<(PotView, String)> = GardenStage::ALL.into_iter().enumerate().map(|(n, stage)| (view(n as f32), format!("{} {}", plant.as_str(), stage.as_str()))).collect();
         cells.push((PotView { freshness: 0.4, ..view(3.5) }, "drooping".to_string()));
         cells.push((PotView { sparkle: Some(0.3), butterfly: true, t: 2.0, ..view(2.5) }, "sparkle + butterfly".to_string()));

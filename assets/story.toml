@@ -6,6 +6,10 @@
 #          threshold   = đủ min_cups (tổng số ly) và min_level, chương trước đã kể -> kể ở lần xuất hiện kế tiếp
 #          next_workday = đủ điều kiện vào ngày D -> kể ở lần xuất hiện đầu tiên của ngày làm việc đầu tiên sau D
 # day_mode = "trip": cả ngày hôm đó Giọt đi vắng, lời nhắc là bưu thiếp, Cục Đá trông vườn.
+# Mùa 2 = chương 9..16, mùa 3 = chương 17..24 (mở bởi chương 8 và 16, opens_season).
+# requires: luật phụ phải đúng thêm min_cups/min_level (chuỗi ngày, sticker, thu hoạch, gặp nhân vật phụ...).
+# cast: các nhân vật (ngoài Giọt) mà cảnh story_<id> mang tới, phải có trong cast của cảnh.
+# dew: giọt sương trả khi kể trọn lần đầu. items: vật phẩm tặng cùng rewards (chậu, hạt, phân, trang trí, skin).
 
 [[chapter]]
 id = 0
@@ -91,3 +95,215 @@ trigger = "next_workday"
 scene = "story_8"
 rewards = ["seashell"]
 opens_season = 2
+
+[[chapter]]
+id = 9
+title = "Nắng đầu mùa"
+season = 2
+min_cups = 400
+min_level = 4
+trigger = "threshold"
+scene = "story_9"
+cast = ["ong_mat_troi"]
+dew = 40
+items = [{ fertilizer = "fast" }]
+
+[[chapter]]
+id = 10
+title = "Chiếc ô bằng lá"
+season = 2
+min_cups = 480
+min_level = 4
+trigger = "threshold"
+scene = "story_10"
+requires = [{ harvest_total = 1 }]
+cast = ["hat_mua"]
+dew = 45
+items = [{ accessory = "sprout" }, { seed = "lotus" }]
+
+[[chapter]]
+id = 11
+title = "Mèo Mướp đói bụng"
+season = 2
+min_cups = 570
+min_level = 4
+trigger = "threshold"
+scene = "story_11"
+requires = [{ met = "meo_muop" }]
+cast = ["meo_muop"]
+dew = 50
+items = [{ accessory = "bell" }, { pot = 14 }]
+
+[[chapter]]
+id = 12
+title = "Ly nước giữa trưa"
+season = 2
+min_cups = 680
+min_level = 4
+trigger = "next_workday"
+scene = "story_12"
+rewards = ["medal"]
+requires = [{ quests_done = 10 }]
+cast = ["ong_mat_troi", "tra_sua"]
+dew = 60
+items = [{ fertilizer = "golden_chance" }, { decor = 14 }]
+
+[[chapter]]
+id = 13
+title = "Ông chủ bình giữ nhiệt"
+season = 2
+min_cups = 810
+min_level = 4
+trigger = "threshold"
+scene = "story_13"
+requires = [{ stickers_found = 10 }]
+cast = ["binh_giu_nhiet"]
+dew = 60
+items = [{ skin = "ice" }]
+
+[[chapter]]
+id = 14
+title = "Hội chai lọ họp mặt"
+season = 2
+min_cups = 960
+min_level = 4
+trigger = "threshold"
+scene = "story_14"
+requires = [{ games_played = 10 }]
+cast = ["binh_giu_nhiet", "cuc_da"]
+dew = 70
+items = [{ accessory = "bow_tie" }, { fertilizer = "super" }]
+
+[[chapter]]
+id = 15
+title = "Mùa mưa về"
+season = 2
+min_cups = 1200
+min_level = 4
+trigger = "threshold"
+scene = "story_15"
+requires = [{ days_known = 60 }]
+cast = ["hat_mua", "may_me"]
+dew = 80
+items = [{ pot = 21 }, { seed = "mango" }]
+
+[[chapter]]
+id = 16
+title = "Mặt Trời lặn sau cửa sổ"
+season = 2
+min_cups = 1500
+min_level = 4
+trigger = "next_workday"
+scene = "story_16"
+rewards = ["tiara"]
+opens_season = 3
+requires = [{ performances = 3 }]
+cast = ["ong_mat_troi"]
+dew = 120
+items = [{ skin = "sunset" }, { decor = 17 }]
+
+[[chapter]]
+id = 17
+title = "Buổi diễn đầu tiên"
+season = 3
+min_cups = 1600
+min_level = 4
+trigger = "threshold"
+scene = "story_17"
+requires = [{ performances = 5 }]
+cast = ["tra_sua", "binh_giu_nhiet"]
+dew = 80
+items = [{ fertilizer = "rainbow" }]
+
+[[chapter]]
+id = 18
+title = "Lá thư trong chai"
+season = 3
+min_cups = 1850
+min_level = 4
+trigger = "threshold"
+scene = "story_18"
+requires = [{ stickers_found = 30 }]
+cast = ["cuc_da", "hat_mua"]
+dew = 80
+items = [{ accessory = "star_glasses" }, { seed = "crystal_plant" }]
+
+[[chapter]]
+id = 19
+title = "Con cá của Mèo Mướp"
+season = 3
+min_cups = 2100
+min_level = 4
+trigger = "threshold"
+scene = "story_19"
+requires = [{ quests_done = 40 }]
+cast = ["meo_muop"]
+dew = 90
+items = [{ pot = 26 }]
+
+[[chapter]]
+id = 20
+title = "Đêm dài ở phố"
+season = 3
+min_cups = 2350
+min_level = 4
+trigger = "next_workday"
+scene = "story_20"
+rewards = ["lei"]
+requires = [{ streak = 5 }]
+cast = ["binh_giu_nhiet", "ong_mat_troi"]
+dew = 100
+items = [{ skin = "galaxy" }, { decor = 29 }]
+
+[[chapter]]
+id = 21
+title = "Vườn khổng lồ"
+season = 3
+min_cups = 2650
+min_level = 4
+trigger = "threshold"
+scene = "story_21"
+requires = [{ harvest_total = 10 }]
+cast = ["may_me"]
+dew = 110
+items = [{ fertilizer = "giant" }, { seed = "money_tree" }]
+
+[[chapter]]
+id = 22
+title = "Cơn bão cuối mùa"
+season = 3
+min_cups = 2950
+min_level = 4
+trigger = "threshold"
+scene = "story_22"
+requires = [{ games_won = 5 }]
+cast = ["may_me", "hat_mua", "ong_mat_troi"]
+dew = 120
+items = [{ accessory = "pearls" }, { pot = 29 }, { fertilizer = "lucky" }]
+
+[[chapter]]
+id = 23
+title = "Cả nhà cùng uống nước"
+season = 3
+min_cups = 3250
+min_level = 4
+trigger = "threshold"
+scene = "story_23"
+requires = [{ days_known = 120 }]
+cast = ["tra_sua", "cuc_da", "meo_muop", "binh_giu_nhiet"]
+dew = 130
+items = [{ decor = 38 }, { fertilizer = "everbloom" }]
+
+[[chapter]]
+id = 24
+title = "Về với biển"
+season = 3
+min_cups = 3500
+min_level = 4
+trigger = "next_workday"
+scene = "story_24"
+rewards = ["friendship_band"]
+requires = [{ eggs_found = 5 }]
+cast = ["may_me", "cuc_da"]
+dew = 250
+items = [{ skin = "rainbow" }, { decor = 39 }]

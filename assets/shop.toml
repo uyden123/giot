@@ -1,0 +1,1062 @@
+# Cửa hàng Giọt: bảng duy nhất nói mỗi món có được bằng cách nào (mua, phần thưởng nhiệm vụ, trứng phục sinh, thành tựu, cốt truyện).
+# Schema: docs/arch/architecture.md § Rewards economy.
+#   [[entry]]
+#   item  = { skin = "ocean" } | { accessory = "straw_hat" } | { pot = 7 } | { seed = "tomato" } | { fertilizer = "giant" } | { decor = 12 } | { sticker_pack = "water" }
+#   price = giọt sương (bỏ trống nếu reward_only)
+#   stock = "basic" (luôn bán) | "daily" (xoay vòng mỗi ngày) | "reward_only" (không bán, `how` nói cách nhận)
+#   unlock = quy tắc mở khóa (tùy chọn, từ vựng src/unlock.rs); với reward_only, quy tắc có mặt thì món được tặng khi đạt
+#   how   = một dòng tối đa 40 ký tự
+# Đồ trang trí reward_only không ghi unlock ở đây: quy tắc nằm trong assets/house.toml.
+
+# Skin
+
+[[entry]]
+item = { skin = "classic" }
+stock = "reward_only"
+unlock = "always"
+how = "Có sẵn từ đầu"
+
+[[entry]]
+item = { skin = "ocean" }
+price = 120
+stock = "daily"
+how = "Giọt khoác màu biển xanh"
+
+[[entry]]
+item = { skin = "matcha" }
+price = 140
+stock = "daily"
+how = "Giọt thơm mùi trà xanh"
+
+[[entry]]
+item = { skin = "mint" }
+price = 130
+stock = "daily"
+how = "Giọt mát lạnh vị bạc hà"
+
+[[entry]]
+item = { skin = "lemon" }
+price = 130
+stock = "daily"
+how = "Giọt chua nhẹ vị chanh"
+
+[[entry]]
+item = { skin = "peach" }
+price = 150
+stock = "daily"
+how = "Giọt má đào hây hây"
+
+[[entry]]
+item = { skin = "sakura" }
+price = 200
+stock = "daily"
+how = "Giọt rắc cánh hoa anh đào"
+
+[[entry]]
+item = { skin = "lavender" }
+price = 200
+stock = "daily"
+how = "Giọt tím oải hương"
+
+[[entry]]
+item = { skin = "sunset" }
+price = 240
+stock = "daily"
+how = "Giọt nhuộm màu hoàng hôn"
+
+[[entry]]
+item = { skin = "cola" }
+price = 220
+stock = "daily"
+how = "Giọt sủi bọt cô-la"
+
+[[entry]]
+item = { skin = "chocolate" }
+price = 240
+stock = "daily"
+how = "Giọt ngọt vị sô-cô-la"
+
+[[entry]]
+item = { skin = "jelly" }
+price = 260
+stock = "daily"
+how = "Giọt rung rinh như thạch"
+
+[[entry]]
+item = { skin = "watercolor" }
+price = 320
+stock = "daily"
+unlock = { level = 2 }
+how = "Giọt loang màu nước"
+
+[[entry]]
+item = { skin = "ice" }
+price = 320
+stock = "daily"
+unlock = { level = 2 }
+how = "Giọt lấp lánh băng giá"
+
+[[entry]]
+item = { skin = "marble" }
+price = 360
+stock = "daily"
+unlock = { level = 3 }
+how = "Giọt vân cẩm thạch"
+
+[[entry]]
+item = { skin = "neon" }
+price = 380
+stock = "daily"
+unlock = { level = 3 }
+how = "Giọt sáng đèn neon"
+
+[[entry]]
+item = { skin = "lava_lamp" }
+price = 450
+stock = "daily"
+unlock = { level = 3 }
+how = "Giọt như đèn dung nham"
+
+[[entry]]
+item = { skin = "galaxy" }
+price = 480
+stock = "daily"
+unlock = { level = 4 }
+how = "Giọt chứa cả thiên hà"
+
+[[entry]]
+item = { skin = "moonlight" }
+price = 520
+stock = "daily"
+unlock = { level = 4 }
+how = "Giọt dát ánh trăng"
+
+[[entry]]
+item = { skin = "golden" }
+stock = "reward_only"
+unlock = { achievement = "golden_fruit" }
+how = "Hái quả vàng đầu tiên"
+
+[[entry]]
+item = { skin = "rainbow" }
+stock = "reward_only"
+unlock = { stickers_found = 70 }
+how = "Dán đủ 70 sticker"
+
+# Phụ kiện
+
+[[entry]]
+item = { accessory = "water_star" }
+stock = "reward_only"
+how = "Quà chương 5 của cốt truyện"
+
+[[entry]]
+item = { accessory = "seashell" }
+stock = "reward_only"
+how = "Quà chương 9 của cốt truyện"
+
+[[entry]]
+item = { accessory = "crown" }
+stock = "reward_only"
+how = "Đạt mục tiêu nước trước 15 giờ"
+
+[[entry]]
+item = { accessory = "santa_hat" }
+stock = "reward_only"
+how = "Giọt tự đội dịp Noel"
+
+[[entry]]
+item = { accessory = "red_scarf" }
+stock = "reward_only"
+how = "Giọt tự quàng tuần Tết"
+
+[[entry]]
+item = { accessory = "sunglasses" }
+stock = "reward_only"
+how = "Giọt tự đeo mùa hè"
+
+[[entry]]
+item = { accessory = "bow" }
+stock = "reward_only"
+how = "Quà kỷ niệm ngày quen Giọt"
+
+[[entry]]
+item = { accessory = "flower" }
+stock = "reward_only"
+how = "Quà kỷ niệm ngày quen Giọt"
+
+[[entry]]
+item = { accessory = "leaf_hat" }
+stock = "reward_only"
+how = "Quà kỷ niệm ngày quen Giọt"
+
+[[entry]]
+item = { accessory = "rainbow" }
+stock = "reward_only"
+how = "Quà kỷ niệm ngày quen Giọt"
+
+[[entry]]
+item = { accessory = "pumpkin_hat" }
+stock = "reward_only"
+how = "Chỉ đội đúng ngày 31/10"
+
+[[entry]]
+item = { accessory = "party_hat" }
+stock = "reward_only"
+how = "Chỉ đội đúng sinh nhật Giọt"
+
+[[entry]]
+item = { accessory = "heart_band" }
+stock = "reward_only"
+how = "Chỉ đội đúng ngày 14/2"
+
+[[entry]]
+item = { accessory = "boba_cup" }
+stock = "reward_only"
+how = "Chỉ đội đúng ngày 1/4"
+
+[[entry]]
+item = { accessory = "halo" }
+stock = "reward_only"
+how = "Thành tựu: tìm đủ bí mật"
+
+[[entry]]
+item = { accessory = "headphones" }
+stock = "reward_only"
+how = "Thành tựu: tìm 15 bí mật"
+
+[[entry]]
+item = { accessory = "cap" }
+stock = "reward_only"
+how = "Thành tựu: bậc thầy trò chơi"
+
+[[entry]]
+item = { accessory = "flower_crown" }
+stock = "reward_only"
+how = "Thành tựu: chuỗi 30 ngày"
+
+[[entry]]
+item = { accessory = "straw_hat" }
+price = 100
+stock = "basic"
+how = "Nón rơm đi nắng"
+
+[[entry]]
+item = { accessory = "beret" }
+price = 110
+stock = "daily"
+how = "Mũ nồi nghệ sĩ"
+
+[[entry]]
+item = { accessory = "wizard_hat" }
+stock = "reward_only"
+unlock = { performances = 10 }
+how = "Xem Giọt biểu diễn 10 lần"
+
+[[entry]]
+item = { accessory = "chef_hat" }
+stock = "reward_only"
+unlock = { sticker_set_complete = "treats" }
+how = "Dán đủ bộ sticker Đồ ngon"
+
+[[entry]]
+item = { accessory = "bunny_ears" }
+price = 160
+stock = "daily"
+how = "Tai thỏ dựng đứng"
+
+[[entry]]
+item = { accessory = "cat_ears" }
+price = 160
+stock = "daily"
+how = "Tai mèo vểnh vểnh"
+
+[[entry]]
+item = { accessory = "sprout" }
+stock = "reward_only"
+unlock = { harvest_total = 1 }
+how = "Thu hoạch quả đầu tiên"
+
+[[entry]]
+item = { accessory = "round_glasses" }
+stock = "reward_only"
+unlock = { facts_told = 120 }
+how = "Nghe 120 chuyện hay"
+
+[[entry]]
+item = { accessory = "heart_glasses" }
+stock = "reward_only"
+unlock = { facts_told = 50 }
+how = "Nghe 50 chuyện hay"
+
+[[entry]]
+item = { accessory = "moustache" }
+price = 80
+stock = "daily"
+how = "Ria mép lịch lãm"
+
+[[entry]]
+item = { accessory = "bow_tie" }
+price = 90
+stock = "basic"
+how = "Nơ cổ sang chảnh"
+
+[[entry]]
+item = { accessory = "bell" }
+stock = "reward_only"
+unlock = { quests_done = 40 }
+how = "Làm xong 40 nhiệm vụ"
+
+[[entry]]
+item = { accessory = "medal" }
+stock = "reward_only"
+unlock = { pomodoros = 10 }
+how = "Hoàn thành 10 hiệp tập trung"
+
+[[entry]]
+item = { accessory = "bracelet" }
+stock = "reward_only"
+unlock = { sticker_set_complete = "water" }
+how = "Dán đủ bộ sticker Nước"
+
+[[entry]]
+item = { accessory = "watch" }
+stock = "reward_only"
+unlock = { pomodoros = 30 }
+how = "Hoàn thành 30 hiệp tập trung"
+
+[[entry]]
+item = { accessory = "friendship_band" }
+stock = "reward_only"
+unlock = { sticker_set_complete = "friends" }
+how = "Dán đủ bộ sticker Bạn bè"
+
+[[entry]]
+item = { accessory = "tiara" }
+stock = "reward_only"
+unlock = { sticker_set_complete = "party" }
+how = "Dán đủ bộ sticker Tiệc tùng"
+
+[[entry]]
+item = { accessory = "pirate_hat" }
+price = 200
+stock = "daily"
+how = "Mũ cướp biển dũng cảm"
+
+[[entry]]
+item = { accessory = "beanie" }
+price = 120
+stock = "daily"
+how = "Mũ len ấm áp"
+
+[[entry]]
+item = { accessory = "star_glasses" }
+price = 180
+stock = "daily"
+how = "Kính ngôi sao lấp lánh"
+
+[[entry]]
+item = { accessory = "pearls" }
+stock = "reward_only"
+unlock = { sticker_set_complete = "sea" }
+how = "Dán đủ bộ sticker Biển"
+
+[[entry]]
+item = { accessory = "lei" }
+stock = "reward_only"
+unlock = { sticker_set_complete = "garden" }
+how = "Dán đủ bộ sticker Vườn"
+
+# Chậu
+
+[[entry]]
+item = { pot = 0 }
+stock = "reward_only"
+unlock = "always"
+how = "Chậu đầu tiên của vườn"
+
+[[entry]]
+item = { pot = 1 }
+price = 45
+stock = "basic"
+how = "Chậu mới cho vườn của Giọt"
+
+[[entry]]
+item = { pot = 2 }
+price = 50
+stock = "basic"
+how = "Chậu mới cho vườn của Giọt"
+
+[[entry]]
+item = { pot = 3 }
+price = 71
+stock = "daily"
+how = "Chậu mới cho vườn của Giọt"
+
+[[entry]]
+item = { pot = 4 }
+price = 60
+stock = "basic"
+how = "Chậu mới cho vườn của Giọt"
+
+[[entry]]
+item = { pot = 5 }
+price = 85
+stock = "daily"
+how = "Chậu mới cho vườn của Giọt"
+
+[[entry]]
+item = { pot = 6 }
+price = 70
+stock = "basic"
+how = "Chậu mới cho vườn của Giọt"
+
+[[entry]]
+item = { pot = 7 }
+price = 99
+stock = "daily"
+how = "Chậu mới cho vườn của Giọt"
+
+[[entry]]
+item = { pot = 8 }
+price = 106
+stock = "daily"
+how = "Chậu mới cho vườn của Giọt"
+
+[[entry]]
+item = { pot = 9 }
+price = 113
+stock = "daily"
+how = "Chậu mới cho vườn của Giọt"
+
+[[entry]]
+item = { pot = 10 }
+price = 120
+stock = "daily"
+how = "Chậu mới cho vườn của Giọt"
+
+[[entry]]
+item = { pot = 11 }
+price = 127
+stock = "daily"
+how = "Chậu mới cho vườn của Giọt"
+
+[[entry]]
+item = { pot = 12 }
+price = 134
+stock = "daily"
+how = "Chậu mới cho vườn của Giọt"
+
+[[entry]]
+item = { pot = 13 }
+price = 141
+stock = "daily"
+how = "Chậu mới cho vườn của Giọt"
+
+[[entry]]
+item = { pot = 14 }
+price = 148
+stock = "daily"
+how = "Chậu mới cho vườn của Giọt"
+
+[[entry]]
+item = { pot = 15 }
+price = 155
+stock = "daily"
+how = "Chậu mới cho vườn của Giọt"
+
+[[entry]]
+item = { pot = 16 }
+price = 162
+stock = "daily"
+how = "Chậu mới cho vườn của Giọt"
+
+[[entry]]
+item = { pot = 17 }
+price = 169
+stock = "daily"
+how = "Chậu mới cho vườn của Giọt"
+
+[[entry]]
+item = { pot = 18 }
+price = 176
+stock = "daily"
+how = "Chậu mới cho vườn của Giọt"
+
+[[entry]]
+item = { pot = 19 }
+price = 183
+stock = "daily"
+how = "Chậu mới cho vườn của Giọt"
+
+[[entry]]
+item = { pot = 20 }
+price = 190
+stock = "daily"
+how = "Chậu mới cho vườn của Giọt"
+
+[[entry]]
+item = { pot = 21 }
+price = 197
+stock = "daily"
+how = "Chậu mới cho vườn của Giọt"
+
+[[entry]]
+item = { pot = 22 }
+price = 204
+stock = "daily"
+how = "Chậu mới cho vườn của Giọt"
+
+[[entry]]
+item = { pot = 23 }
+price = 211
+stock = "daily"
+how = "Chậu mới cho vườn của Giọt"
+
+[[entry]]
+item = { pot = 24 }
+price = 218
+stock = "daily"
+how = "Chậu mới cho vườn của Giọt"
+
+[[entry]]
+item = { pot = 25 }
+stock = "reward_only"
+unlock = { harvest_total = 50 }
+how = "Thu hoạch 50 quả"
+
+[[entry]]
+item = { pot = 26 }
+stock = "reward_only"
+unlock = { streak = 14 }
+how = "Giữ chuỗi uống nước 14 ngày"
+
+[[entry]]
+item = { pot = 27 }
+stock = "reward_only"
+unlock = { sticker_set_complete = "garden" }
+how = "Dán đủ bộ sticker Vườn"
+
+[[entry]]
+item = { pot = 28 }
+stock = "reward_only"
+unlock = { harvest = "crystal_plant" }
+how = "Thu hoạch cây pha lê"
+
+[[entry]]
+item = { pot = 29 }
+stock = "reward_only"
+unlock = { achievement = "all_plants" }
+how = "Thành tựu: trồng đủ mọi loại cây"
+
+# Phân bón
+
+[[entry]]
+item = { fertilizer = "basic" }
+price = 30
+stock = "basic"
+how = "Cây lớn nhanh hơn một chút"
+
+[[entry]]
+item = { fertilizer = "fast" }
+price = 45
+stock = "basic"
+how = "Mỗi ly nước cây lớn thêm nhiều"
+
+[[entry]]
+item = { fertilizer = "super" }
+price = 70
+stock = "daily"
+how = "Cây lớn siêu tốc vài ly liền"
+
+[[entry]]
+item = { fertilizer = "golden_chance" }
+price = 90
+stock = "daily"
+how = "Tăng cơ hội ra quả vàng"
+
+[[entry]]
+item = { fertilizer = "giant" }
+price = 150
+stock = "daily"
+how = "Cây vượt quả để lớn khổng lồ"
+
+[[entry]]
+item = { fertilizer = "rainbow" }
+price = 120
+stock = "daily"
+how = "Tăng cơ hội nở hoa cầu vồng"
+
+[[entry]]
+item = { fertilizer = "everbloom" }
+price = 110
+stock = "daily"
+how = "Hoa nở quanh năm"
+
+[[entry]]
+item = { fertilizer = "lucky" }
+price = 80
+stock = "daily"
+how = "Thêm chút may mắn khi thu hoạch"
+
+# Hạt giống
+
+[[entry]]
+item = { seed = "watermelon" }
+price = 25
+stock = "basic"
+how = "Chọn cây cho lần trồng sau"
+
+[[entry]]
+item = { seed = "orange" }
+price = 25
+stock = "basic"
+how = "Chọn cây cho lần trồng sau"
+
+[[entry]]
+item = { seed = "tomato" }
+price = 25
+stock = "basic"
+how = "Chọn cây cho lần trồng sau"
+
+[[entry]]
+item = { seed = "chili" }
+price = 25
+stock = "basic"
+how = "Chọn cây cho lần trồng sau"
+
+[[entry]]
+item = { seed = "strawberry" }
+price = 30
+stock = "basic"
+unlock = { level = 2 }
+how = "Chọn cây cho lần trồng sau"
+
+[[entry]]
+item = { seed = "rose" }
+price = 30
+stock = "basic"
+unlock = { level = 2 }
+how = "Chọn cây cho lần trồng sau"
+
+[[entry]]
+item = { seed = "apple" }
+price = 30
+stock = "basic"
+unlock = { level = 2 }
+how = "Chọn cây cho lần trồng sau"
+
+[[entry]]
+item = { seed = "bamboo" }
+price = 30
+stock = "basic"
+unlock = { level = 2 }
+how = "Chọn cây cho lần trồng sau"
+
+[[entry]]
+item = { seed = "sunflower" }
+price = 40
+stock = "basic"
+unlock = { level = 3 }
+how = "Chọn cây cho lần trồng sau"
+
+[[entry]]
+item = { seed = "lotus" }
+price = 40
+stock = "basic"
+unlock = { level = 3 }
+how = "Chọn cây cho lần trồng sau"
+
+[[entry]]
+item = { seed = "mango" }
+price = 40
+stock = "basic"
+unlock = { level = 3 }
+how = "Chọn cây cho lần trồng sau"
+
+[[entry]]
+item = { seed = "pineapple" }
+price = 40
+stock = "basic"
+unlock = { level = 3 }
+how = "Chọn cây cho lần trồng sau"
+
+[[entry]]
+item = { seed = "grape_vine" }
+price = 40
+stock = "basic"
+unlock = { level = 3 }
+how = "Chọn cây cho lần trồng sau"
+
+[[entry]]
+item = { seed = "cactus" }
+price = 50
+stock = "basic"
+unlock = { level = 4 }
+how = "Chọn cây cho lần trồng sau"
+
+[[entry]]
+item = { seed = "coconut_palm" }
+price = 50
+stock = "basic"
+unlock = { level = 4 }
+how = "Chọn cây cho lần trồng sau"
+
+[[entry]]
+item = { seed = "bonsai_pine" }
+price = 50
+stock = "basic"
+unlock = { level = 4 }
+how = "Chọn cây cho lần trồng sau"
+
+[[entry]]
+item = { seed = "money_tree" }
+price = 50
+stock = "basic"
+unlock = { level = 4 }
+how = "Chọn cây cho lần trồng sau"
+
+# Gói sticker
+
+[[entry]]
+item = { sticker_pack = "water" }
+price = 60
+stock = "basic"
+how = "Ba sticker ngẫu nhiên trong bộ"
+
+[[entry]]
+item = { sticker_pack = "garden" }
+price = 72
+stock = "daily"
+how = "Ba sticker ngẫu nhiên trong bộ"
+
+[[entry]]
+item = { sticker_pack = "seasons" }
+price = 74
+stock = "daily"
+how = "Ba sticker ngẫu nhiên trong bộ"
+
+[[entry]]
+item = { sticker_pack = "friends" }
+price = 76
+stock = "daily"
+how = "Ba sticker ngẫu nhiên trong bộ"
+
+[[entry]]
+item = { sticker_pack = "games" }
+price = 78
+stock = "daily"
+how = "Ba sticker ngẫu nhiên trong bộ"
+
+[[entry]]
+item = { sticker_pack = "treats" }
+price = 80
+stock = "daily"
+how = "Ba sticker ngẫu nhiên trong bộ"
+
+[[entry]]
+item = { sticker_pack = "sky" }
+price = 82
+stock = "daily"
+how = "Ba sticker ngẫu nhiên trong bộ"
+
+[[entry]]
+item = { sticker_pack = "sea" }
+price = 84
+stock = "daily"
+how = "Ba sticker ngẫu nhiên trong bộ"
+
+[[entry]]
+item = { sticker_pack = "home" }
+price = 86
+stock = "daily"
+how = "Ba sticker ngẫu nhiên trong bộ"
+
+[[entry]]
+item = { sticker_pack = "party" }
+price = 88
+stock = "daily"
+how = "Ba sticker ngẫu nhiên trong bộ"
+
+# Đồ trang trí (id theo assets/house.toml)
+
+[[entry]]
+item = { decor = 0 }
+price = 120
+stock = "daily"
+how = "Đồ trang trí cho nhà Giọt"
+
+[[entry]]
+item = { decor = 1 }
+stock = "reward_only"
+how = "Nhận từ nhiệm vụ, thành tựu hay vườn"
+
+[[entry]]
+item = { decor = 2 }
+stock = "reward_only"
+how = "Nhận từ nhiệm vụ, thành tựu hay vườn"
+
+[[entry]]
+item = { decor = 3 }
+stock = "reward_only"
+how = "Nhận từ nhiệm vụ, thành tựu hay vườn"
+
+[[entry]]
+item = { decor = 4 }
+stock = "reward_only"
+how = "Nhận từ nhiệm vụ, thành tựu hay vườn"
+
+[[entry]]
+item = { decor = 5 }
+price = 90
+stock = "daily"
+how = "Đồ trang trí cho nhà Giọt"
+
+[[entry]]
+item = { decor = 6 }
+stock = "reward_only"
+how = "Nhận từ nhiệm vụ, thành tựu hay vườn"
+
+[[entry]]
+item = { decor = 7 }
+stock = "reward_only"
+how = "Nhận từ nhiệm vụ, thành tựu hay vườn"
+
+[[entry]]
+item = { decor = 8 }
+stock = "reward_only"
+how = "Nhận từ nhiệm vụ, thành tựu hay vườn"
+
+[[entry]]
+item = { decor = 9 }
+price = 60
+stock = "basic"
+how = "Đồ trang trí cho nhà Giọt"
+
+[[entry]]
+item = { decor = 10 }
+price = 110
+stock = "daily"
+how = "Đồ trang trí cho nhà Giọt"
+
+[[entry]]
+item = { decor = 11 }
+stock = "reward_only"
+how = "Nhận từ nhiệm vụ, thành tựu hay vườn"
+
+[[entry]]
+item = { decor = 12 }
+stock = "reward_only"
+how = "Nhận từ nhiệm vụ, thành tựu hay vườn"
+
+[[entry]]
+item = { decor = 13 }
+price = 50
+stock = "basic"
+how = "Đồ trang trí cho nhà Giọt"
+
+[[entry]]
+item = { decor = 14 }
+stock = "reward_only"
+how = "Nhận từ nhiệm vụ, thành tựu hay vườn"
+
+[[entry]]
+item = { decor = 15 }
+stock = "reward_only"
+how = "Nhận từ nhiệm vụ, thành tựu hay vườn"
+
+[[entry]]
+item = { decor = 16 }
+stock = "reward_only"
+how = "Nhận từ nhiệm vụ, thành tựu hay vườn"
+
+[[entry]]
+item = { decor = 17 }
+stock = "reward_only"
+how = "Nhận từ nhiệm vụ, thành tựu hay vườn"
+
+[[entry]]
+item = { decor = 18 }
+stock = "reward_only"
+how = "Nhận từ nhiệm vụ, thành tựu hay vườn"
+
+[[entry]]
+item = { decor = 19 }
+stock = "reward_only"
+how = "Nhận từ nhiệm vụ, thành tựu hay vườn"
+
+[[entry]]
+item = { decor = 20 }
+price = 70
+stock = "basic"
+how = "Đồ trang trí cho nhà Giọt"
+
+[[entry]]
+item = { decor = 21 }
+stock = "reward_only"
+how = "Nhận từ nhiệm vụ, thành tựu hay vườn"
+
+[[entry]]
+item = { decor = 22 }
+stock = "reward_only"
+how = "Nhận từ nhiệm vụ, thành tựu hay vườn"
+
+[[entry]]
+item = { decor = 23 }
+stock = "reward_only"
+how = "Nhận từ nhiệm vụ, thành tựu hay vườn"
+
+[[entry]]
+item = { decor = 24 }
+stock = "reward_only"
+how = "Nhận từ nhiệm vụ, thành tựu hay vườn"
+
+[[entry]]
+item = { decor = 25 }
+stock = "reward_only"
+how = "Nhận từ nhiệm vụ, thành tựu hay vườn"
+
+[[entry]]
+item = { decor = 26 }
+stock = "reward_only"
+how = "Nhận từ nhiệm vụ, thành tựu hay vườn"
+
+[[entry]]
+item = { decor = 27 }
+stock = "reward_only"
+how = "Nhận từ nhiệm vụ, thành tựu hay vườn"
+
+[[entry]]
+item = { decor = 28 }
+price = 100
+stock = "daily"
+how = "Đồ trang trí cho nhà Giọt"
+
+[[entry]]
+item = { decor = 29 }
+stock = "reward_only"
+how = "Nhận từ nhiệm vụ, thành tựu hay vườn"
+
+[[entry]]
+item = { decor = 30 }
+stock = "reward_only"
+how = "Nhận từ nhiệm vụ, thành tựu hay vườn"
+
+[[entry]]
+item = { decor = 31 }
+stock = "reward_only"
+how = "Nhận từ nhiệm vụ, thành tựu hay vườn"
+
+[[entry]]
+item = { decor = 32 }
+stock = "reward_only"
+how = "Nhận từ nhiệm vụ, thành tựu hay vườn"
+
+[[entry]]
+item = { decor = 33 }
+price = 160
+stock = "daily"
+how = "Đồ trang trí cho nhà Giọt"
+
+[[entry]]
+item = { decor = 34 }
+stock = "reward_only"
+how = "Nhận từ nhiệm vụ, thành tựu hay vườn"
+
+[[entry]]
+item = { decor = 35 }
+stock = "reward_only"
+how = "Nhận từ nhiệm vụ, thành tựu hay vườn"
+
+[[entry]]
+item = { decor = 36 }
+price = 120
+stock = "daily"
+how = "Đồ trang trí cho nhà Giọt"
+
+[[entry]]
+item = { decor = 37 }
+stock = "reward_only"
+how = "Nhận từ nhiệm vụ, thành tựu hay vườn"
+
+[[entry]]
+item = { decor = 38 }
+stock = "reward_only"
+how = "Nhận từ nhiệm vụ, thành tựu hay vườn"
+
+[[entry]]
+item = { decor = 39 }
+stock = "reward_only"
+how = "Nhận từ nhiệm vụ, thành tựu hay vườn"
+
+[[entry]]
+item = { decor = 40 }
+stock = "reward_only"
+how = "Nhận từ nhiệm vụ, thành tựu hay vườn"
+
+[[entry]]
+item = { decor = 41 }
+stock = "reward_only"
+how = "Nhận từ nhiệm vụ, thành tựu hay vườn"
+
+[[entry]]
+item = { decor = 42 }
+stock = "reward_only"
+how = "Nhận từ nhiệm vụ, thành tựu hay vườn"
+
+[[entry]]
+item = { decor = 43 }
+stock = "reward_only"
+how = "Nhận từ nhiệm vụ, thành tựu hay vườn"
+
+[[entry]]
+item = { decor = 44 }
+price = 90
+stock = "daily"
+how = "Đồ trang trí cho nhà Giọt"
+
+[[entry]]
+item = { decor = 45 }
+price = 80
+stock = "daily"
+how = "Đồ trang trí cho nhà Giọt"
+
+[[entry]]
+item = { decor = 46 }
+stock = "reward_only"
+how = "Nhận từ nhiệm vụ, thành tựu hay vườn"
+
+[[entry]]
+item = { decor = 47 }
+stock = "reward_only"
+how = "Nhận từ nhiệm vụ, thành tựu hay vườn"
+
+[[entry]]
+item = { decor = 48 }
+stock = "reward_only"
+how = "Nhận từ nhiệm vụ, thành tựu hay vườn"
+
+[[entry]]
+item = { decor = 49 }
+stock = "reward_only"
+how = "Nhận từ nhiệm vụ, thành tựu hay vườn"
+
+[[entry]]
+item = { decor = 50 }
+stock = "reward_only"
+how = "Nhận từ nhiệm vụ, thành tựu hay vườn"
+
+[[entry]]
+item = { decor = 51 }
+stock = "reward_only"
+how = "Nhận từ nhiệm vụ, thành tựu hay vườn"
+
+[[entry]]
+item = { decor = 52 }
+stock = "reward_only"
+how = "Nhận từ nhiệm vụ, thành tựu hay vườn"
+
+[[entry]]
+item = { decor = 53 }
+stock = "reward_only"
+how = "Nhận từ nhiệm vụ, thành tựu hay vườn"

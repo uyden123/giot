@@ -2,6 +2,32 @@
 
 All notable changes to Giọt are recorded here. Versions are bare semver (`0.1.0`, never `v0.1.0`); a version is minted only when a build is released.
 
+## [0.2.0] - 2026-12-17
+
+### Added
+- Ten minigames in the tray submenu "Chơi với Giọt" (catch drops, bubble pop, whack Trà Sữa, keepy-uppy, memory drops, rock paper scissors, cup shuffle, reflex, fishing and a quiz run), each in a small play area with Giọt cheering beside it. From level 2 Giọt may invite you to one (once a day, can be turned off). Best scores are kept; a game never starts by itself and a due reminder waits until it ends.
+- 24 random events at ambient moments from level 1: butterflies, soap bubbles, a paper plane, juggling, dancing, a skateboard, fishing at the taskbar, rain and umbrella, a sneeze, reading, meditation, a balloon, a tightrope, a selfie, a kite, a snowman, lì xì in Tết week and more, some only in their season.
+- Six new entrances (bounce in, teleport, balloon descent, edge slide, vine swing, cloud beam).
+- Giọt is always alive: a jelly body that squashes and stretches, water that sloshes in the cup, idle fidgets while she waits, faces that blend instead of snapping and a rare golden day.
+- New mouse play: double click for a spin or a backflip, the wheel puffs her up like a balloon (and pops her), tickle, a lingering cursor makes her blush, circling her makes her dizzy, a click while she flies keeps her bouncing, and Trà Sữa, Cục Đá and Mây Mẹ answer a click.
+- 29 hidden surprises (gestures, holidays, clock times, cup counts, rare moments) with their own short scenes, and 26 achievements, all in the new tray submenu "Bộ sưu tập".
+- A garden of 21 plants (16 new, three of them secret) that are each unique, can bear golden fruit or rainbow flowers, and can be played with: rustle the leaves, flick away pests, welcome visiting bees, ladybugs and snails, pull weeds. The pot size is set by `[garden] scale`.
+- About 1100 more lines of dialogue, many of them fresh lines for the everyday reminders, and 36 more water quiz questions (64 in all).
+- Preview flags `--demo-game <id>`, `--demo-event <id>` and `--demo-egg <id>`.
+- `[behavior]` keys `fps`, `ambient_per_day`, `minigames` and `minigame_invites`.
+- Rewards: giọt sương (dew) earned from cups, quests, games, harvests and more; a shop with a daily rotating stock for 20 Giọt skins, 40 wearables, 30 pots, seeds, 8 fertilizers, 50 decorations and sticker packs; plants that grow into giants.
+- A notebook-styled corner panel "Sổ tay của Giọt" (bag, style, garden, house, shop, quests and stickers, achievements, a settings editor that keeps config.toml comments, about) with a small handle at the bottom-right.
+- Three daily quests from a pool of 60, a weekly quest, an 80-sticker book, Giọt's little house, 15 performances, a weekly diary card, a Pomodoro companion, an opt-in pet mode, machine-state remarks, "Bạn có biết?" with about 3000 facts, four new side characters, story seasons 2 and 3, 8 more entrances and 10 more mouse gestures.
+- LAN: per-adapter sends, nickname keying, wider LAN-only acceptance, `[lan] peers`, a read-only firewall check, "Kiểm tra LAN" diagnostics and event-only log lines.
+- Optional update check (`[update] auto_check`, off by default; manual from the panel and tray): github.com only, SHA-256 verified, applied only after confirmation.
+
+### Changed
+- Frames follow `[behavior] fps` (30 to 100, also after reloading the config) and a layer whose pixels did not change is no longer redrawn on screen.
+- The tray menu is grouped into submenus (Nhiệm vụ hôm nay, Giọt, Tập trung, Kể chuyện hay) and gains "Mở sổ tay", "Kiểm tra LAN" and "Kiểm tra cập nhật".
+- Motion is smoother: layer windows keep a steady size on a grid, the character is placed at sub-pixel positions and timer jitter is smoothed out of the frame time.
+- The pot and plant are larger by default (`[garden] scale = 1.6`).
+- New sounds for pops, dings and boops when `sound` is on.
+
 ## [0.1.0] - 2026-12-14
 
 First release.
@@ -24,4 +50,5 @@ First release.
 - Preview flags `--demo`, `--demo <id>`, `--demo-story`, `--demo-level`, `--demo-mood`, `--demo-garden`, `--demo-cast`, `--demo-hide` and `--demo-lan` that write nothing and open no socket.
 - Once nothing is on screen every window, buffer, font and skin frame is released and the working set is trimmed.
 
+[0.2.0]: https://github.com/uyden123/giot/compare/0.1.0...0.2.0
 [0.1.0]: https://github.com/uyden123/giot/releases/tag/0.1.0

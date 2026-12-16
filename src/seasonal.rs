@@ -79,6 +79,83 @@ pub fn tet_date(year: i32) -> Option<Date> {
     TET_TABLE.iter().find(|tet| tet.year == year).copied()
 }
 
+/// The four seasons of the year by month (northern-hemisphere meteorological: spring Mar-May, summer Jun-Aug, autumn Sep-Nov, winter Dec-Feb);
+/// the gate of the seasonal random events, separate from the dialogue `Season` filter (`SUMMER_MONTHS` is the same summer).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum YearSeason {
+    Spring,
+    Summer,
+    Autumn,
+    Winter,
+}
+
+pub fn year_season(date: Date) -> YearSeason {
+    match date.month {
+        3..=5 => YearSeason::Spring,
+        6..=8 => YearSeason::Summer,
+        9..=11 => YearSeason::Autumn,
+        _ => YearSeason::Winter,
+    }
+}
+
+/// Single calendar days that dress Giọt up for the day (not seasons): worn only that day, never stored in `Memory::accessories`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DayFlags {
+    /// 31/10: pumpkin hat.
+    pub halloween: bool,
+    /// 14/2: heart headband.
+    pub valentine: bool,
+    /// 1/4: disguised as a Trà Sữa cup.
+    pub april_fools: bool,
+    /// The anniversary of the first-met date in a later year: party hat.
+    pub birthday: bool,
+}
+
+/// `first_met` is `Memory::profile::first_met`; the birthday needs it (same month and day as `first_met`, a year or more later).
+pub fn day_flags(date: Date, first_met: Option<Date>) -> DayFlags {
+    DayFlags {
+        halloween: date.month == 10 && date.day == 31,
+        valentine: date.month == 2 && date.day == 14,
+        april_fools: date.month == 4 && date.day == 1,
+        birthday: first_met.is_some_and(|met| met.year < date.year && met.month == date.month && met.day == date.day),
+    }
+}
+
+/// Mùng 1 Tết's offset: 0 on mùng 1, 1 on mùng 2, 2 on mùng 3; `None` on other days (the lì xì egg plays on 0..=2).
+pub fn tet_day(date: Date) -> Option<i64> {
+    tet_date(date.year).map(|tet| tet.days_until(date)).filter(|offset| (0..=2).contains(offset))
+}
+
+/// Rằm tháng tám (lunar 15/8, Trung Thu) for `year`, from a verified table in the same way as `tet_date`; `None` outside it.
+pub fn trung_thu_date(year: i32) -> Option<Date> {
+    TRUNG_THU_TABLE.iter().find(|d| d.year == year).copied()
+}
+
+// Rằm tháng tám, Vietnam calendar (UTC+7); sources and the 2034 and 2041 Vietnam/China split: docs/research/tet-table.md.
+const TRUNG_THU_TABLE: [Date; 21] = [
+    ymd(2025, 10, 6),
+    ymd(2026, 9, 25),
+    ymd(2027, 9, 15),
+    ymd(2028, 10, 3),
+    ymd(2029, 9, 22),
+    ymd(2030, 9, 12),
+    ymd(2031, 10, 1),
+    ymd(2032, 9, 19),
+    ymd(2033, 9, 8),
+    ymd(2034, 9, 26),
+    ymd(2035, 9, 16),
+    ymd(2036, 10, 4),
+    ymd(2037, 9, 24),
+    ymd(2038, 9, 13),
+    ymd(2039, 10, 2),
+    ymd(2040, 9, 20),
+    ymd(2041, 9, 9),
+    ymd(2042, 9, 28),
+    ymd(2043, 9, 17),
+    ymd(2044, 10, 5),
+    ymd(2045, 9, 25),
+];
+
 /// `[Tết - TET_WEEK_DAYS_BEFORE, Tết + TET_WEEK_DAYS_AFTER]`, checking the table of `date.year` and the next year.
 pub fn is_tet_week(date: Date) -> bool {
     [date.year, date.year.saturating_add(1)].into_iter().filter_map(tet_date).any(|tet| (-TET_WEEK_DAYS_BEFORE..=TET_WEEK_DAYS_AFTER).contains(&tet.days_until(date)))
@@ -87,9 +164,26 @@ pub fn is_tet_week(date: Date) -> bool {
 /// At most one item per slot. Head: Santa hat (Noel) > crown (goal before 15:00 today) > newest unlocked head item.
 /// Neck: red scarf in Tết week. Face: sunglasses in summer. Seasonal/daily items in `unlocked` are ignored; result in draw order neck, face, head.
 pub fn worn(unlocked: &[AccessoryKind], flags: SeasonFlags, crown_today: bool) -> Vec<AccessoryKind> {
-    let seasonal_or_daily = |a: AccessoryKind| matches!(a, AccessoryKind::SantaHat | AccessoryKind::Crown | AccessoryKind::RedScarf | AccessoryKind::Sunglasses);
+    worn_on(unlocked, flags, DayFlags::default(), crown_today)
+}
+
+/// `worn` plus the single-day outfits: the head slot is Santa hat (Noel) > the day's own hat (party hat > pumpkin hat > boba cup > heart band) > crown > newest unlocked head item; neck and face as in `worn`.
+pub fn worn_on(unlocked: &[AccessoryKind], flags: SeasonFlags, day: DayFlags, crown_today: bool) -> Vec<AccessoryKind> {
+    let seasonal_or_daily = |a: AccessoryKind| {
+        a.is_calendar_day() || matches!(a, AccessoryKind::SantaHat | AccessoryKind::Crown | AccessoryKind::RedScarf | AccessoryKind::Sunglasses)
+    };
+    let day_hat = [
+        (day.birthday, AccessoryKind::PartyHat),
+        (day.halloween, AccessoryKind::PumpkinHat),
+        (day.april_fools, AccessoryKind::BobaCup),
+        (day.valentine, AccessoryKind::HeartBand),
+    ]
+    .into_iter()
+    .find_map(|(on, kind)| on.then_some(kind));
     let head = if flags.noel {
         Some(AccessoryKind::SantaHat)
+    } else if let Some(hat) = day_hat {
+        Some(hat)
     } else if crown_today {
         Some(AccessoryKind::Crown)
     } else {
@@ -129,6 +223,23 @@ mod tests {
     }
 
     #[test]
+    fn trung_thu_table_is_plausible_lunar_data() {
+        for year in 2025..=2045 {
+            let ram = trung_thu_date(year).unwrap_or_else(|| panic!("missing {year}"));
+            assert_eq!(Date::new(ram.year, ram.month, ram.day), Some(ram));
+            assert!(ram >= d(year, 9, 5) && ram <= d(year, 10, 10), "Trung Thu {ram} outside Sep 5..Oct 10");
+            let tet = tet_date(year).unwrap_or_else(|| panic!("missing Tết {year}"));
+            let days_after_tet = tet.days_until(ram);
+            assert!((217..=252).contains(&days_after_tet), "{year}: {days_after_tet} days after Tết");
+        }
+        assert_eq!(trung_thu_date(2025), Some(d(2025, 10, 6)));
+        assert_eq!(trung_thu_date(2034), Some(d(2034, 9, 26)));
+        assert_eq!(trung_thu_date(2041), Some(d(2041, 9, 9)));
+        assert_eq!(trung_thu_date(2024), None);
+        assert_eq!(trung_thu_date(2046), None);
+    }
+
+    #[test]
     fn tet_week_boundaries() {
         assert!(!is_tet_week(d(2027, 2, 2)));
         assert!(is_tet_week(d(2027, 2, 3)));
@@ -157,6 +268,22 @@ mod tests {
         assert_eq!(flags(d(2027, 10, 15)), SeasonFlags::default());
         let noel = flags(d(2026, 12, 24));
         assert!(Season::ALL.into_iter().filter(|s| noel.has(*s)).eq([Season::Noel]));
+    }
+
+    #[test]
+    fn year_seasons_and_day_outfits() {
+        assert_eq!(year_season(d(2027, 4, 5)), YearSeason::Spring);
+        assert_eq!(year_season(d(2027, 7, 1)), YearSeason::Summer);
+        assert_eq!(year_season(d(2027, 11, 30)), YearSeason::Autumn);
+        assert_eq!(year_season(d(2027, 2, 28)), YearSeason::Winter);
+        assert!(day_flags(d(2027, 10, 31), None).halloween && day_flags(d(2027, 2, 14), None).valentine && day_flags(d(2027, 4, 1), None).april_fools);
+        assert!(day_flags(d(2027, 12, 1), Some(d(2026, 12, 1))).birthday);
+        assert!(!day_flags(d(2026, 12, 1), Some(d(2026, 12, 1))).birthday, "the day itself is not an anniversary");
+        let halloween = DayFlags { halloween: true, ..DayFlags::default() };
+        assert_eq!(worn_on(&[AccessoryKind::Bow], SeasonFlags::default(), halloween, false), vec![AccessoryKind::PumpkinHat]);
+        assert_eq!(worn_on(&[AccessoryKind::PumpkinHat, AccessoryKind::Bow], SeasonFlags::default(), DayFlags::default(), false), vec![AccessoryKind::Bow]);
+        assert_eq!(tet_day(d(2027, 2, 7)), Some(1));
+        assert_eq!(tet_day(d(2027, 2, 9)), None);
     }
 
     #[test]

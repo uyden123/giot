@@ -24,6 +24,10 @@ impl Show {
         self.main.as_ref().filter(|m| m.visible).and_then(|m| m.body_center())
     }
 
+    pub(crate) fn test_game_running(&self) -> bool {
+        self.game.is_some()
+    }
+
     pub(crate) fn test_card(&self) -> bool {
         self.card.is_some()
     }
@@ -87,5 +91,12 @@ impl Show {
             Some(Task::Script { cursor, .. }) => cursor.scene_id().map(str::to_string),
             _ => None,
         }
+    }
+}
+
+impl Show {
+    /// A paper card (quests, sticker book, diary, fact) is on the desk.
+    pub(crate) fn test_paper(&self) -> bool {
+        self.paper.is_some()
     }
 }

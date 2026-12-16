@@ -1,6 +1,7 @@
 //! Events the Win32 shell feeds into the app queue (docs/arch/architecture.md § Runtime & event flow).
 
 use crate::frame::MouseEvent;
+use crate::minigame::GameId;
 
 /// Timer ids on the hidden app window; the discriminant is the `SetTimer` id.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -9,7 +10,7 @@ pub enum TimerId {
     Tick = 1,
     /// One-shot to the next shift start outside work hours; the wndproc kills it before posting the event.
     Wake = 2,
-    /// ~33 ms animation, only while `World::wants_frames()`.
+    /// `tuning::anim_interval_ms(behavior.fps)` animation, only while `World::wants_frames()`.
     Anim = 3,
 }
 
@@ -33,21 +34,47 @@ pub enum TrayEvent {
     BalloonClick,
 }
 
-/// Tray menu commands. `Retell(n)` replays story chapter n.
+/// Tray menu commands. `Retell(n)` replays story chapter n; `Play(game)` starts that minigame ("Chơi với Giọt").
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MenuCmd {
     Drink,
     Garden,
     Retell(u8),
+    Play(GameId),
     Pause1h,
     PauseToday,
     ToggleAutostart,
     OpenConfig,
     ReloadConfig,
     Quit,
+    /// Opens the corner panel on tab `n` (`panel::Tab::ALL` index): "Mở sổ tay" = 0, "Tủ đồ" = 1, "Nhà của Giọt" = 3.
+    OpenPanel(u8),
+    /// "Biểu diễn đi!" ▸ a trick (`performance::TrickKind::index`).
+    Perform(u8),
+    /// "Biểu diễn đi!" ▸ Giọt picks.
+    PerformRandom,
+    /// Starts a Pomodoro, or stops the running one.
+    PomodoroToggle,
+    /// Starts the next round after a break (`[pomodoro] auto_next` off).
+    PomodoroNext,
+    /// "Kể chuyện hay" ▸ "Bạn có biết?".
+    Fact,
+    /// "Nhiệm vụ hôm nay": shows the quest card.
+    QuestCard,
+    /// Shows the sticker book.
+    StickerBook,
+    /// "Kiểm tra LAN".
+    LanDiag,
+    /// Pet mode on/off (writes `[pet] enabled` in config.toml).
+    TogglePetMode,
+    /// "Kiểm tra cập nhật".
+    CheckUpdate,
 }
 
 const RETELL_BASE: u16 = 100;
+const PERFORM_BASE: u16 = 500;
+const PANEL_BASE: u16 = 600;
+const PLAY_BASE: u16 = 400;
 
 impl MenuCmd {
     /// Win32 menu item id (never 0: `TrackPopupMenu(TPM_RETURNCMD)` returns 0 for "dismissed").
@@ -61,7 +88,19 @@ impl MenuCmd {
             MenuCmd::OpenConfig => 6,
             MenuCmd::ReloadConfig => 7,
             MenuCmd::Quit => 8,
+            MenuCmd::PerformRandom => 9,
+            MenuCmd::PomodoroToggle => 10,
+            MenuCmd::PomodoroNext => 11,
+            MenuCmd::Fact => 12,
+            MenuCmd::QuestCard => 13,
+            MenuCmd::StickerBook => 14,
+            MenuCmd::LanDiag => 15,
+            MenuCmd::TogglePetMode => 16,
+            MenuCmd::CheckUpdate => 17,
+            MenuCmd::Perform(n) => PERFORM_BASE + u16::from(n),
+            MenuCmd::OpenPanel(n) => PANEL_BASE + u16::from(n),
             MenuCmd::Retell(n) => RETELL_BASE + n as u16,
+            MenuCmd::Play(game) => PLAY_BASE + game.index() as u16,
         }
     }
 
@@ -75,7 +114,19 @@ impl MenuCmd {
             6 => MenuCmd::OpenConfig,
             7 => MenuCmd::ReloadConfig,
             8 => MenuCmd::Quit,
+            9 => MenuCmd::PerformRandom,
+            10 => MenuCmd::PomodoroToggle,
+            11 => MenuCmd::PomodoroNext,
+            12 => MenuCmd::Fact,
+            13 => MenuCmd::QuestCard,
+            14 => MenuCmd::StickerBook,
+            15 => MenuCmd::LanDiag,
+            16 => MenuCmd::TogglePetMode,
+            17 => MenuCmd::CheckUpdate,
+            n if (PERFORM_BASE..PERFORM_BASE + 100).contains(&n) => MenuCmd::Perform((n - PERFORM_BASE) as u8),
+            n if (PANEL_BASE..PANEL_BASE + 100).contains(&n) => MenuCmd::OpenPanel((n - PANEL_BASE) as u8),
             n if (RETELL_BASE..RETELL_BASE + 256).contains(&n) => MenuCmd::Retell((n - RETELL_BASE) as u8),
+            n if n >= PLAY_BASE => MenuCmd::Play(GameId::from_index(usize::from(n - PLAY_BASE))?),
             _ => return None,
         })
     }
@@ -107,6 +158,12 @@ pub enum AppEvent {
     /// `WM_ENDSESSION` (`ending` = its wParam; `false` = shutdown cancelled, a no-op) or `WM_CLOSE` (`ending: true`).
     /// Handled synchronously inside the wndproc when APP is free: the process may be killed right after it returns.
     EndSession { ending: bool },
+    /// A key typed into the open panel (the only keyboard input the app ever reads; mapped from `WM_KEYDOWN`/`WM_CHAR` of the panel window).
+    Key(crate::panel::PanelKey),
+    /// The panel window lost the foreground (a click elsewhere): the panel closes.
+    PanelFocusLost,
+    /// The update thread finished a step; its result waits in the shell's mailbox (`win::http`), never in this event.
+    UpdateStep,
 }
 
 #[cfg(test)]
@@ -120,12 +177,25 @@ mod tests {
             MenuCmd::Garden,
             MenuCmd::Retell(0),
             MenuCmd::Retell(8),
+            MenuCmd::Play(GameId::CatchDrops),
+            MenuCmd::Play(GameId::QuizRun),
             MenuCmd::Pause1h,
             MenuCmd::PauseToday,
             MenuCmd::ToggleAutostart,
             MenuCmd::OpenConfig,
             MenuCmd::ReloadConfig,
             MenuCmd::Quit,
+            MenuCmd::OpenPanel(3),
+            MenuCmd::Perform(14),
+            MenuCmd::PerformRandom,
+            MenuCmd::PomodoroToggle,
+            MenuCmd::PomodoroNext,
+            MenuCmd::Fact,
+            MenuCmd::QuestCard,
+            MenuCmd::StickerBook,
+            MenuCmd::LanDiag,
+            MenuCmd::TogglePetMode,
+            MenuCmd::CheckUpdate,
         ];
         for c in all {
             assert_ne!(c.to_id(), 0);

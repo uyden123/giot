@@ -1,8 +1,11 @@
 //! Preview flags. Demo runs never take the single-instance mutex, never write memory/config, never open sockets.
 
 use crate::character::expression::Expression;
+use crate::easter::EasterEgg;
 use crate::emotion::Mood;
 use crate::entrance::EntranceId;
+use crate::events::EventKind;
+use crate::minigame::GameId;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CastDemo {
@@ -47,12 +50,18 @@ pub enum DemoMode {
     Hide,
     /// `--demo-lan`: three simulated neighbors, no network.
     Lan,
+    /// `--demo-game <id>`: one minigame, nothing recorded.
+    Game(GameId),
+    /// `--demo-event <id>`: one random event, nothing recorded.
+    Event(EventKind),
+    /// `--demo-egg <id>`: one easter egg scene, nothing recorded.
+    Egg(EasterEgg),
 }
 
 /// Seconds between entrances in `--demo`.
 pub const DEMO_GAP_S: u64 = 5;
 
-const USAGE: &str = "Dùng --demo, --demo <kiểu xuất hiện>, --demo-story, --demo-level <1-4>, --demo-mood <cảm xúc>, --demo-garden, --demo-cast <tra_sua|cuc_da|may_me|con_tro>, --demo-hide hoặc --demo-lan.";
+const USAGE: &str = "Dùng --demo [kiểu], --demo-story, --demo-level <1-4>, --demo-mood <tên>, --demo-garden, --demo-cast <nhân vật>, --demo-hide, --demo-lan, --demo-game <id>, --demo-event <id> hoặc --demo-egg <id>.";
 
 /// `args` excludes argv[0]. `Ok(None)` = normal run; `Err` = a message for the log and a balloon (then `fallback` decides the run).
 pub fn parse_args(args: &[String]) -> Result<Option<DemoMode>, String> {
@@ -70,6 +79,18 @@ pub fn parse_args(args: &[String]) -> Result<Option<DemoMode>, String> {
         "--demo-lan" => bare(flag, value, DemoMode::Lan)?,
         "--demo-level" => DemoMode::Level(value.and_then(|v| v.parse::<u8>().ok()).filter(|n| (1..=4).contains(n)).ok_or("--demo-level cần một số từ 1 đến 4.")?),
         "--demo-mood" => mood(value.ok_or("--demo-mood cần tên một cảm xúc (happy, neutral, sad, sulky, sleepy, dry) hoặc một biểu cảm.")?)?,
+        "--demo-game" => {
+            let v = value.ok_or("--demo-game cần tên một trò chơi.")?;
+            DemoMode::Game(GameId::parse(&wire_name(v)).ok_or_else(|| format!("Hông có trò chơi \"{v}\". Có: {}.", names(GameId::ALL.iter().map(|g| g.as_str()))))?)
+        }
+        "--demo-event" => {
+            let v = value.ok_or("--demo-event cần tên một sự kiện.")?;
+            DemoMode::Event(EventKind::parse(&wire_name(v)).ok_or_else(|| format!("Hông có sự kiện \"{v}\". Tên các sự kiện nằm ở mục Random events trong docs/arch/architecture.md."))?)
+        }
+        "--demo-egg" => {
+            let v = value.ok_or("--demo-egg cần tên một bí mật.")?;
+            DemoMode::Egg(EasterEgg::parse(&wire_name(v)).ok_or_else(|| format!("Hông có bí mật \"{v}\". Tên các bí mật nằm ở mục Easter eggs trong docs/arch/architecture.md."))?)
+        }
         "--demo-cast" => {
             let v = value.ok_or("--demo-cast cần tra_sua, cuc_da, may_me hoặc con_tro.")?;
             let name = wire_name(v);
@@ -108,9 +129,23 @@ fn mood(v: &str) -> Result<DemoMode, String> {
         .ok_or_else(|| format!("Hông biết cảm xúc \"{v}\": dùng happy, neutral, sad, sulky, sleepy, dry hoặc tên một biểu cảm (vd. elated, shy, dizzy)."))
 }
 
+fn names<'a>(all: impl Iterator<Item = &'a str>) -> String {
+    all.collect::<Vec<_>>().join(", ")
+}
+
 fn unknown_entrance(v: &str) -> String {
-    let ids: Vec<&str> = EntranceId::ALL.iter().map(|e| e.as_str()).collect();
-    format!("Hông có kiểu xuất hiện \"{v}\". Có: {}.", ids.join(", "))
+    let head = format!("Hông có kiểu xuất hiện \"{v}\". Có: ");
+    let mut text = head;
+    for (i, id) in EntranceId::ALL.iter().enumerate() {
+        let next = if i == 0 { id.as_str().to_owned() } else { format!(", {}", id.as_str()) };
+        if text.encode_utf16().count() + next.encode_utf16().count() + 6 > 250 {
+            text.push_str(", ...");
+            break;
+        }
+        text.push_str(&next);
+    }
+    text.push('.');
+    text
 }
 
 #[cfg(test)]
@@ -218,7 +253,7 @@ mod tests {
 
     #[test]
     fn every_error_fits_a_balloon() {
-        let lines = ["--demo cartwheel_with_a_very_long_name", "--demo-levl", "--demo-mood grumpy", "--demo-cast x", "--demo-level", "--demo-story x", "--demo-hide --demo-lan"];
+        let lines = ["--demo cartwheel_with_a_very_long_name", "--demo-levl", "--demo-mood grumpy", "--demo-cast x", "--demo-level", "--demo-story x", "--demo-hide --demo-lan", "--demo-game", "--demo-game zzz", "--demo-event zzz", "--demo-egg zzz"];
         for line in lines {
             let units = error(line).encode_utf16().count();
             assert!(units <= 255, "{line}: {units} UTF-16 units");

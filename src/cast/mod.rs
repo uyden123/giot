@@ -3,8 +3,13 @@
 //! Each cast member derives drawing, hit regions and anchors from one `Rig` (feet + `DrawParams`), so the three always agree.
 //! Cast hands are empty unless `held` says otherwise (`None` is not a cup here).
 
+pub mod binh_giu_nhiet;
 pub mod cuc_da;
+pub mod hat_mua;
 pub mod may_me;
+pub mod meo_muop;
+pub mod ong_mat_troi;
+pub mod rules;
 pub mod tra_sua;
 
 use crate::anim::clamp01;
@@ -23,6 +28,10 @@ pub fn create(id: CharacterId) -> Option<Box<dyn Character>> {
         CharacterId::TraSua => Some(Box::new(tra_sua::TraSua::new())),
         CharacterId::CucDa => Some(Box::new(cuc_da::CucDa::new())),
         CharacterId::MayMe => Some(Box::new(may_me::MayMe::new())),
+        CharacterId::OngMatTroi => Some(Box::new(ong_mat_troi::OngMatTroi::new())),
+        CharacterId::MeoMuop => Some(Box::new(meo_muop::MeoMuop::new())),
+        CharacterId::BinhGiuNhiet => Some(Box::new(binh_giu_nhiet::BinhGiuNhiet::new())),
+        CharacterId::HatMua => Some(Box::new(hat_mua::HatMua::new())),
         CharacterId::Giot | CharacterId::Visitor => None,
     }
 }
@@ -33,6 +42,10 @@ pub fn default_expression(id: CharacterId) -> Option<Expression> {
         CharacterId::TraSua => Some(Expression::Smug),
         CharacterId::CucDa => Some(Expression::Neutral),
         CharacterId::MayMe => Some(Expression::Blissful),
+        CharacterId::OngMatTroi => Some(Expression::Smug),
+        CharacterId::MeoMuop => Some(Expression::Curious),
+        CharacterId::BinhGiuNhiet => Some(Expression::Determined),
+        CharacterId::HatMua => Some(Expression::Happy),
         CharacterId::Giot | CharacterId::Visitor => None,
     }
 }
@@ -79,6 +92,7 @@ pub(crate) fn motion(p: &DrawParams<'_>) -> Motion {
     let mut m = Motion { lift: 0.0, lean: 0.0, stretch: 1.0, left: Arm::Swing(0.35 + idle), right: Arm::Swing(0.35 - idle), hand_up: false, turn: 0.0 };
     let arms = match p.pose {
         Pose::Stand | Pose::Split { .. } => None,
+        Pose::Moonwalk { .. } | Pose::Magic { .. } | Pose::Beatbox { .. } | Pose::Puppet { .. } | Pose::Cartwheel { .. } | Pose::Bow { .. } | Pose::Focus { .. } => None,
         Pose::Walk { phase } => {
             let s = (phase * TAU).sin();
             m.lift = s.abs() * 4.0;
@@ -158,6 +172,119 @@ pub(crate) fn motion(p: &DrawParams<'_>) -> Motion {
         Pose::Clap { phase } => {
             let k = (phase * TAU * 2.0).cos().abs();
             Some((Arm::Front(k * 0.6), Arm::Front(k * 0.6)))
+        }
+        Pose::Cheer { phase } => {
+            m.lift = 8.0 * (phase * TAU * 2.0).sin().abs();
+            m.stretch = 1.04;
+            Some(both(2.5))
+        }
+        Pose::Spin { phase } => {
+            m.lift = 3.0 * (clamp01(phase) * PI).sin();
+            Some(both(1.5))
+        }
+        Pose::Backflip { phase } => {
+            let air = clamp01((phase - 0.14) / 0.72);
+            let tuck = (air * PI).sin();
+            let crouch = (1.0 - phase / 0.14).max(0.0) + ((phase - 0.86) / 0.14).max(0.0);
+            m.lift = 22.0 * tuck;
+            m.stretch = 1.0 + 0.05 * tuck - 0.1 * crouch;
+            Some(if tuck > 0.05 { (Arm::Front(0.2), Arm::Front(0.2)) } else { both(0.8) })
+        }
+        Pose::Giggle { phase } => {
+            let a = phase * TAU;
+            m.lean = 0.06 * (2.0 * a).sin();
+            m.lift = 1.5 * (6.0 * a).sin().abs();
+            Some((Arm::Front(0.1), Arm::Front(0.1)))
+        }
+        Pose::Dance { phase } => {
+            let a = 2.0 * phase * TAU;
+            m.lean = 0.1 * a.sin();
+            m.lift = 4.0 * a.cos().abs();
+            Some((Arm::Swing(2.4 + 0.5 * a.sin()), Arm::Swing(2.4 - 0.5 * a.sin())))
+        }
+        Pose::Skate { .. } => {
+            m.lean = 0.12;
+            m.stretch = 0.95;
+            Some((Arm::Swing(1.2), Arm::Swing(1.4)))
+        }
+        Pose::Fish { .. } => {
+            m.stretch = 0.93;
+            m.lean = 0.02;
+            Some((Arm::Swing(0.4), Arm::Swing(1.2)))
+        }
+        Pose::Read { .. } => {
+            m.stretch = 0.93;
+            Some((Arm::Front(0.2), Arm::Front(0.2)))
+        }
+        Pose::Meditate { phase } => {
+            m.stretch = 0.96;
+            m.lift = 6.0 + 2.0 * (phase * TAU).sin();
+            Some(both(0.55))
+        }
+        Pose::Juggle { phase } => {
+            let a = 2.0 * phase * TAU;
+            Some((Arm::Swing(2.0 + 0.3 * a.sin()), Arm::Swing(2.0 - 0.3 * a.sin())))
+        }
+        Pose::Sneeze { phase } => {
+            let phase = clamp01(phase);
+            if phase < 0.7 {
+                let wind = smooth(phase / 0.7);
+                m.lean = -0.1 * wind;
+                m.stretch = 1.0 + 0.05 * wind;
+                Some((Arm::Swing(0.3), Arm::Cheek))
+            } else {
+                m.lean = 0.1 * (1.0 - (phase - 0.7) / 0.3);
+                Some((Arm::Swing(0.3), Arm::Swing(0.5)))
+            }
+        }
+        Pose::Faceplant { phase } => {
+            let phase = clamp01(phase);
+            let fall = clamp01((phase - 0.12) / 0.33).powi(2);
+            let bounce = if phase > 0.45 { (1.0 - (phase - 0.45) / 0.15).max(0.0) } else { 0.0 };
+            m.lean = 0.3 * fall;
+            m.stretch = 1.0 - 0.1 * bounce;
+            Some(both(2.6))
+        }
+        Pose::Balance { phase } => {
+            m.lean = 0.04 * (phase * TAU * 2.0).sin();
+            Some(both(1.6))
+        }
+        Pose::Selfie { .. } => Some((Arm::Swing(2.6), Arm::Swing(1.5))),
+        Pose::Slurp { .. } => Some((Arm::Front(0.15), Arm::Front(0.15))),
+        Pose::Sunbathe { .. } => {
+            m.lean = -0.25;
+            m.stretch = 0.85;
+            Some(both(2.9))
+        }
+        Pose::Puff { amount } => {
+            let a = if amount.is_finite() { amount.clamp(-0.3, 1.0) } else { 0.0 };
+            m.stretch = if a >= 0.0 { 1.0 - 0.12 * a } else { 1.0 - 0.1 * a };
+            Some(both(0.9 + 0.6 * a.max(0.0)))
+        }
+        Pose::Reach { phase } => {
+            m.lift = 3.0 + 2.0 * (phase * TAU).sin();
+            m.stretch = 1.04;
+            Some(both(2.8))
+        }
+        Pose::Toss { phase } => {
+            let phase = clamp01(phase);
+            m.lean = if phase < 0.45 { -0.08 * smooth(phase / 0.45) } else { 0.1 * (1.0 - smooth((phase - 0.45) / 0.55)) };
+            let throw = if phase < 0.4 { 2.7 } else if phase < 0.5 { 1.5 } else { 0.6 };
+            Some((Arm::Swing(0.3), Arm::Swing(throw)))
+        }
+        Pose::Wish { phase } => {
+            m.lean = -0.05;
+            m.lift = 2.0 + 1.5 * (phase * TAU).sin();
+            Some((Arm::Front(0.0), Arm::Front(0.0)))
+        }
+        Pose::Dizzy { phase } => {
+            let a = phase * TAU;
+            m.lean = 0.14 * a.sin();
+            Some(both(1.5 + 0.4 * (2.0 * a).sin()))
+        }
+        Pose::Swing { phase } => {
+            m.lean = 0.2 * (phase * TAU).sin();
+            Some(both(2.9))
         }
     };
     if let Some((l, r)) = arms {
@@ -332,6 +459,17 @@ pub(crate) fn tone(rgb: [u8; 3], alpha: f32, sat: f32) -> Color {
     Color::from_rgba(c(r), c(g), c(b), clamp01(finite_or(alpha, 0.0))).unwrap_or(Color::TRANSPARENT)
 }
 
+/// Fills `path` with a vertical gradient between two (local y, color) stops; a degenerate span falls back to the top color.
+pub(crate) fn fill_vertical(pm: &mut PixmapMut<'_>, path: &Path, ts: Transform, top: (f32, Color), bottom: (f32, Color)) {
+    let mut paint = tiny_skia::Paint { anti_alias: true, ..tiny_skia::Paint::default() };
+    let stops = vec![tiny_skia::GradientStop::new(0.0, top.1), tiny_skia::GradientStop::new(1.0, bottom.1)];
+    match tiny_skia::LinearGradient::new(Point::from_xy(0.0, top.0), Point::from_xy(0.0, bottom.0), stops, tiny_skia::SpreadMode::Pad, Transform::identity()) {
+        Some(shader) => paint.shader = shader,
+        None => paint.set_color(top.1),
+    }
+    pm.fill_path(path, &paint, tiny_skia::FillRule::Winding, ts, None);
+}
+
 /// Closed polygon with every corner rounded by up to `radius` (clamped to half of each adjacent edge).
 pub(crate) fn rounded_poly(pts: &[(f32, f32)], radius: f32) -> Option<Path> {
     let n = pts.len();
@@ -441,7 +579,7 @@ pub(crate) fn draw_held(pm: &mut PixmapMut<'_>, rig: &Rig, held: HeldProp, hand:
                 render::stroke(pm, &seed, c([96, 62, 36], 1.0), 1.0, ts);
             }
         }
-        HeldProp::Cup => {
+        HeldProp::Cup | HeldProp::StrawCup => {
             if let Some(glass) = rounded_poly(&[(-5.0, 9.0), (5.0, 9.0), (6.5, -6.0), (-6.5, -6.0)], 1.5) {
                 render::fill(pm, &glass, c([214, 240, 255], 0.75), ts);
                 if let Some(water) = rounded_poly(&[(-4.6, 8.0), (4.6, 8.0), (5.6, -1.0), (-5.6, -1.0)], 1.2) {
@@ -450,6 +588,7 @@ pub(crate) fn draw_held(pm: &mut PixmapMut<'_>, rig: &Rig, held: HeldProp, hand:
                 render::stroke(pm, &glass, c([70, 130, 180], 1.0), 1.3, ts);
             }
         }
+        _ => {}
     }
 }
 
@@ -549,6 +688,7 @@ pub(crate) mod testkit {
             scale,
             talking: false,
             leaving: false,
+            alive: crate::alive::AliveFrame::NEUTRAL,
         }
     }
 
@@ -592,7 +732,15 @@ mod tests {
     use crate::character::Region;
     use tiny_skia::Pixmap;
 
-    const CAST: [CharacterId; 3] = [CharacterId::TraSua, CharacterId::CucDa, CharacterId::MayMe];
+    const CAST: [CharacterId; 7] = [
+        CharacterId::TraSua,
+        CharacterId::CucDa,
+        CharacterId::MayMe,
+        CharacterId::OngMatTroi,
+        CharacterId::MeoMuop,
+        CharacterId::BinhGiuNhiet,
+        CharacterId::HatMua,
+    ];
 
     fn cast(id: CharacterId) -> Box<dyn Character> {
         create(id).expect("cast member")
@@ -602,6 +750,10 @@ mod tests {
         match id {
             CharacterId::TraSua => tra_sua::face_at(feet, p),
             CharacterId::CucDa => cuc_da::face_at(feet, p),
+            CharacterId::OngMatTroi => ong_mat_troi::face_at(feet, p),
+            CharacterId::MeoMuop => meo_muop::face_at(feet, p),
+            CharacterId::BinhGiuNhiet => binh_giu_nhiet::face_at(feet, p),
+            CharacterId::HatMua => hat_mua::face_at(feet, p),
             _ => may_me::face_at(feet, p),
         }
     }
@@ -611,7 +763,7 @@ mod tests {
         for id in CAST {
             assert_eq!(cast(id).id(), id);
         }
-        for id in [CharacterId::Giot, CharacterId::TraSua, CharacterId::CucDa, CharacterId::MayMe, CharacterId::Visitor] {
+        for id in CharacterId::ALL {
             assert_eq!(create(id).is_some(), default_expression(id).is_some(), "{id:?}: every cast member, and only they, bring a default expression");
         }
         assert!(create(CharacterId::Giot).is_none());
@@ -703,6 +855,72 @@ mod tests {
                 p.held = matches!(pose, Pose::Water { .. } | Pose::Walk { .. }).then_some(HeldProp::WateringCan);
                 let bb = alpha_bbox(&render(c.as_ref(), &p, size, feet), 8).expect("drawn");
                 assert!(layer.inflate(1.0).intersection(&bb) == Some(bb), "{id:?} {pose:?} {bb:?} outside {layer:?}");
+            }
+        }
+    }
+
+    /// Poses added in 0.2.0: arms and body motion for every cast member stay inside box plus margin.
+    #[test]
+    fn every_new_pose_stays_inside_box_plus_margin() {
+        let looped: [fn(f32) -> Pose; 21] = [
+            |phase| Pose::Cheer { phase },
+            |phase| Pose::Spin { phase },
+            |phase| Pose::Backflip { phase },
+            |phase| Pose::Giggle { phase },
+            |phase| Pose::Dance { phase },
+            |phase| Pose::Skate { phase },
+            |phase| Pose::Fish { phase },
+            |phase| Pose::Read { phase },
+            |phase| Pose::Meditate { phase },
+            |phase| Pose::Juggle { phase },
+            |phase| Pose::Sneeze { phase },
+            |phase| Pose::Faceplant { phase },
+            |phase| Pose::Balance { phase },
+            |phase| Pose::Selfie { phase },
+            |phase| Pose::Slurp { phase },
+            |phase| Pose::Sunbathe { phase },
+            |phase| Pose::Reach { phase },
+            |phase| Pose::Toss { phase },
+            |phase| Pose::Wish { phase },
+            |phase| Pose::Dizzy { phase },
+            |phase| Pose::Swing { phase },
+        ];
+        let poses: Vec<Pose> = looped.iter().flat_map(|make| [0.0, 0.2, 0.45, 0.7, 0.95].map(make)).chain([-0.3, 0.5, 1.0].map(|amount| Pose::Puff { amount })).collect();
+        for id in CAST {
+            let c = cast(id);
+            let (w, h) = c.logical_size();
+            let m = c.logical_margin();
+            let size = ((w + 2.0 * m + 40.0) as u32, (h + 2.0 * m + 40.0) as u32);
+            let feet = PointF::new(size.0 as f32 * 0.5, h + m + 20.0);
+            let layer = RectF::new(feet.x - w * 0.5 - m, feet.y - h - m, feet.x + w * 0.5 + m, feet.y + m);
+            for pose in &poses {
+                for flip in [false, true] {
+                    let mut p = params(*pose, 1.0);
+                    p.flip_x = flip;
+                    p.t = 0.9;
+                    let bb = alpha_bbox(&render(c.as_ref(), &p, size, feet), 8).expect("drawn");
+                    assert!(layer.inflate(1.0).intersection(&bb) == Some(bb), "{id:?} {pose:?} flip {flip}: {bb:?} outside {layer:?}");
+                    let h = c.hit_regions(feet, &p);
+                    assert!(h.head.is_some() && h.body.is_some() && h.hand.is_none(), "{id:?} {pose:?}");
+                    for r in [h.head, h.body].into_iter().flatten() {
+                        assert!(layer.inflate(1.0).intersection(&r) == Some(r), "{id:?} {pose:?}: region {r:?} outside {layer:?}");
+                    }
+                    let a = c.anchors(feet, &p);
+                    assert!([a.head_top, a.eyes, a.hand, a.neck].iter().all(|q| layer.inflate(1.0).contains(*q)), "{id:?} {pose:?}: anchors {a:?} outside {layer:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn new_poses_move_the_arms_apart_from_standing() {
+        for id in CAST {
+            let c = cast(id);
+            let feet = PointF::new(200.0, 220.0);
+            let rest = c.anchors(feet, &params(Pose::Stand, 1.0)).hand;
+            for pose in [Pose::Cheer { phase: 0.1 }, Pose::Reach { phase: 0.3 }, Pose::Swing { phase: 0.5 }, Pose::Toss { phase: 0.3 }] {
+                let hand = c.anchors(feet, &params(pose, 1.0)).hand;
+                assert!(hand.y < rest.y - 20.0, "{id:?} {pose:?}: raised hand {hand:?} vs resting {rest:?}");
             }
         }
     }
@@ -851,7 +1069,7 @@ mod tests {
 
     #[test]
     fn dissolve_fades_tea_and_cloud_out() {
-        for id in [CharacterId::TraSua, CharacterId::MayMe] {
+        for id in CAST.into_iter().filter(|id| *id != CharacterId::CucDa) {
             let c = cast(id);
             let mut p = params(Pose::Stand, 1.0);
             let feet = PointF::new(150.0, 220.0);
@@ -861,6 +1079,23 @@ mod tests {
             p.dissolve = 1.0;
             let gone = coverage(&render(c.as_ref(), &p, (300, 240), feet));
             assert!(half < full && gone == 0, "{id:?} {full} {half} {gone}");
+        }
+    }
+
+    #[test]
+    fn new_cast_dissolve_never_brings_art_back() {
+        for id in CharacterId::NEW_CAST {
+            let c = cast(id);
+            let feet = PointF::new(150.0, 220.0);
+            let mut last = u64::MAX;
+            for step in 0..=8 {
+                let mut p = params(Pose::Stand, 1.0);
+                p.dissolve = step as f32 / 8.0;
+                let now = coverage(&render(c.as_ref(), &p, (300, 240), feet));
+                assert!(now <= last, "{id:?} dissolve {step}/8: {now} after {last}");
+                last = now;
+            }
+            assert_eq!(last, 0, "{id:?} fully dissolved leaves nothing");
         }
     }
 
@@ -1014,9 +1249,22 @@ mod tests {
             let file = match id {
                 CharacterId::TraSua => "cast_tra_sua",
                 CharacterId::CucDa => "cast_cuc_da",
+                CharacterId::OngMatTroi => "cast_ong_mat_troi",
+                CharacterId::MeoMuop => "cast_meo_muop",
+                CharacterId::BinhGiuNhiet => "cast_binh_giu_nhiet",
+                CharacterId::HatMua => "cast_hat_mua",
                 _ => "cast_may_me",
             };
             render::save_png_sheet(&sheet, file).expect("sheet written");
+            let mut faces = Pixmap::new((cw * 7.0) as u32, (ch * 3.0) as u32).expect("faces");
+            faces.fill(tiny_skia::Color::from_rgba8(236, 240, 244, 255));
+            for (i, e) in Expression::ALL.iter().enumerate() {
+                let mut p = params(Pose::Stand, 1.0);
+                p.expr = crate::character::expression::params(*e);
+                p.t = 0.6;
+                c.draw(&mut faces.as_mut(), PointF::new(cw * ((i % 7) as f32 + 0.5), ch * (i / 7) as f32 + m + h), &p);
+            }
+            render::save_png_sheet(&faces, &format!("{file}_expr")).expect("sheet written");
             let mut big = Pixmap::new((w * 2.0 + 2.0 * m) as u32, (h * 2.0 + 2.0 * m) as u32).expect("big");
             big.fill(tiny_skia::Color::from_rgba8(236, 240, 244, 255));
             let mut p = params(Pose::Stand, 2.0);

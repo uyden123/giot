@@ -242,3 +242,295 @@ choices = ["Thấm vào sợi vải", "Thành hơi nước"]
 answer = 1
 explain = "Nước trong áo bay hơi vào không khí. Nghe mà tui run (>_<)"
 source = "Quần áo ướt khô do nước bay hơi vào không khí. Michigan State University Extension: https://www.canr.msu.edu/news/where-does-water-go-when-we-hang-wet-clothes-to-dry"
+
+# Câu đố 0.2.0 cho Đố vui liên hoàn và câu đố nhắc nước: kiến thức phổ thông, mỗi câu ghi nguồn trong `source`.
+
+[[question]]
+id = "human_body_water"
+text = "Hơn một nửa cơ thể người lớn là nước, đúng hông?"
+choices = ["Đúng", "Sai"]
+answer = 0
+explain = "Đúng á! Nước chiếm phần lớn trong người mình đó"
+source = "USGS Water Science School, The Water in You: https://www.usgs.gov/special-topics/water-science-school/science/water-you-water-and-human-body (adults about 50-65% water)"
+
+[[question]]
+id = "water_three_states"
+text = "Nước thường gặp ở mấy trạng thái?"
+choices = ["Ba: rắn, lỏng, khí", "Chỉ có một"]
+answer = 0
+explain = "Đá, nước và hơi nước, ba dạng của tui đó!"
+source = "Sách Khoa học lớp 4; USGS Water Science School, Water properties: https://www.usgs.gov/special-topics/water-science-school/science/water-properties-ice-liquid-and-vapor"
+
+[[question]]
+id = "evaporation_below_boiling"
+text = "Nước chưa sôi có bay hơi được hông?"
+choices = ["Hông được", "Được chứ"]
+answer = 1
+explain = "Được nha, chỉ là bay chậm hơn khi sôi thôi đó"
+source = "USGS Water Science School, Evaporation and the water cycle: https://www.usgs.gov/special-topics/water-science-school/science/evaporation-and-water-cycle"
+
+[[question]]
+id = "condensation_name"
+text = "Hơi nước hóa lại thành giọt gọi là gì?"
+choices = ["Ngưng tụ", "Nóng chảy"]
+answer = 0
+explain = "Ngưng tụ đó! Giống ly lạnh đổ mồ hôi á"
+source = "Sách Khoa học lớp 4-5 (vòng tuần hoàn của nước); USGS Water Science School, Condensation and the water cycle: https://www.usgs.gov/special-topics/water-science-school/science/condensation-and-water-cycle"
+
+[[question]]
+id = "dew_on_leaves"
+text = "Sương sớm đọng trên lá do đâu?"
+choices = ["Mây rơi xuống", "Hơi nước ngưng tụ"]
+answer = 1
+explain = "Đêm mát, hơi nước đọng thành sương, đẹp ghê!"
+source = "NOAA National Weather Service, Dew: https://www.weather.gov/safety/dew ; Sách Khoa học lớp 4-5"
+
+[[question]]
+id = "water_densest_4c"
+text = "Nước lỏng đặc nhất ở gần mấy độ C?"
+choices = ["4 độ C", "0 độ C"]
+answer = 0
+explain = "Khoảng 4 độ C, nên đá nổi trên nước đó!"
+source = "USGS Water Science School, Water density: https://www.usgs.gov/water-science-school/science/water-density (max density of pure water near 3.98 C)"
+
+[[question]]
+id = "seawater_buoyancy"
+text = "Nước biển hay nước ngọt nâng người nổi dễ hơn?"
+choices = ["Nước ngọt", "Nước biển"]
+answer = 1
+explain = "Nước biển đặc hơn nên nâng mình dễ nổi hơn đó"
+source = "USGS Water Science School, Water density; NOAA Ocean Service, Why is the ocean salty?: https://oceanservice.noaa.gov/facts/whysalty.html"
+
+[[question]]
+id = "tide_moon"
+text = "Thủy triều chủ yếu do sức hút của gì?"
+choices = ["Mặt Trăng", "Gió"]
+answer = 0
+explain = "Mặt Trăng kéo nước lên xuống đó, huyền diệu ghê~"
+source = "NOAA Ocean Service, Tides and water levels: https://oceanservice.noaa.gov/education/tutorial_tides/tides02_cause.html"
+
+[[question]]
+id = "sound_in_water"
+text = "Âm thanh đi trong nước nhanh hơn trong không khí?"
+choices = ["Sai", "Đúng"]
+answer = 1
+explain = "Đúng á, trong nước tiếng đi nhanh hơn nhiều lắm"
+source = "NOAA Ocean Exploration, How does sound travel in the ocean?: https://oceanexplorer.noaa.gov/facts/sound-speed.html (about 1500 m/s in seawater vs 343 m/s in air)"
+
+[[question]]
+id = "tears_salty"
+text = "Nước mắt có vị gì?"
+choices = ["Mằn mặn", "Ngọt lịm"]
+answer = 0
+explain = "Có muối nên mằn mặn đó. Tui hông muốn {ten} khóc đâu"
+source = "American Academy of Ophthalmology, What are tears made of?: https://www.aao.org/eye-health/anatomy/tears (tears contain water, salts, oils, proteins)"
+
+[[question]]
+id = "roots_absorb"
+text = "Cây hút nước chủ yếu bằng bộ phận nào?"
+choices = ["Hoa", "Rễ"]
+answer = 1
+explain = "Rễ nè! Tui nhớ cây của mình uống nước bằng rễ đó"
+source = "Sách Sinh học lớp 6 (sự hút nước của rễ); USGS Water Science School, Transpiration and the water cycle"
+
+[[question]]
+id = "river_flows_to_sea"
+text = "Sông thường chảy về đâu?"
+choices = ["Biển hoặc hồ", "Lên núi"]
+answer = 0
+explain = "Nước chảy xuống chỗ thấp, rồi ra biển hoặc hồ đó"
+source = "USGS Water Science School, Streamflow and the water cycle: https://www.usgs.gov/special-topics/water-science-school/science/streamflow-and-water-cycle"
+
+[[question]]
+id = "snow_looks_white"
+text = "Tuyết trông trắng là do đâu?"
+choices = ["Có chất tạo màu", "Tán xạ ánh sáng"]
+answer = 1
+explain = "Tinh thể băng tán xạ ánh sáng nên tuyết trắng tinh đó"
+source = "NSIDC, Frequently asked questions about snow: https://nsidc.org/learn/parts-cryosphere/snow/science-snow ; NOAA SciJinks, Why is snow white?"
+
+[[question]]
+id = "water_heats_slowly"
+text = "Nước nóng lên nhanh hơn hay chậm hơn cát?"
+choices = ["Chậm hơn", "Nhanh hơn"]
+answer = 0
+explain = "Nước giữ nhiệt tốt nên nóng chậm, mát lâu đó!"
+source = "USGS Water Science School, Heat capacity and water: https://www.usgs.gov/special-topics/water-science-school/science/heat-capacity-and-water (specific heat of water 4.18 J/g C, sand about 0.8)"
+
+[[question]]
+id = "sweat_cools"
+text = "Mồ hôi bay hơi giúp cơ thể làm gì?"
+choices = ["Ấm lên", "Hạ nhiệt"]
+answer = 1
+explain = "Bay hơi lấy bớt nhiệt nên mát người đó. Ngộ ghê!"
+source = "Sách Khoa học lớp 8 (điều hòa thân nhiệt); MedlinePlus, Sweating: https://medlineplus.gov/ency/article/002258.htm"
+
+# Câu đố 0.3.0: nước trong đời sống và thiên nhiên.
+
+[[question]]
+id = "water_formula"
+text = "Công thức hóa học của nước là gì nè {ten}?"
+choices = ["H2O", "HO2"]
+answer = 0
+explain = "Hai hydro một oxy, viết gọn là H2O đó!"
+source = "Công thức nước H2O, sách Hóa học phổ thông; USGS Water Science School"
+
+[[question]]
+id = "sugar_hot"
+text = "Đường tan nhanh hơn trong nước nóng hay nước lạnh?"
+choices = ["Nước lạnh", "Nước nóng"]
+answer = 1
+explain = "Nước nóng làm đường tan mau hơn nè!"
+source = "Độ tan của chất rắn thường tăng theo nhiệt độ, Hóa học lớp 8"
+
+[[question]]
+id = "lotus_leaf"
+text = "Giọt nước lăn tròn trên lá sen vì lá có gì?"
+choices = ["Bề mặt kỵ nước", "Lớp keo dính"]
+answer = 0
+explain = "Lá sen có lớp li ti đẩy nước, nên giọt lăn tròn nha!"
+source = "Hiệu ứng lá sen: Barthlott và Neinhuis, Planta 1997"
+
+[[question]]
+id = "water_strider"
+text = "Con nhện nước đứng được trên mặt nước nhờ gì?"
+choices = ["Sức căng bề mặt", "Cánh nhẹ như giấy"]
+answer = 0
+explain = "Mặt nước như có một lớp màng mỏng đỡ chân nó đó!"
+source = "Sức căng bề mặt và loài Gerridae, USGS: Surface tension and water"
+
+[[question]]
+id = "glass_in_sun"
+text = "Ly nước để ngoài nắng lâu, nước giảm là do đâu?"
+choices = ["Nước bay hơi", "Ly hút nước"]
+answer = 0
+explain = "Nắng làm nước bay hơi dần, nên mực nước thấp xuống nè!"
+source = "Sự bay hơi của nước, Vật lý lớp 6; NOAA JetStream: Evaporation"
+
+[[question]]
+id = "morning_fog"
+text = "Sương mù hay xuất hiện nhiều vào lúc nào?"
+choices = ["Sáng sớm lạnh", "Giữa trưa nắng"]
+answer = 0
+explain = "Sáng sớm trời mát, hơi nước dễ ngưng lại thành sương đó!"
+source = "NOAA National Weather Service: Fog"
+
+[[question]]
+id = "dry_ice_not_water"
+text = "Đá khô là nước đóng băng, đúng hông?"
+choices = ["Đúng", "Sai"]
+answer = 1
+explain = "Đá khô làm từ khí CO2, hông phải nước đâu nha!"
+source = "Britannica: Dry ice (solid carbon dioxide)"
+
+[[question]]
+id = "cactus_stores"
+text = "Xương rồng giữ nước dự trữ ở đâu?"
+choices = ["Trong thân", "Trong gai"]
+answer = 0
+explain = "Thân mọng nước giúp xương rồng chịu khô hạn giỏi nè!"
+source = "Encyclopaedia Britannica: Cactus, water storage in stems"
+
+[[question]]
+id = "sea_blue"
+text = "Nước nhiều trông xanh lam vì nước làm gì với ánh sáng?"
+choices = ["Hấp thụ bớt ánh đỏ", "Nhuộm bằng tảo"]
+answer = 0
+explain = "Nước hấp thụ ánh đỏ nhiều hơn nên ta thấy màu xanh nè!"
+source = "NOAA Ocean Service: Why is the ocean blue?"
+
+[[question]]
+id = "fish_gills"
+text = "Cá lấy oxy hòa trong nước bằng gì?"
+choices = ["Mang", "Vảy"]
+answer = 0
+explain = "Mang giúp cá thở dưới nước, giỏi ghê hén!"
+source = "Britannica: Gill, respiratory organ of fishes"
+
+[[question]]
+id = "jellyfish_water"
+text = "Con sứa gần như toàn là nước, đúng hông?"
+choices = ["Sai", "Đúng"]
+answer = 1
+explain = "Cơ thể sứa chứa rất nhiều nước, mềm mềm trong veo nè!"
+source = "NOAA Ocean Service: Jellyfish facts; Britannica: Jellyfish"
+
+[[question]]
+id = "watermelon_water"
+text = "Dưa hấu chứa rất nhiều nước, đúng hông {ten}?"
+choices = ["Đúng", "Sai"]
+answer = 0
+explain = "Dưa hấu mọng nước, ăn vào mát cả người nè!"
+source = "USDA FoodData Central: Watermelon, raw (phần lớn là nước)"
+
+[[question]]
+id = "salt_on_ice"
+text = "Rắc muối lên đá thì đá tan nhanh hơn hay chậm hơn?"
+choices = ["Chậm hơn", "Nhanh hơn"]
+answer = 1
+explain = "Muối hạ điểm đóng băng, nên đá tan nhanh hơn nè!"
+source = "USGS Water Science School: Freezing point depression; Hóa học phổ thông"
+
+[[question]]
+id = "pressure_cooker"
+text = "Nồi áp suất làm nước sôi ở nhiệt độ cao hơn hay thấp hơn?"
+choices = ["Thấp hơn", "Cao hơn"]
+answer = 1
+explain = "Áp suất cao làm nước sôi ở nhiệt độ cao hơn đó!"
+source = "Điểm sôi tăng theo áp suất, Vật lý phổ thông; Britannica: Pressure cooker"
+
+[[question]]
+id = "breath_cloud"
+text = "Ngày lạnh, hơi thở thành khói trắng vì sao nhỉ?"
+choices = ["Hơi nước ngưng lại", "Khí lạnh bốc cháy"]
+answer = 0
+explain = "Hơi ấm trong miệng gặp lạnh, hóa thành giọt li ti nè!"
+source = "NOAA SciJinks: Why can you see your breath in cold weather"
+
+[[question]]
+id = "water_flows_down"
+text = "Nước tự chảy xuống chỗ thấp là nhờ gì?"
+choices = ["Lực hấp dẫn", "Gió thổi"]
+answer = 0
+explain = "Trái Đất kéo mọi thứ xuống, kể cả nước đó!"
+source = "Trọng lực và dòng chảy, USGS: The water cycle, streamflow"
+
+[[question]]
+id = "frozen_lake_bottom"
+text = "Hồ đóng băng trên mặt thì dưới đáy còn nước lỏng, đúng hông?"
+choices = ["Đúng", "Sai"]
+answer = 0
+explain = "Lớp băng nổi che bên trên nên dưới vẫn còn nước lỏng nè!"
+source = "USGS Water Science School: Ice floats and insulates lakes"
+
+[[question]]
+id = "steam_invisible"
+text = "Hơi nước ở thể khí thật sự nhìn thấy được hông?"
+choices = ["Thấy rõ", "Hông thấy"]
+answer = 1
+explain = "Hơi nước trong suốt, khói trắng là giọt li ti đó nha!"
+source = "NOAA SciJinks: Water vapor is invisible; Hóa học lớp 8"
+
+[[question]]
+id = "droplet_round"
+text = "Giọt nước nhỏ tự co lại thành hình tròn nhờ gì?"
+choices = ["Sức căng bề mặt", "Lực từ trường"]
+answer = 0
+explain = "Màng nước kéo giọt lại cho gọn tròn xoe nè!"
+source = "USGS Water Science School: Surface tension"
+
+[[question]]
+id = "rice_needs_water"
+text = "Cây lúa nước cần nhiều nước hay rất ít nước?"
+choices = ["Rất ít nước", "Nhiều nước"]
+answer = 1
+explain = "Lúa nước thích ruộng đầy nước nên mới có tên vậy đó!"
+source = "FAO: Rice and water, Cây lúa nước, Sinh học phổ thông"
+
+[[question]]
+id = "rain_gauge"
+text = "Dụng cụ để đo lượng mưa gọi là gì?"
+choices = ["Vũ kế", "Nhiệt kế"]
+answer = 0
+explain = "Vũ kế hứng nước mưa để đo coi mưa bao nhiêu nè!"
+source = "WMO: Rain gauge; Britannica: Rain gauge"

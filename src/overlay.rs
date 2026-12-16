@@ -10,9 +10,11 @@
 
 use crate::event::AppEvent;
 use crate::frame::{LayerId, MouseEvent, MouseKind};
+use crate::panel::PanelKey;
 use crate::geom::RectI;
 use crate::render::rgba_to_bgra;
 use crate::win::{hinstance, mono_ms, post_event, unpack_point, wide};
+use std::cell::Cell;
 use windows::core::PCWSTR;
 use windows::Win32::Foundation::{
     GetLastError, COLORREF, ERROR_CLASS_ALREADY_EXISTS, HWND, LPARAM, LRESULT, POINT, SIZE, WPARAM,
@@ -28,10 +30,15 @@ use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, GetMessagePos, GetWindowLongPtrW, RegisterClassExW,
     SetWindowLongPtrW, SetWindowPos, ShowWindow, UpdateLayeredWindow, GWLP_USERDATA, HWND_TOPMOST,
     MA_NOACTIVATE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SW_HIDE,
-    SW_SHOWNOACTIVATE, ULW_ALPHA, WM_CAPTURECHANGED, WM_ERASEBKGND, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEACTIVATE,
-    WM_MOUSEMOVE, WM_PAINT, WM_RBUTTONDOWN, WM_RBUTTONUP, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE,
-    WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+    SW_SHOWNOACTIVATE, ULW_ALPHA, WM_CAPTURECHANGED, WM_CHAR, WM_ERASEBKGND, WM_KEYDOWN, WM_KILLFOCUS, WM_LBUTTONDOWN, WM_LBUTTONUP,
+    WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_PAINT, WM_RBUTTONDOWN, WM_RBUTTONUP, WNDCLASSEXW, WS_EX_LAYERED,
+    WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
+use windows::Win32::UI::Input::KeyboardAndMouse::SetFocus;
+use windows::Win32::UI::WindowsAndMessaging::SetForegroundWindow;
+
+/// One notch of a `WM_MOUSEWHEEL` delta.
+const WHEEL_DELTA: i32 = 120;
 
 pub const LAYER_CLASS: &str = "GiotLayer";
 
@@ -44,17 +51,29 @@ const WM_MOUSELEAVE: u32 = 0x02A3;
 
 /// GWLP_USERDATA layout: low byte = `LayerId::z() + 1` (0 until `create` stores it), this bit = TME_LEAVE armed.
 const TRACKING_BIT: isize = 0x100;
+/// This bit = the window may take focus and forwards keys (the panel).
+const FOCUS_BIT: isize = 0x200;
 
 pub struct LayerWindow {
     hwnd: HWND,
     id: LayerId,
     dib: Option<Dib>,
     shown: bool,
+    focusable: bool,
 }
 
 impl LayerWindow {
-    /// Hidden until the first `present`. The `LayerId` is stored in GWLP_USERDATA for the wndproc.
+    /// Hidden until the first `present`. The `LayerId` is stored in GWLP_USERDATA for the wndproc. The panel's window is the only focusable one.
     pub fn create(id: LayerId) -> Result<LayerWindow, String> {
+        LayerWindow::create_with(id, id == LayerId::Panel)
+    }
+
+    /// The docked handle: a never-focused window that reports its mouse as `LayerId::Panel` events (the panel is not open while it shows).
+    pub fn create_handle() -> Result<LayerWindow, String> {
+        LayerWindow::create_with(LayerId::Panel, false)
+    }
+
+    fn create_with(id: LayerId, focusable: bool) -> Result<LayerWindow, String> {
         let class = wide(LAYER_CLASS);
         let instance = hinstance();
         let wc = WNDCLASSEXW {
@@ -72,7 +91,7 @@ impl LayerWindow {
         }
         let hwnd = unsafe {
             CreateWindowExW(
-                WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+                if focusable { WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW } else { WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE },
                 PCWSTR(class.as_ptr()),
                 PCWSTR::null(),
                 WS_POPUP,
@@ -87,8 +106,16 @@ impl LayerWindow {
             )
         }
         .map_err(|e| format!("CreateWindowExW({LAYER_CLASS}, {id:?}) failed: {e}"))?;
-        unsafe { SetWindowLongPtrW(hwnd, GWLP_USERDATA, pack_userdata(id, false)) };
-        Ok(LayerWindow { hwnd, id, dib: None, shown: false })
+        unsafe { SetWindowLongPtrW(hwnd, GWLP_USERDATA, pack_userdata(id, false, focusable)) };
+        Ok(LayerWindow { hwnd, id, dib: None, shown: false, focusable })
+    }
+
+    /// Gives the window the foreground (the user just opened it); a refusal by the system only means the first click must activate it.
+    pub fn take_focus(&self) {
+        if self.focusable && self.shown {
+            let _ = unsafe { SetForegroundWindow(self.hwnd) };
+            let _ = unsafe { SetFocus(Some(self.hwnd)) };
+        }
     }
 
     pub fn id(&self) -> LayerId {
@@ -164,7 +191,7 @@ impl LayerWindow {
         }
         self.release_capture();
         // A hidden window may never see its WM_MOUSELEAVE, so the next show must re-arm tracking.
-        unsafe { SetWindowLongPtrW(self.hwnd, GWLP_USERDATA, pack_userdata(self.id, false)) };
+        unsafe { SetWindowLongPtrW(self.hwnd, GWLP_USERDATA, pack_userdata(self.id, false, self.focusable)) };
         self.dib = None;
     }
 
@@ -217,13 +244,53 @@ pub fn mouse_kind(msg: u32) -> Option<MouseKind> {
     })
 }
 
-fn pack_userdata(id: LayerId, tracking: bool) -> isize {
-    (id.z() as isize + 1) | if tracking { TRACKING_BIT } else { 0 }
+fn pack_userdata(id: LayerId, tracking: bool, focusable: bool) -> isize {
+    (id.z() as isize + 1) | if tracking { TRACKING_BIT } else { 0 } | if focusable { FOCUS_BIT } else { 0 }
 }
 
-fn unpack_userdata(value: isize) -> Option<(LayerId, bool)> {
+fn unpack_userdata(value: isize) -> Option<(LayerId, bool, bool)> {
     let index = usize::try_from(value & 0xFF).ok()?.checked_sub(1)?;
-    Some((*LayerId::ALL.get(index)?, value & TRACKING_BIT != 0))
+    Some((*LayerId::ALL.get(index)?, value & TRACKING_BIT != 0, value & FOCUS_BIT != 0))
+}
+
+/// `WM_KEYDOWN` of a navigation or editing key, or the character of a `WM_CHAR` (a UTF-16 surrogate pair arrives as two messages: `high` keeps the first half); every other message `None`.
+pub fn key_from_message(msg: u32, wparam: usize, high: &Cell<u16>) -> Option<PanelKey> {
+    const VK_BACK: usize = 0x08;
+    const VK_TAB: usize = 0x09;
+    const VK_RETURN: usize = 0x0D;
+    const VK_ESCAPE: usize = 0x1B;
+    const VK_END: usize = 0x23;
+    const VK_HOME: usize = 0x24;
+    const VK_LEFT: usize = 0x25;
+    const VK_RIGHT: usize = 0x27;
+    const VK_DELETE: usize = 0x2E;
+    match msg {
+        WM_KEYDOWN => Some(match wparam {
+            VK_BACK => PanelKey::Backspace,
+            VK_TAB => PanelKey::Tab,
+            VK_RETURN => PanelKey::Enter,
+            VK_ESCAPE => PanelKey::Esc,
+            VK_END => PanelKey::End,
+            VK_HOME => PanelKey::Home,
+            VK_LEFT => PanelKey::Left,
+            VK_RIGHT => PanelKey::Right,
+            VK_DELETE => PanelKey::Delete,
+            _ => return None,
+        }),
+        WM_CHAR => {
+            let unit = u16::try_from(wparam).ok()?;
+            let ch = match unit {
+                0xD800..=0xDBFF => {
+                    high.set(unit);
+                    return None;
+                }
+                0xDC00..=0xDFFF => char::decode_utf16([high.replace(0), unit]).next()?.ok()?,
+                _ => char::from_u32(u32::from(unit))?,
+            };
+            (!ch.is_control()).then_some(PanelKey::Char(ch))
+        }
+        _ => None,
+    }
 }
 
 fn round_up_to_quantum(px: i32) -> i32 {
@@ -315,12 +382,42 @@ fn track_leave(hwnd: HWND) -> bool {
     unsafe { TrackMouseEvent(&mut tme) }.is_ok()
 }
 
+thread_local! {
+    /// Wheel delta not yet worth a whole notch (a high-resolution wheel reports fractions).
+    static WHEEL_REMAINDER: Cell<i32> = const { Cell::new(0) };
+    /// First half of a surrogate pair typed into the panel.
+    static HIGH_SURROGATE: Cell<u16> = const { Cell::new(0) };
+}
+
 unsafe extern "system" fn layer_wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    let stored = unpack_userdata(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+    let focusable = stored.is_some_and(|(_, _, focus)| focus);
     match msg {
+        WM_MOUSEACTIVATE if focusable => {}
         WM_MOUSEACTIVATE => return LRESULT(MA_NOACTIVATE as isize),
+        WM_KEYDOWN | WM_CHAR if focusable => {
+            if let Some(key) = HIGH_SURROGATE.with(|high| key_from_message(msg, wparam.0, high)) {
+                post_event(AppEvent::Key(key));
+            }
+            return LRESULT(0);
+        }
+        WM_KILLFOCUS if focusable => {
+            post_event(AppEvent::PanelFocusLost);
+            return LRESULT(0);
+        }
         WM_ERASEBKGND => return LRESULT(1),
         WM_PAINT => {
             let _ = ValidateRect(Some(hwnd), None);
+            return LRESULT(0);
+        }
+        WM_MOUSEWHEEL => {
+            if let Some((layer, ..)) = stored {
+                let (remainder, notches) = accumulate_wheel(WHEEL_REMAINDER.with(Cell::get), wparam.0);
+                WHEEL_REMAINDER.with(|r| r.set(remainder));
+                if let Some(n) = notches {
+                    post_mouse(layer, MouseKind::Wheel(n));
+                }
+            }
             return LRESULT(0);
         }
         _ => {}
@@ -328,7 +425,7 @@ unsafe extern "system" fn layer_wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lp
     let Some(kind) = mouse_kind(msg) else {
         return DefWindowProcW(hwnd, msg, wparam, lparam);
     };
-    let Some((layer, tracking)) = unpack_userdata(GetWindowLongPtrW(hwnd, GWLP_USERDATA)) else {
+    let Some((layer, tracking, focus)) = stored else {
         return DefWindowProcW(hwnd, msg, wparam, lparam);
     };
     match kind {
@@ -345,17 +442,28 @@ unsafe extern "system" fn layer_wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lp
         }
         MouseKind::Move => {
             if !tracking && track_leave(hwnd) {
-                SetWindowLongPtrW(hwnd, GWLP_USERDATA, pack_userdata(layer, true));
+                SetWindowLongPtrW(hwnd, GWLP_USERDATA, pack_userdata(layer, true, focus));
             }
             post_mouse(layer, kind);
         }
         MouseKind::Leave => {
-            SetWindowLongPtrW(hwnd, GWLP_USERDATA, pack_userdata(layer, false));
+            SetWindowLongPtrW(hwnd, GWLP_USERDATA, pack_userdata(layer, false, focus));
             post_mouse(layer, kind);
         }
         MouseKind::RightDown | MouseKind::RightUp | MouseKind::CaptureLost => post_mouse(layer, kind),
+        // `mouse_kind` never returns it: the wheel carries its delta in `wparam` (`accumulate_wheel`), handled before this match.
+        MouseKind::Wheel(_) => {}
     }
     LRESULT(0)
+}
+
+/// Adds the `HIWORD` delta of a `WM_MOUSEWHEEL` `wparam` to `remainder` and splits off whole notches (`WHEEL_DELTA` = 120 each):
+/// the new remainder and the signed notches, `None` while less than one notch has piled up.
+pub fn accumulate_wheel(remainder: i32, wparam: usize) -> (i32, Option<i16>) {
+    let delta = i32::from(((wparam >> 16) & 0xFFFF) as u16 as i16);
+    let total = remainder + delta;
+    let notches = total / WHEEL_DELTA;
+    (total % WHEEL_DELTA, i16::try_from(notches).ok().filter(|n| *n != 0))
 }
 
 #[cfg(test)]
@@ -366,6 +474,15 @@ mod tests {
     use windows::Win32::UI::WindowsAndMessaging::{
         IsWindowVisible, SendMessageW, WM_LBUTTONDBLCLK, WM_MOUSEWHEEL, WM_NCHITTEST, WM_SETCURSOR,
     };
+
+    #[test]
+    fn wheel_delta_piles_up_into_signed_notches() {
+        assert_eq!(accumulate_wheel(0, 120usize << 16), (0, Some(1)));
+        assert_eq!(accumulate_wheel(0, 0xFF88usize << 16), (-120 + 120, Some(-1)));
+        let (rest, none) = accumulate_wheel(0, 60usize << 16);
+        assert_eq!((rest, none), (60, None));
+        assert_eq!(accumulate_wheel(rest, 60usize << 16), (0, Some(1)), "two half notches make one");
+    }
 
     #[test]
     fn mouse_kind_maps_exactly_the_overlay_messages() {
@@ -384,13 +501,38 @@ mod tests {
     #[test]
     fn userdata_round_trips_every_layer_and_rejects_unset_values() {
         for id in LayerId::ALL {
-            for tracking in [false, true] {
-                assert_eq!(unpack_userdata(pack_userdata(id, tracking)), Some((id, tracking)));
+            for (tracking, focusable) in [(false, false), (true, false), (false, true), (true, true)] {
+                assert_eq!(unpack_userdata(pack_userdata(id, tracking, focusable)), Some((id, tracking, focusable)));
             }
         }
         assert_eq!(unpack_userdata(0), None);
         assert_eq!(unpack_userdata(TRACKING_BIT), None);
+        assert_eq!(unpack_userdata(FOCUS_BIT), None);
         assert_eq!(unpack_userdata(LayerId::ALL.len() as isize + 1), None);
+    }
+
+    #[test]
+    fn only_the_panel_window_may_take_focus() {
+        let panel = LayerWindow::create(LayerId::Panel).expect("panel window");
+        let handle = LayerWindow::create_handle().expect("handle window");
+        let giot = LayerWindow::create(LayerId::Giot).expect("giot window");
+        let focus_of = |w: &LayerWindow| unpack_userdata(unsafe { GetWindowLongPtrW(w.hwnd(), GWLP_USERDATA) }).map(|(_, _, focus)| focus);
+        assert_eq!((focus_of(&panel), focus_of(&handle), focus_of(&giot)), (Some(true), Some(false), Some(false)));
+    }
+
+    #[test]
+    fn keys_map_to_the_panel_keys_and_surrogate_pairs_join() {
+        let high = Cell::new(0);
+        assert_eq!(key_from_message(WM_KEYDOWN, 0x1B, &high), Some(PanelKey::Esc));
+        assert_eq!(key_from_message(WM_KEYDOWN, 0x25, &high), Some(PanelKey::Left));
+        assert_eq!(key_from_message(WM_KEYDOWN, 0x41, &high), None, "letters arrive as WM_CHAR");
+        assert_eq!(key_from_message(WM_CHAR, 'ế' as usize, &high), Some(PanelKey::Char('ế')));
+        assert_eq!(key_from_message(WM_CHAR, 0x08, &high), None, "control characters are keys, not text");
+        let mut units = [0u16; 2];
+        '💧'.encode_utf16(&mut units);
+        assert_eq!(key_from_message(WM_CHAR, usize::from(units[0]), &high), None);
+        assert_eq!(key_from_message(WM_CHAR, usize::from(units[1]), &high), Some(PanelKey::Char('💧')));
+        assert_eq!(key_from_message(WM_PAINT, 0, &high), None);
     }
 
     #[test]
@@ -433,7 +575,7 @@ mod tests {
     fn present_shows_once_grows_the_dib_and_hide_frees_it() {
         let mut layer = LayerWindow::create(LayerId::Bubble).expect("layer window");
         let stored = unpack_userdata(unsafe { GetWindowLongPtrW(layer.hwnd(), GWLP_USERDATA) });
-        assert_eq!(stored, Some((LayerId::Bubble, false)));
+        assert_eq!(stored, Some((LayerId::Bubble, false, false)));
         assert!(!layer.is_shown());
 
         let small = vec![0u8; 10 * 10 * 4];

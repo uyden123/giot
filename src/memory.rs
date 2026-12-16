@@ -5,7 +5,10 @@
 //! never assigns fields directly), except the sub-structs owned by other modules (`emotion`, `scheduler`, `story`,
 //! `garden`, `dialogue`, `quiz`), which change only through their own methods.
 
+use crate::achievement::{Achievement, Counter, Counters};
 use crate::character::accessory::AccessoryKind;
+use crate::easter::EasterEgg;
+use crate::minigame::GameId;
 use crate::character::CharacterId;
 use crate::config::{parse_toml, ScheduleConfig};
 use crate::dialogue::{Feeling, UsedLines};
@@ -43,11 +46,37 @@ pub struct Memory {
     pub accessories: Vec<AccessoryKind>,
     pub cast: CastMemory,
     pub hide: HideScore,
+    /// Best score, plays and wins per minigame, and the day's invitation count. Writer: `record_game`.
+    pub games: GameLog,
+    /// Easter eggs found, achievements earned and the lifetime counters. Writers: `record_egg`, `record_achievement`, `bump`.
+    pub collection: Collection,
     /// Recent absences of >= 1 work day, newest last, at most `tuning::HISTORY_DAYS`. Writer: `roll_day`.
     pub absences: Vec<Absence>,
     /// Anniversary milestones already celebrated (7, 30, 100, 365). Writer: `celebrate_anniversary`, when the scene
     /// finished.
     pub anniversaries: Vec<u32>,
+    /// Daily and weekly quests. Writers: `quests::QuestBook::draw_day`, `QuestLog::on_event`.
+    pub quests: crate::quests::QuestLog,
+    /// Stickers found. Writer: `StickerBook::paste`.
+    pub stickers: crate::stickers::StickerBook,
+    /// What Giọt wears. Writers: the `Wardrobe` methods.
+    pub wardrobe: crate::wardrobe::Wardrobe,
+    /// The little house. Writers: the `HouseState` methods.
+    pub house: crate::house::HouseState,
+    /// Weekly diary baselines. Writers: `diary::roll_week`, `mark_sent`.
+    pub diary: crate::diary::DiaryLog,
+    /// Fun facts seen and liked. Writers: the `FactsLog` methods.
+    pub facts: crate::facts::FactsLog,
+    /// Pomodoro totals. Writer: `PomodoroLog::record_round`.
+    pub pomodoro: crate::pomodoro::PomodoroLog,
+    /// Performances done. Writer: `PerformLog::record`.
+    pub perform: crate::performance::PerformLog,
+    /// Dew balance. Writers: `Wallet::earn`, `spend`.
+    pub wallet: crate::economy::Wallet,
+    /// Skins, pots, seeds, fertilizers, sticker packs. Writers: `economy::grant`, `use_item`, `equip`, `Shop::buy`.
+    pub inventory: crate::economy::Inventory,
+    /// Last update check. Writer: the shell.
+    pub update: crate::update::UpdateLog,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -117,6 +146,25 @@ pub struct DailyFlags {
     /// Today's opener (`absent_days` or `monday`) was shown; set by the show that played it, so a restart neither
     /// loses nor repeats it.
     pub opener_shown: bool,
+    /// Affection points already granted for minigames today. Writer: `record_game`.
+    pub game_points: u32,
+    /// Game invitations offered today (the `game_invite` scene started). Writer: the show.
+    pub game_invites: u8,
+    /// Calendar, clock and rare eggs already played today, so each plays once a day. Writer: `record_egg`.
+    pub eggs: Vec<EasterEgg>,
+    /// The once-a-day shiny roll was made (`easter::calendar_due`). Writer: the show.
+    pub shiny_rolled: bool,
+    /// Today is a shiny golden day.
+    pub shiny: bool,
+    /// Machine remarks already made today (`machine::MachineEvent`) and when the last one was. Writer: the world.
+    pub machine: Vec<crate::machine::MachineEvent>,
+    pub machine_last: Option<LocalDateTime>,
+    /// Facts Giọt told by herself today. Writer: the show.
+    pub facts_told: u8,
+    /// Performances done today (ambient ones are capped). Writer: the show.
+    pub perform_done: u8,
+    /// Times Giọt waved from or slept in the house today (`tuning::HOUSE_OCCUPANT_PER_DAY`). Writer: the show.
+    pub house_occupant: u8,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -128,6 +176,68 @@ pub struct CastMemory {
     pub met_cursor: bool,
     pub tra_sua_last: Option<Date>,
     pub cuc_da_last: Option<Date>,
+    /// Last visit and visit count of each `CharacterId::NEW_CAST` member that came by (`cast::rules` reads it). Writer: the show.
+    pub side: Vec<SideSeen>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SideSeen {
+    pub who: CharacterId,
+    pub last: Date,
+    /// Scenes played so far; picks `<name>_visit_1` then `_2`.
+    pub visits: u8,
+}
+
+/// One minigame's record.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GameEntry {
+    pub game: GameId,
+    pub best: u32,
+    pub played: u32,
+    pub wins: u32,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct GameLog {
+    pub entries: Vec<GameEntry>,
+}
+
+impl GameLog {
+    pub fn entry(&self, game: GameId) -> Option<&GameEntry> {
+        self.entries.iter().find(|e| e.game == game)
+    }
+
+    /// Stored best score, 0 when never played.
+    pub fn best(&self, game: GameId) -> u32 {
+        self.entry(game).map_or(0, |e| e.best)
+    }
+
+    pub fn played(&self, game: GameId) -> u32 {
+        self.entry(game).map_or(0, |e| e.played)
+    }
+
+    /// Games with at least one play.
+    pub fn distinct_played(&self) -> usize {
+        self.entries.iter().filter(|e| e.played > 0).count()
+    }
+}
+
+/// What `Memory::record_game` changed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct GameRecord {
+    pub new_best: bool,
+    /// Affection added (0 for a quit or past the daily cap).
+    pub affection: u32,
+}
+
+/// The collection: found eggs in finding order, earned achievements, and the counters both read.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Collection {
+    pub eggs: Vec<EasterEgg>,
+    pub achievements: Vec<Achievement>,
+    pub counters: Counters,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -338,6 +448,47 @@ impl Memory {
         self.cups.history.iter().copied().chain(live).filter(|r| r.date < today && is_work_day(cfg, r.date)).max_by_key(|r| r.date)
     }
 
+    /// A finished (or quit) minigame. A quit counts as played only; a finish updates plays, wins (`won`) and the best score, and
+    /// adds `AffectionSource::Game` affection (daily cap `AFFECTION_GAME_DAILY_CAP`, tracked in `today.game_points`).
+    pub fn record_game(&mut self, game: GameId, score: u32, won: bool, quit: bool) -> GameRecord {
+        if !self.games.entries.iter().any(|e| e.game == game) {
+            self.games.entries.push(GameEntry { game, best: 0, played: 0, wins: 0 });
+        }
+        let Some(entry) = self.games.entries.iter_mut().find(|e| e.game == game) else { return GameRecord::default() };
+        entry.played = entry.played.saturating_add(1);
+        self.collection.counters.add(Counter::GamesPlayed, 1);
+        if quit {
+            return GameRecord::default();
+        }
+        let new_best = score > entry.best;
+        if new_best {
+            entry.best = score;
+        }
+        if won {
+            entry.wins = entry.wins.saturating_add(1);
+            self.collection.counters.add(Counter::GamesWon, 1);
+        }
+        let affection = self.gain(AffectionSource::Game);
+        self.today.game_points += affection;
+        GameRecord { new_best, affection }
+    }
+
+    /// Stores a found egg; true when it is new to the collection. Also marks it played today.
+    pub fn record_egg(&mut self, egg: EasterEgg) -> bool {
+        push_unique(&mut self.today.eggs, egg);
+        push_unique(&mut self.collection.eggs, egg)
+    }
+
+    /// Stores an earned achievement; true when it is new.
+    pub fn record_achievement(&mut self, a: Achievement) -> bool {
+        push_unique(&mut self.collection.achievements, a)
+    }
+
+    /// Adds `n` to a lifetime counter (saturating).
+    pub fn bump(&mut self, counter: Counter, n: u32) {
+        self.collection.counters.add(counter, n);
+    }
+
     pub fn unlock_accessory(&mut self, a: AccessoryKind) -> bool {
         push_unique(&mut self.accessories, a)
     }
@@ -358,7 +509,12 @@ impl Memory {
     }
 
     fn gain(&mut self, source: AffectionSource) -> u32 {
-        let points = relationship::award(source, self.today.pet_points);
+        let spent = match source {
+            AffectionSource::Pet => self.today.pet_points,
+            AffectionSource::Game => self.today.game_points,
+            _ => 0,
+        };
+        let points = relationship::award(source, spent);
         relationship::add(&mut self.profile.affection, points);
         points
     }

@@ -4,9 +4,18 @@ use crate::character::accessory::AccessoryKind;
 use crate::time::TimeOfDay;
 
 // Timers and frames.
-pub const ANIM_INTERVAL_MS: u32 = 33;
+pub const FPS_MIN: u32 = 30;
+pub const FPS_MAX: u32 = 100;
+pub const FPS_DEFAULT: u32 = 60;
+/// `SetTimer` cannot go below this (USER_TIMER_MINIMUM), which is why 100 fps is the ceiling.
+pub const ANIM_INTERVAL_FLOOR_MS: u32 = 10;
 pub const TICK_INTERVAL_MS: u32 = 30_000;
 pub const FRAME_DT_MAX_S: f32 = 0.1;
+
+/// Period of the Anim timer for `[behavior] fps`: `1000 / fps` rounded down, never below `ANIM_INTERVAL_FLOOR_MS`.
+pub fn anim_interval_ms(fps: u32) -> u32 {
+    (1000 / fps.clamp(FPS_MIN, FPS_MAX)).max(ANIM_INTERVAL_FLOOR_MS)
+}
 
 // Character art.
 pub const GIOT_LOGICAL_HEIGHT: f32 = 140.0;
@@ -154,8 +163,10 @@ pub const GARDEN_WATER_SHOW_MS: u64 = 3_000;
 /// Seconds the plant takes to grow into this cup's new size once the watering sparkle starts.
 pub const GARDEN_GROWTH_EASE_S: f32 = 1.0;
 pub const AMBIENT_MAX_MS: u64 = 8_000;
-pub const AMBIENT_PER_DAY_MIN: u8 = 1;
-pub const AMBIENT_PER_DAY_MAX: u8 = 2;
+/// Every random event (`events::EventKind`) ends within this.
+pub const EVENT_MAX_MS: u64 = 10_000;
+pub const AMBIENT_PER_DAY_DEFAULT: u8 = 3;
+pub const AMBIENT_PER_DAY_MAX: u8 = 8;
 pub const AMBIENT_REMIND_GAP_MIN: i64 = 15;
 pub const HIDE_SEEK_TIMEOUT_MS: u64 = 30_000;
 pub const HIDE_SEEK_PER_DAY: u8 = 1;
@@ -182,7 +193,84 @@ pub const QUIZ_PER_DAY: u8 = 1;
 pub const AFTER_LUNCH_SPAN_MIN: u16 = 60;
 pub const END_OF_DAY_SPAN_MIN: u16 = 45;
 
+// Alive (alive.rs): feel values shared with the tests that pin motion across frame rates.
+/// Time constant of the smoothed expression, seconds (~150 ms to settle).
+pub const EXPRESSION_BLEND_TAU_S: f32 = 0.05;
+/// An idle fidget starts after a random wait in this range while Giọt waits in Talk.
+pub const FIDGET_MIN_GAP_S: f32 = 3.0;
+pub const FIDGET_MAX_GAP_S: f32 = 7.0;
+/// Cursor closer than this (logical px) tilts the head toward it.
+pub const HEAD_TILT_NEAR_LOGICAL: f32 = 260.0;
+/// Cursor speed (logical px/s) that startles Giọt when it darts past within `HEAD_TILT_NEAR_LOGICAL`.
+pub const STARTLE_CURSOR_SPEED_LOGICAL: f32 = 2_400.0;
+/// Body speed (logical px/s) above which the droplet trail is emitted.
+pub const TRAIL_MIN_SPEED_LOGICAL: f32 = 420.0;
+
+// Gestures (interaction.rs). Distances in logical px.
+/// The second click of a double click must land within this distance of the first.
+pub const DOUBLE_CLICK_SLOP_LOGICAL: f32 = 12.0;
+/// Used when the system double-click time is unknown (`FrameInput::double_click_ms == 0`).
+pub const DOUBLE_CLICK_MS_FALLBACK: u32 = 500;
+/// Tickle: this many small direction reversals on the body within the window.
+pub const TICKLE_REVERSALS: u32 = 8;
+pub const TICKLE_WINDOW_MS: u64 = 1_500;
+pub const TICKLE_MAX_SWING_LOGICAL: f32 = 26.0;
+/// Cursor resting on Giọt without moving (within `LINGER_SLOP_LOGICAL`) this long reads as lingering (shy blush).
+pub const LINGER_MS: u64 = 3_000;
+pub const LINGER_SLOP_LOGICAL: f32 = 3.0;
+/// Cursor circling Giọt (outside the body, inside this radius) this many full turns.
+pub const ORBIT_TURNS: f32 = 1.5;
+pub const ORBIT_RADIUS_LOGICAL: f32 = 260.0;
+/// Wheel notches in one burst (gap below `WHEEL_BURST_GAP_MS`) that pop the balloon.
+pub const WHEEL_POP_NOTCHES: i32 = 8;
+pub const WHEEL_BURST_GAP_MS: u64 = 700;
+
+/// Upward speed (logical px/s) a click gives Giọt in the air after a throw (keepy-uppy).
+pub const KEEPY_BOUNCE_SPEED_LOGICAL: f32 = 900.0;
+/// A wheel puff fades back to normal after this long without a notch.
+pub const PUFF_RELAX_S: f32 = 2.5;
+/// Seconds a forced gesture pose (spin, backflip, giggle, dizzy follow) plays.
+pub const GESTURE_POSE_S: f32 = 1.2;
+
+// Easter eggs (easter.rs).
+pub const EGG_STILL_MS: u64 = 10_000;
+pub const EGG_WHEEL_TOTAL: u32 = 50;
+pub const EGG_POKE_TOTAL: u32 = 100;
+/// Two throws closer together than this are a double throw.
+pub const EGG_DOUBLE_THROW_MS: u64 = 3_000;
+/// Rare rolls, per day: shiny golden Giọt about 1 in 300 days, a shooting star about 1 in 40 ambient moments.
+pub const SHINY_DAY_CHANCE: f32 = 1.0 / 300.0;
+pub const SHOOTING_STAR_CHANCE: f32 = 1.0 / 40.0;
+/// The user's cup counts that are eggs.
+pub const EGG_CUP_MILESTONES: [u64; 3] = [100, 500, 1000];
+
+// Minigames.
+/// An event that says nothing itself voices its own `event_say` line with this chance, near its end.
+pub const EVENT_SAY_CHANCE: f32 = 0.5;
+/// Cheer and miss lines of a game are at least this far apart (a bubble per point would be noise).
+pub const GAME_LINE_GAP_MS: u64 = 3_500;
+/// One game lasts this long at most (the session ends it); each game's own length is 20-60 s.
+pub const GAME_MAX_MS: u64 = 75_000;
+pub const AFFECTION_GAME: u32 = 1;
+/// Affection a day's games can add in total.
+pub const AFFECTION_GAME_DAILY_CAP: u32 = 3;
+pub const GAME_INVITE_MIN_LEVEL: u8 = 2;
+/// A game invite replaces an ambient slot with this chance, at most once a day, from `GAME_INVITE_MIN_LEVEL`.
+pub const GAME_INVITE_CHANCE: f32 = 0.2;
+pub const GAME_INVITE_PER_DAY: u8 = 1;
+/// Largest play-area edge in logical px (never full screen).
+pub const GAME_AREA_MAX_LOGICAL: f32 = 520.0;
+
 // Garden.
+pub const GARDEN_SCALE_MIN: f32 = 0.8;
+pub const GARDEN_SCALE_MAX: f32 = 2.5;
+pub const GARDEN_SCALE_DEFAULT: f32 = 1.6;
+/// Chance per harvested plant of a golden fruit (about 1 in 40 life cycles).
+pub const GOLDEN_FRUIT_CHANCE: f32 = 1.0 / 40.0;
+/// Chance per flowering plant of rainbow flowers.
+pub const RAINBOW_BLOOM_CHANCE: f32 = 1.0 / 25.0;
+/// Chance at a harvest that the next sowing is a secret plant whose rule holds.
+pub const SECRET_PLANT_CHANCE: f32 = 0.125;
 pub const STAGE_THRESHOLDS: [u32; 7] = [0, 8, 30, 70, 110, 150, 190];
 pub const DROOP_FRESHNESS: f32 = 0.4;
 pub const FRESHNESS_PER_CUP: f32 = 0.2;
@@ -210,3 +298,96 @@ pub const TEAM_NUDGE_WINDOW_S: u64 = 600;
 // Files.
 pub const LOG_MAX_BYTES: u64 = 256 * 1024;
 pub const HISTORY_DAYS: usize = 30;
+
+// Frame pacing and smooth motion (smooth.rs).
+/// Frame rate while only the companion layer (pet mode, Pomodoro focus) is on screen.
+pub const COMPANION_FPS: u32 = 15;
+/// Layer rects snap outward to this grid (physical px), so a moving actor does not resize or re-anchor its window every frame.
+pub const LAYER_GRID_PX: i32 = 32;
+/// A layer rect that could shrink waits this long before it does (hysteresis against grow-shrink flicker).
+pub const LAYER_SHRINK_DELAY_S: f32 = 0.75;
+/// Time constant of the smoothed frame `dt` that motion integrates with.
+pub const DT_SMOOTH_TAU_S: f32 = 0.25;
+
+// Quests, stickers, wardrobe, house (docs/arch/architecture.md § Progress).
+pub const QUESTS_PER_DAY: usize = 3;
+pub const QUEST_POOL_MIN: usize = 60;
+pub const STICKER_SETS: usize = 10;
+pub const STICKERS_PER_SET: usize = 8;
+pub const STICKER_COUNT: usize = STICKER_SETS * STICKERS_PER_SET;
+/// A completed daily quest pastes one sticker; completing all three on a day adds a bonus sticker.
+pub const STICKERS_PER_QUEST: u8 = 1;
+pub const WEEKLY_QUEST_FIRST_WEEKDAY_INDEX: u8 = 0;
+pub const WARDROBE_OUTFITS_MAX: usize = 6;
+pub const WARDROBE_ITEMS_MIN: usize = 40;
+pub const HOUSE_DECOR_MIN: usize = 54;
+pub const HOUSE_DECOR_MAX: usize = 96;
+/// Decorations that can stand in the house at once.
+pub const HOUSE_PLACED_MAX: usize = 10;
+/// Giọt waves from the house window or sleeps inside at most this many times a day, only while the pot is shown.
+pub const HOUSE_OCCUPANT_PER_DAY: u8 = 3;
+
+// Diary.
+/// The weekly card is due from this hour on Friday (or at the first appearance after).
+pub const DIARY_FROM_HOUR: u16 = 15;
+pub const DIARY_MIN_WORK_DAYS: u32 = 2;
+
+// Performances.
+pub const PERFORM_MIN_GAP_MIN: i64 = 90;
+pub const PERFORM_AMBIENT_CHANCE: f32 = 0.15;
+pub const PERFORM_MAX_MS: u64 = 12_000;
+
+// Pomodoro defaults (config sanitizes against the ranges).
+pub const POMO_FOCUS_MIN: u32 = 25;
+pub const POMO_SHORT_MIN: u32 = 5;
+pub const POMO_LONG_MIN: u32 = 15;
+pub const POMO_ROUNDS_LONG: u32 = 4;
+
+// Machine state (machine.rs).
+pub const MACHINE_BATTERY_LOW_PERCENT: u8 = 20;
+pub const MACHINE_UPTIME_LONG_HOURS: u32 = 72;
+pub const MACHINE_MONITORS_MANY: u8 = 3;
+pub const MACHINE_EARLY_BEFORE: TimeOfDay = TimeOfDay::hm(6, 30);
+/// Past the shift end by this many minutes counts as working late.
+pub const MACHINE_LATE_AFTER_END_MIN: u32 = 30;
+/// One machine remark at most this often, and each event kind at most once a day.
+pub const MACHINE_GAP_MIN: i64 = 120;
+
+// Facts.
+pub const FACT_TOPIC_COUNT: usize = 23;
+pub const FACTS_PER_DAY_DEFAULT: u32 = 3;
+pub const FACTS_PER_DAY_MAX: u32 = 12;
+/// Each "Hay quá!" adds this much weight to its topic when the next fact is drawn.
+pub const FACT_LIKE_WEIGHT: u32 = 2;
+pub const FACT_LIKE_CAP: u32 = 12;
+
+// Pet mode (petmode.rs).
+pub const PET_FPS_DEFAULT: u32 = 15;
+pub const PET_FPS_MIN: u32 = 5;
+pub const PET_FPS_MAX: u32 = 30;
+pub const PET_SIZE_DEFAULT: f32 = 0.5;
+
+// LAN diagnostics (lan_diag.rs, § LAN diagnostics).
+/// Adapters read again every Tick; at most this many are used.
+pub const LAN_ADAPTERS_MAX: usize = 8;
+pub const LAN_PEERS_MAX: usize = 8;
+/// Silence notice in the log after this long with at least `LAN_SILENT_MIN_SENT` sends and no foreign datagram.
+pub const LAN_SILENT_NOTICE_S: u64 = 600;
+pub const LAN_SILENT_MIN_SENT: u32 = 10;
+/// A definite blocker plus this long without a foreign datagram earns the one balloon.
+pub const LAN_BLOCKER_BALLOON_S: u64 = 300;
+pub const LAN_RECENT_REJECTS: usize = 8;
+
+// The ten 0.2.0 gestures (interaction.rs), logical px and ms.
+pub const HOLD_MS: u64 = 900;
+pub const FLICK_MIN_SPEED_LOGICAL: f32 = 1500.0;
+pub const CUP_LINGER_MS: u64 = 1_500;
+pub const SLOW_STROKE_MAX_SPEED_LOGICAL: f32 = 260.0;
+pub const SLOW_STROKE_REVERSALS: u32 = 5;
+pub const RIGHT_HOLD_MS: u64 = 700;
+pub const DRAG_CIRCLE_TURNS: f32 = 1.0;
+pub const VSHAKE_REVERSALS: u32 = 4;
+pub const HEAD_REST_MS: u64 = 2_500;
+
+// Rewards economy (economy.rs, shop.rs).
+pub const SHOP_DAILY_SLOTS: usize = 6;

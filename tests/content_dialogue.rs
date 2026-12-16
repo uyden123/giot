@@ -6,7 +6,9 @@ mod common;
 use giot::character::CharacterId;
 use giot::dialogue::{validate_lines, AppCategory, Ctx, Feeling, Filter, Line, TimeSlot};
 use giot::emotion::Mood;
+use giot::events::EventKind;
 use giot::garden::PlantKind;
+use giot::minigame::GameId;
 use giot::seasonal::Season;
 
 #[test]
@@ -48,29 +50,76 @@ fn count(lines: &[Line], f: impl Fn(&Line) -> bool) -> usize {
     lines.iter().filter(|l| f(l)).count()
 }
 
-/// The rule "every Giọt context has a level-1 line", generalized so `Dialogue::pick` never comes back empty: for
-/// every (speaker, ctx) pair and every level the pair can occur at (from max(ctx, speaker) minimum level), a generic
-/// line is eligible; for `required_filter` ctxs, one per value of that field.
-#[test]
-fn every_speaker_ctx_pair_has_a_fallback_at_every_level() {
+/// Which fallback lines are missing for `ctxs`: for every (speaker, ctx) pair and every level the pair can occur at (from max(ctx, speaker)
+/// minimum level), a generic line is eligible; for `required_filter` ctxs, one per value of that field (`plants`, `games`, `events`).
+fn missing_fallbacks(ctxs: &[Ctx], plants: &[PlantKind]) -> Vec<String> {
     let lines = common::dialogue().lines;
     let mut missing = Vec::new();
-    for ctx in Ctx::ALL {
+    for &ctx in ctxs {
         for &speaker in ctx.speakers() {
             for level in ctx.min_level().max(speaker.min_level())..=4 {
                 let ok = |extra: &dyn Fn(&Line) -> bool| lines.iter().any(|l| l.speaker == speaker && l.ctx == ctx && generic(l) && eligible_at(l, level) && extra(l));
                 match ctx.required_filter() {
                     Some("app") => AppCategory::ALL.iter().filter(|a| !ok(&|l| l.app == Filter::Is(**a))).for_each(|a| missing.push(format!("{speaker:?}/{ctx:?} L{level} app {a:?}"))),
-                    Some("plant") => PlantKind::ALL.iter().filter(|p| !ok(&|l| l.plant == Filter::Is(**p))).for_each(|p| missing.push(format!("{speaker:?}/{ctx:?} L{level} plant {p:?}"))),
+                    Some("plant") => plants.iter().filter(|p| !ok(&|l| l.plant == Filter::Is(**p))).for_each(|p| missing.push(format!("{speaker:?}/{ctx:?} L{level} plant {p:?}"))),
                     Some("feeling") => Feeling::ALL.iter().filter(|f| !ok(&|l| l.feeling == Filter::Is(**f))).for_each(|f| missing.push(format!("{speaker:?}/{ctx:?} L{level} feeling {f:?}"))),
+                    Some("game") => GameId::ALL.iter().filter(|g| !ok(&|l| l.game == Filter::Is(**g))).for_each(|g| missing.push(format!("{speaker:?}/{ctx:?} L{level} game {g:?}"))),
+                    Some("event") => EventKind::ALL.iter().filter(|e| !ok(&|l| l.event == Filter::Is(**e))).for_each(|e| missing.push(format!("{speaker:?}/{ctx:?} L{level} event {e:?}"))),
                     _ if !ok(&|_| true) => missing.push(format!("{speaker:?}/{ctx:?} L{level}")),
                     _ => {}
                 }
             }
         }
     }
+    missing
+}
+
+/// The rule "every Giọt context has a level-1 line", generalized so `Dialogue::pick` never comes back empty, plus the per-ctx line minimums for the 0.2.0 contexts.
+#[test]
+fn every_speaker_ctx_pair_has_a_fallback_at_every_level() {
+    let missing = missing_fallbacks(&Ctx::ALL, &PlantKind::ALL);
     assert!(missing.is_empty(), "no fallback line for:\n{}", missing.join("\n"));
 }
+
+#[test]
+fn new_ctx_coverage() {
+    let lines = common::dialogue().lines;
+    let mut short = Vec::new();
+    for ctx in Ctx::NEW {
+        for &speaker in ctx.speakers() {
+            let n = count(&lines, |l| l.speaker == speaker && l.ctx == ctx);
+            if n < NEW_CTX_MIN_LINES {
+                short.push(format!("{speaker:?}/{ctx:?}: {n} < {NEW_CTX_MIN_LINES}"));
+            }
+        }
+    }
+    for g in GameId::ALL {
+        let n = count(&lines, |l| l.ctx == Ctx::GameIntro && l.game == Filter::Is(g));
+        if n < 2 {
+            short.push(format!("game_intro {g:?}: {n} < 2"));
+        }
+    }
+    for e in EventKind::ALL {
+        let n = count(&lines, |l| l.ctx == Ctx::EventSay && l.event == Filter::Is(e));
+        if n < 2 {
+            short.push(format!("event_say {e:?}: {n} < 2"));
+        }
+    }
+    for p in PlantKind::ALL.into_iter().filter(|p| !PlantKind::ORIGINAL.contains(p)) {
+        let n = count(&lines, |l| l.ctx == Ctx::PlantIntro && l.plant == Filter::Is(p));
+        if n < 2 {
+            short.push(format!("plant_intro {p:?}: {n} < 2"));
+        }
+    }
+    assert!(short.is_empty(), "{}", short.join("\n"));
+    let giot = count(&lines, |l| l.speaker == CharacterId::Giot);
+    assert!(giot >= NEW_GIOT_LINES, "Giọt has {giot} lines < {NEW_GIOT_LINES}");
+}
+
+/// Lines per (speaker, new ctx) at least; the event, game and plant filters need two per value on top.
+const NEW_CTX_MIN_LINES: usize = 4;
+/// Giọt's total once the 0.2.0 content is in (150 before).
+const NEW_GIOT_LINES: usize = 450;
 
 #[test]
 fn line_count_minimums() {

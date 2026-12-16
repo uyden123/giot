@@ -1,0 +1,458 @@
+# Sổ sticker: 80 sticker, 10 bộ x 8, id = vị trí trong file (chỉ được thêm vào cuối, không đổi thứ tự).
+# Schema: docs/arch/architecture.md § Progress.
+#   id    = số thứ tự, bằng vị trí trong file (0..79)
+#   set   = water garden seasons friends games treats sky sea home party (bộ n giữ id n*8..n*8+8)
+#   name  = tên hiện dưới sticker khi đã có, tối đa 24 ký tự
+#   earn  = quy tắc nhận (cùng từ vựng với mục "unlock"); bỏ trống thì sticker là phần thưởng nhiệm vụ, rút ngẫu nhiên trong bộ
+# Một nửa số sticker có quy tắc nhận (trứng, thành tựu, cấp, chuỗi, thu hoạch, chương, Pomodoro, chuyện hay, biểu diễn); phần còn lại là thưởng nhiệm vụ.
+
+# Bộ water
+[[sticker]]
+id = 0
+set = "water"
+name = "Giọt đầu tiên"
+earn = { achievement = "first_cup" }
+
+[[sticker]]
+id = 1
+set = "water"
+name = "Ly nước đầy"
+
+[[sticker]]
+id = 2
+set = "water"
+name = "Cơn mưa rào"
+
+[[sticker]]
+id = 3
+set = "water"
+name = "Vũng nước nhỏ"
+
+[[sticker]]
+id = 4
+set = "water"
+name = "Hạt sương mai"
+earn = { total_cups = 100 }
+
+[[sticker]]
+id = 5
+set = "water"
+name = "Dòng suối bé"
+
+[[sticker]]
+id = 6
+set = "water"
+name = "Ngày đủ nước"
+earn = { achievement = "goal_days_10" }
+
+[[sticker]]
+id = 7
+set = "water"
+name = "Chuỗi bảy ngày"
+earn = { achievement = "streak_7" }
+
+# Bộ garden
+[[sticker]]
+id = 8
+set = "garden"
+name = "Mầm đầu tiên"
+earn = { achievement = "first_harvest" }
+
+[[sticker]]
+id = 9
+set = "garden"
+name = "Hạt giống nhỏ"
+
+[[sticker]]
+id = 10
+set = "garden"
+name = "Trái dưa hấu"
+earn = { harvest = "watermelon" }
+
+[[sticker]]
+id = 11
+set = "garden"
+name = "Hoa hướng dương"
+earn = { harvest = "sunflower" }
+
+[[sticker]]
+id = 12
+set = "garden"
+name = "Nụ hồng thắm"
+earn = { harvest = "rose" }
+
+[[sticker]]
+id = 13
+set = "garden"
+name = "Bạn ong chăm chỉ"
+earn = { achievement = "bee_friend" }
+
+[[sticker]]
+id = 14
+set = "garden"
+name = "Cây tí hon"
+
+[[sticker]]
+id = 15
+set = "garden"
+name = "Vườn bội thu"
+earn = { achievement = "harvest_10" }
+
+# Bộ seasons
+[[sticker]]
+id = 16
+set = "seasons"
+name = "Hoa xuân"
+
+[[sticker]]
+id = 17
+set = "seasons"
+name = "Nắng hè"
+
+[[sticker]]
+id = 18
+set = "seasons"
+name = "Lá thu vàng"
+
+[[sticker]]
+id = 19
+set = "seasons"
+name = "Tuyết đông"
+
+[[sticker]]
+id = 20
+set = "seasons"
+name = "Bao lì xì"
+earn = { egg = "tet_li_xi" }
+
+[[sticker]]
+id = 21
+set = "seasons"
+name = "Cây thông Noel"
+earn = { egg = "noel" }
+
+[[sticker]]
+id = 22
+set = "seasons"
+name = "Hoa mai vàng"
+earn = { harvest = "peach_blossom" }
+
+[[sticker]]
+id = 23
+set = "seasons"
+name = "Đèn lồng Trung thu"
+earn = { egg = "mid_autumn" }
+
+# Bộ friends
+[[sticker]]
+id = 24
+set = "friends"
+name = "Trà Sữa ngọt ngào"
+
+[[sticker]]
+id = 25
+set = "friends"
+name = "Cục Đá lạnh lùng"
+
+[[sticker]]
+id = 26
+set = "friends"
+name = "Mây Mẹ dịu dàng"
+earn = { chapter = 3 }
+
+[[sticker]]
+id = 27
+set = "friends"
+name = "Con Trỏ bạn thân"
+earn = { chapter = 2 }
+
+[[sticker]]
+id = 28
+set = "friends"
+name = "Ông Mặt Trời"
+earn = { met = "ong_mat_troi" }
+
+[[sticker]]
+id = 29
+set = "friends"
+name = "Mèo Mướp tinh nghịch"
+earn = { met = "meo_muop" }
+
+[[sticker]]
+id = 30
+set = "friends"
+name = "Bình Giữ Nhiệt"
+earn = { met = "binh_giu_nhiet" }
+
+[[sticker]]
+id = 31
+set = "friends"
+name = "Bé Hạt Mưa"
+earn = { met = "hat_mua" }
+
+# Bộ games
+[[sticker]]
+id = 32
+set = "games"
+name = "Xạ thủ bong bóng"
+
+[[sticker]]
+id = 33
+set = "games"
+name = "Tâng Giọt giỏi"
+
+[[sticker]]
+id = 34
+set = "games"
+name = "Nhà vô địch"
+earn = { achievement = "champion" }
+
+[[sticker]]
+id = 35
+set = "games"
+name = "Trí nhớ siêu phàm"
+
+[[sticker]]
+id = 36
+set = "games"
+name = "Oẳn tù tì"
+earn = { games_played = 5 }
+
+[[sticker]]
+id = 37
+set = "games"
+name = "Cao thủ phản xạ"
+
+[[sticker]]
+id = 38
+set = "games"
+name = "Cần thủ may mắn"
+earn = { games_won = 5 }
+
+[[sticker]]
+id = 39
+set = "games"
+name = "Đố vui liên hoàn"
+earn = { achievement = "gamer" }
+
+# Bộ treats
+[[sticker]]
+id = 40
+set = "treats"
+name = "Trân châu dai dai"
+
+[[sticker]]
+id = 41
+set = "treats"
+name = "Kem mát lạnh"
+
+[[sticker]]
+id = 42
+set = "treats"
+name = "Bánh quy giòn"
+
+[[sticker]]
+id = 43
+set = "treats"
+name = "Ly sinh tố"
+
+[[sticker]]
+id = 44
+set = "treats"
+name = "Dưa hấu mát"
+
+[[sticker]]
+id = 45
+set = "treats"
+name = "Chè đậu xanh"
+
+[[sticker]]
+id = 46
+set = "treats"
+name = "Trà đá vỉa hè"
+
+[[sticker]]
+id = 47
+set = "treats"
+name = "Nước dừa tươi"
+earn = { harvest = "coconut_palm" }
+
+# Bộ sky
+[[sticker]]
+id = 48
+set = "sky"
+name = "Mặt Trời mọc"
+
+[[sticker]]
+id = 49
+set = "sky"
+name = "Mây bông"
+
+[[sticker]]
+id = 50
+set = "sky"
+name = "Trăng non"
+
+[[sticker]]
+id = 51
+set = "sky"
+name = "Sao băng"
+earn = { egg = "shooting_star" }
+
+[[sticker]]
+id = 52
+set = "sky"
+name = "Cầu vồng nhỏ"
+
+[[sticker]]
+id = 53
+set = "sky"
+name = "Đêm đầy sao"
+
+[[sticker]]
+id = 54
+set = "sky"
+name = "Kính thiên văn"
+earn = { facts_told = 20 }
+
+[[sticker]]
+id = 55
+set = "sky"
+name = "Ngôi sao nước"
+earn = { chapter = 4 }
+
+# Bộ sea
+[[sticker]]
+id = 56
+set = "sea"
+name = "Vỏ sò nhỏ"
+earn = { chapter = 8 }
+
+[[sticker]]
+id = 57
+set = "sea"
+name = "Sao biển"
+
+[[sticker]]
+id = 58
+set = "sea"
+name = "Chú cua bé"
+
+[[sticker]]
+id = 59
+set = "sea"
+name = "Ngọn hải đăng"
+earn = { chapter = 12 }
+
+[[sticker]]
+id = 60
+set = "sea"
+name = "Thuyền giấy"
+earn = { chapter = 13 }
+
+[[sticker]]
+id = 61
+set = "sea"
+name = "Sóng lăn tăn"
+
+[[sticker]]
+id = 62
+set = "sea"
+name = "Chai thư trôi"
+earn = { chapter = 15 }
+
+[[sticker]]
+id = 63
+set = "sea"
+name = "Cá bơi lội"
+
+# Bộ home
+[[sticker]]
+id = 64
+set = "home"
+name = "Căn nhà nhỏ"
+earn = { level = 2 }
+
+[[sticker]]
+id = 65
+set = "home"
+name = "Cửa sổ sáng đèn"
+
+[[sticker]]
+id = 66
+set = "home"
+name = "Ghế sofa êm"
+
+[[sticker]]
+id = 67
+set = "home"
+name = "Khung ảnh"
+
+[[sticker]]
+id = 68
+set = "home"
+name = "Chậu cây xinh"
+
+[[sticker]]
+id = 69
+set = "home"
+name = "Bàn học nhỏ"
+earn = { pomodoros = 5 }
+
+[[sticker]]
+id = 70
+set = "home"
+name = "Mái nhà đầu tiên"
+earn = { chapter = 16 }
+
+[[sticker]]
+id = 71
+set = "home"
+name = "Vườn của tất cả"
+earn = { chapter = 24 }
+
+# Bộ party
+[[sticker]]
+id = 72
+set = "party"
+name = "Bánh sinh nhật"
+earn = { egg = "birthday" }
+
+[[sticker]]
+id = 73
+set = "party"
+name = "Bóng bay"
+
+[[sticker]]
+id = 74
+set = "party"
+name = "Pháo hoa"
+earn = { egg = "wish_1111" }
+
+[[sticker]]
+id = 75
+set = "party"
+name = "Mũ dự tiệc"
+
+[[sticker]]
+id = 76
+set = "party"
+name = "Hộp quà bí mật"
+
+[[sticker]]
+id = 77
+set = "party"
+name = "Sân khấu nhỏ"
+earn = { performances = 3 }
+
+[[sticker]]
+id = 78
+set = "party"
+name = "Micro vàng"
+earn = { performances = 10 }
+
+[[sticker]]
+id = 79
+set = "party"
+name = "Tiệc ngày vui"
+earn = { quests_done = 30 }

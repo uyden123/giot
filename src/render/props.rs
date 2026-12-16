@@ -1,8 +1,8 @@
-//! Scene props that are not held in hand, drawn into the actor's layer: rope (hang_rope), water-bubble parachute and its "bụp" pop, the big water bottle (sit_taskbar), Zzz bubble (doze), rain drops (ambient), splash, vapor puffs (Cục Đá) and the Thùng Rác (chapter 2). Positions are screen px; `draw` receives the layer origin.
+//! Scene props that are not held in hand, drawn into the actor's layer: rope (hang_rope), water-bubble parachute and its "bụp" pop, the big water bottle (sit_taskbar), Zzz bubble (doze), rain drops (ambient), splash, vapor puffs (Cục Đá), the Thùng Rác (chapter 2), and the 0.2.0 set for events, seasons and entrances (butterfly, soap bubble, paper plane, juggled drops, raincloud, skateboard, bobber, wire, balloon, bird, shooting star, kite, leaves, snowman, towel, lantern, lì xì, firework, cake, cloud beam, puddle, vine, flash, snowfall, sun). Positions are screen px; `draw` receives the layer origin.
 //! Art is authored in logical px relative to `PropSpec::at` and multiplied by `scale`.
 
 use super::{circle, ellipse, rgba, rounded_rect};
-use crate::anim::{clamp01, ease_out_cubic, lerp};
+use crate::anim::{clamp01, ease_out_back, ease_out_cubic, lerp};
 use crate::geom::{PointF, RectF};
 use std::f32::consts::{PI, TAU};
 use tiny_skia::{Color, Path, PathBuilder, PixmapMut, Transform};
@@ -27,6 +27,85 @@ pub enum Prop {
     Vapor { t: f32 },
     /// Cartoon Thùng Rác standing on the work-area bottom at `at`; `lid` 0 closed .. 1 open ("nuốt" gulp). Drawn on `LayerId::Prop`, in the bottom corner opposite the garden pot, while chapter 2 runs (`explore` shows it).
     TrashBin { lid: f32 },
+    /// Butterfly crossing at `at`; `flap` 0..1 loops (`butterfly_chase`).
+    Butterfly { flap: f32 },
+    /// One soap bubble of `radius` logical px at `at`, `t` seconds since it was blown; clickable (`Reaction::Tapped`).
+    SoapBubble { t: f32, radius: f32 },
+    /// Paper plane at `at` pointing along `angle` (radians, clockwise on screen).
+    PaperPlane { angle: f32 },
+    /// Three juggled droplets circling above `at`; `t` loops.
+    JuggleDrops { t: f32 },
+    /// Tiny raincloud above `at` with a few drops under it; `t` loops, `fade` 0..1 grows it in and out.
+    RainCloud { t: f32, fade: f32 },
+    /// Skateboard under `at`; `roll` 0..1 turns the wheels.
+    Skateboard { roll: f32 },
+    /// Fishing bobber floating at `at`; `dip` 0..1 sinks it; the line runs up to the rod tip `from`.
+    Bobber { dip: f32, from: PointF },
+    /// Wire from `at` to `to`, sagging a little; `wobble` radians of sway.
+    Wire { to: PointF, wobble: f32 },
+    /// Balloon `hue` (0..=5) above `at` on a string that ends at `at`; `t` loops.
+    Balloon { t: f32, hue: u8 },
+    /// Small bird at `at`; `flap` 0..1 loops, `perched` stops the wings.
+    Bird { flap: f32, perched: bool },
+    /// Shooting star with a tail crossing from `at` along `angle`; `t` seconds since it started.
+    ShootingStar { t: f32, angle: f32 },
+    /// Kite above `at` on a string that ends at `at`; `t` loops with the wind.
+    Kite { t: f32 },
+    /// Autumn leaves falling around `at`; `t` loops.
+    FallingLeaves { t: f32 },
+    /// Snowman standing on `at`; `build` 0..1 stacks the three balls and adds the face.
+    Snowman { build: f32 },
+    /// Beach towel lying at `at`.
+    Towel,
+    /// Hanging lantern at `at` (Trung thu); `t` loops (glow and sway).
+    Lantern { t: f32 },
+    /// Floating red envelopes around `at`; `t` loops.
+    LiXi { t: f32 },
+    /// Firework burst at `at`, `t` seconds since it started, gone after `FIREWORK_DURATION_S`; `seed` varies colors.
+    Firework { t: f32, seed: u32 },
+    /// Birthday cake with candles standing on `at`; `lit` 0..1 flame strength.
+    Cake { lit: f32 },
+    /// Soft beam of light from above down to `at`; `t` loops, `fade` 0..1.
+    CloudBeam { t: f32, fade: f32 },
+    /// Puddle on the floor at `at`; `rise` 0..1 raises the splash column (teleport).
+    Puddle { rise: f32 },
+    /// Vine hanging from the screen top point `top` down to the actor's hand at `at`.
+    Vine { top: PointF },
+    /// Camera flash: white burst around `at`, `t` seconds since it fired, gone after `FLASH_DURATION_S`.
+    Flash { t: f32 },
+    /// Snow falling around `at`; `t` loops.
+    Snowfall { t: f32 },
+    /// Sun in the corner above `at` with rays; `t` loops.
+    Sun { t: f32 },
+    /// Paper boat floating with its waterline at `at` (`paper_boat`); `t` loops (bob and ripples).
+    PaperBoat { t: f32 },
+    /// Snail crawling on the ground at `at`, head toward `dir` (+1 right, -1 left); `t` loops (eye stalks, shell shine).
+    Snail { t: f32, dir: f32 },
+    /// Small cannon standing on `at`, barrel aimed up and toward `dir` (+1 right, -1 left); `fired` is seconds since the shot (negative = loaded).
+    Cannon { dir: f32, fired: f32 },
+}
+
+impl Prop {
+    /// The props added in 0.2.0 (every one has art in `draw`; the original nine are not listed).
+    pub fn is_new(&self) -> bool {
+        !matches!(
+            self,
+            Prop::Rope { .. }
+                | Prop::Parachute { .. }
+                | Prop::Pop { .. }
+                | Prop::BigBottle { .. }
+                | Prop::Zzz { .. }
+                | Prop::Rain { .. }
+                | Prop::Splash { .. }
+                | Prop::Vapor { .. }
+                | Prop::TrashBin { .. }
+        )
+    }
+
+    /// Whether a left click on the prop's pixels is meant to reach the event that draws it (`Reaction::Tapped`): soap bubbles, leaves, envelopes.
+    pub fn clickable(&self) -> bool {
+        matches!(self, Prop::SoapBubble { .. } | Prop::FallingLeaves { .. } | Prop::LiXi { .. })
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -41,11 +120,18 @@ pub const POP_DURATION_S: f32 = 0.45;
 /// How long a splash stays visible (`Prop::Splash { t }`).
 pub const SPLASH_DURATION_S: f32 = 0.6;
 
+/// How long a firework burst stays visible (`Prop::Firework { t, .. }`).
+pub const FIREWORK_DURATION_S: f32 = 1.6;
+/// How long the camera flash stays visible (`Prop::Flash { t }`).
+pub const FLASH_DURATION_S: f32 = 0.3;
+
 /// Seconds a one-shot prop stays visible; `None` for props that loop or hold until the show drops them.
 pub fn lifetime(prop: &Prop) -> Option<f32> {
     match prop {
         Prop::Pop { .. } => Some(POP_DURATION_S),
         Prop::Splash { .. } => Some(SPLASH_DURATION_S),
+        Prop::Firework { .. } => Some(FIREWORK_DURATION_S),
+        Prop::Flash { .. } => Some(FLASH_DURATION_S),
         _ => None,
     }
 }
@@ -56,7 +142,7 @@ const AA_PAD_PX: f32 = 2.0;
 /// Screen-space extent, used to size the layer.
 pub fn bounds(spec: &PropSpec, scale: f32) -> RectF {
     let r = match spec.prop {
-        Prop::Rope { top } => rope_extent(rope_top_local(top, spec.at, scale)),
+        Prop::Rope { top } => rope_extent(local_of(top, spec.at, scale)),
         Prop::Parachute { open } => parachute_extent(open),
         Prop::Pop { .. } => pop_extent(),
         Prop::BigBottle { tilt } => bottle_extent(tilt),
@@ -65,6 +151,34 @@ pub fn bounds(spec: &PropSpec, scale: f32) -> RectF {
         Prop::Splash { .. } => SPLASH_EXTENT,
         Prop::Vapor { .. } => VAPOR_EXTENT,
         Prop::TrashBin { lid } => trash_extent(lid),
+        Prop::Butterfly { .. } => BUTTERFLY_EXTENT,
+        Prop::SoapBubble { radius, .. } => bubble_extent(radius),
+        Prop::PaperPlane { angle } => rotated_extent(PLANE_BOX, (0.0, 0.0), angle),
+        Prop::JuggleDrops { .. } => JUGGLE_EXTENT,
+        Prop::RainCloud { .. } => RAIN_CLOUD_EXTENT,
+        Prop::Skateboard { .. } => SKATE_EXTENT,
+        Prop::Bobber { from, .. } => bobber_extent(local_of(from, spec.at, scale)),
+        Prop::Wire { to, .. } => wire_extent(local_of(to, spec.at, scale)),
+        Prop::Balloon { .. } => BALLOON_EXTENT,
+        Prop::Bird { .. } => BIRD_EXTENT,
+        Prop::ShootingStar { t, angle } => star_extent(t, angle),
+        Prop::Kite { .. } => KITE_EXTENT,
+        Prop::FallingLeaves { .. } => LEAVES_EXTENT,
+        Prop::Snowman { .. } => SNOWMAN_EXTENT,
+        Prop::Towel => TOWEL_EXTENT,
+        Prop::Lantern { .. } => lantern_extent(),
+        Prop::LiXi { .. } => LIXI_EXTENT,
+        Prop::Firework { .. } => FIREWORK_EXTENT,
+        Prop::Cake { .. } => CAKE_EXTENT,
+        Prop::CloudBeam { .. } => BEAM_EXTENT,
+        Prop::Puddle { .. } => PUDDLE_EXTENT,
+        Prop::Vine { top } => rope_extent(local_of(top, spec.at, scale)),
+        Prop::Flash { .. } => FLASH_EXTENT,
+        Prop::Snowfall { .. } => SNOWFALL_EXTENT,
+        Prop::Sun { .. } => SUN_EXTENT,
+        Prop::PaperBoat { .. } => BOAT_EXTENT,
+        Prop::Snail { .. } => SNAIL_EXTENT,
+        Prop::Cannon { .. } => CANNON_EXTENT,
     };
     RectF::new(
         spec.at.x + r.left * scale - AA_PAD_PX,
@@ -79,7 +193,7 @@ pub fn draw(pm: &mut PixmapMut<'_>, spec: &PropSpec, origin: PointF, scale: f32)
     let ts = Transform::from_row(scale, 0.0, 0.0, scale, spec.at.x - origin.x, spec.at.y - origin.y);
     let mut ink = Ink { pm, ts };
     match spec.prop {
-        Prop::Rope { top } => draw_rope(&mut ink, rope_top_local(top, spec.at, scale)),
+        Prop::Rope { top } => draw_rope(&mut ink, local_of(top, spec.at, scale)),
         Prop::Parachute { open } => draw_parachute(&mut ink, open),
         Prop::Pop { t } => draw_pop(&mut ink, t),
         Prop::BigBottle { tilt } => draw_bottle(&mut ink, tilt),
@@ -88,6 +202,34 @@ pub fn draw(pm: &mut PixmapMut<'_>, spec: &PropSpec, origin: PointF, scale: f32)
         Prop::Splash { t } => draw_splash(&mut ink, t),
         Prop::Vapor { t } => draw_vapor(&mut ink, t),
         Prop::TrashBin { lid } => draw_trash_bin(&mut ink, lid),
+        Prop::Butterfly { flap } => draw_butterfly(&mut ink, flap),
+        Prop::SoapBubble { t, radius } => draw_soap_bubble(&mut ink, t, radius),
+        Prop::PaperPlane { angle } => draw_paper_plane(&mut ink, angle),
+        Prop::JuggleDrops { t } => draw_juggle_drops(&mut ink, t),
+        Prop::RainCloud { t, fade } => draw_rain_cloud(&mut ink, t, fade),
+        Prop::Skateboard { roll } => draw_skateboard(&mut ink, roll),
+        Prop::Bobber { dip, from } => draw_bobber(&mut ink, dip, local_of(from, spec.at, scale)),
+        Prop::Wire { to, wobble } => draw_wire(&mut ink, local_of(to, spec.at, scale), wobble),
+        Prop::Balloon { t, hue } => draw_balloon(&mut ink, t, hue),
+        Prop::Bird { flap, perched } => draw_bird(&mut ink, flap, perched),
+        Prop::ShootingStar { t, angle } => draw_shooting_star(&mut ink, t, angle),
+        Prop::Kite { t } => draw_kite(&mut ink, t),
+        Prop::FallingLeaves { t } => draw_falling_leaves(&mut ink, t),
+        Prop::Snowman { build } => draw_snowman(&mut ink, build),
+        Prop::Towel => draw_towel(&mut ink),
+        Prop::Lantern { t } => draw_lantern(&mut ink, t),
+        Prop::LiXi { t } => draw_lixi(&mut ink, t),
+        Prop::Firework { t, seed } => draw_firework(&mut ink, t, seed),
+        Prop::Cake { lit } => draw_cake(&mut ink, lit),
+        Prop::CloudBeam { t, fade } => draw_cloud_beam(&mut ink, t, fade),
+        Prop::Puddle { rise } => draw_puddle(&mut ink, rise),
+        Prop::Vine { top } => draw_vine(&mut ink, local_of(top, spec.at, scale)),
+        Prop::Flash { t } => draw_flash(&mut ink, t),
+        Prop::Snowfall { t } => draw_snowfall(&mut ink, t),
+        Prop::Sun { t } => draw_sun(&mut ink, t),
+        Prop::PaperBoat { t } => draw_paper_boat(&mut ink, t),
+        Prop::Snail { t, dir } => draw_snail(&mut ink, t, dir),
+        Prop::Cannon { dir, fired } => draw_cannon(&mut ink, dir, fired),
     }
 }
 
@@ -199,7 +341,7 @@ const TAPE_TILT_DEG: f32 = -12.0;
 const TAPE_REACH: f32 = 16.0;
 const KNOT_REACH: f32 = 11.0;
 
-fn rope_top_local(top: PointF, at: PointF, scale: f32) -> (f32, f32) {
+fn local_of(top: PointF, at: PointF, scale: f32) -> (f32, f32) {
     ((top.x - at.x) / scale, (top.y - at.y) / scale)
 }
 
@@ -858,6 +1000,879 @@ fn draw_bin_eyes(ink: &mut Ink<'_, '_>, k: f32) {
     }
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// 0.2.0 props: random events, seasonal scenes and the new entrances.
+
+fn water_line() -> Color {
+    rgba(45, 120, 200, 255)
+}
+
+fn bbox(points: &[(f32, f32)]) -> RectF {
+    points.iter().fold(RectF::new(f32::MAX, f32::MAX, f32::MIN, f32::MIN), |r, p| {
+        RectF::new(r.left.min(p.0), r.top.min(p.1), r.right.max(p.0), r.bottom.max(p.1))
+    })
+}
+
+fn upright_drop(ink: &mut Ink<'_, '_>, x: f32, y: f32, r: f32, opacity: f32) {
+    flying_drop(ink, x, y, r, (0.0, 1.0), opacity);
+}
+
+const BUTTERFLY_EXTENT: RectF = RectF::new(-17.0, -15.0, 17.0, 15.0);
+
+fn draw_butterfly(ink: &mut Ink<'_, '_>, flap: f32) {
+    let beat = 0.3 + 0.7 * (TAU * flap).cos().abs();
+    let edge = rgba(120, 58, 24, 255);
+    for side in [-1.0f32, 1.0] {
+        let mut w = ink.with(ink.ts.pre_translate(side * 6.5 * beat, -5.5).pre_rotate(side * 22.0));
+        w.fill_outlined(ellipse(0.0, 0.0, 6.8 * beat + 0.4, 8.0), rgba(255, 166, 64, 255), edge, 1.0);
+        w.fill(circle(0.0, -2.5, 1.6 * beat), rgba(255, 250, 235, 235));
+        let mut w = ink.with(ink.ts.pre_translate(side * 4.5 * beat, 5.0).pre_rotate(side * -18.0));
+        w.fill_outlined(ellipse(0.0, 0.0, 4.6 * beat + 0.4, 5.6), rgba(255, 208, 98, 255), edge, 1.0);
+        ink.stroke(quad((0.0, -6.0), (side * 2.0, -11.0), (side * 5.0, -13.5)), rgba(60, 34, 24, 255), 0.8);
+    }
+    ink.fill_outlined(ellipse(0.0, 0.0, 1.7, 6.8), rgba(70, 40, 30, 255), rgba(36, 20, 14, 255), 0.6);
+}
+
+fn bubble_radius(radius: f32) -> f32 {
+    if radius.is_finite() {
+        radius.clamp(2.0, 90.0)
+    } else {
+        2.0
+    }
+}
+
+fn bubble_extent(radius: f32) -> RectF {
+    let r = bubble_radius(radius) * 1.1 + 1.0;
+    RectF::new(-r, -r, r, r)
+}
+
+fn draw_soap_bubble(ink: &mut Ink<'_, '_>, t: f32, radius: f32) {
+    let r = bubble_radius(radius);
+    let wob = 1.0 + 0.045 * (TAU * 1.3 * t).sin();
+    let (rx, ry) = (r * wob, r / wob);
+    let line = 0.8 + 0.025 * r;
+    ink.fill(ellipse(0.0, 0.0, rx, ry), rgba(200, 228, 255, 48));
+    ink.fill(ellipse(0.12 * rx, 0.2 * ry, 0.8 * rx, 0.74 * ry), rgba(255, 190, 225, 30));
+    ink.stroke(ellipse(0.0, 0.0, rx, ry), rgba(110, 180, 240, 205), line);
+    ink.stroke(quad((0.15 * rx, 0.9 * ry), (0.85 * rx, 0.75 * ry), (0.93 * rx, 0.05 * ry)), rgba(255, 150, 205, 150), line * 1.2);
+    ink.stroke(quad((-0.9 * rx, -0.1 * ry), (-0.8 * rx, -0.8 * ry), (-0.1 * rx, -0.93 * ry)), rgba(140, 235, 200, 140), line * 1.2);
+    ink.stroke(quad((-0.62 * rx, -0.28 * ry), (-0.58 * rx, -0.72 * ry), (-0.2 * rx, -0.76 * ry)), rgba(255, 255, 255, 235), (0.09 * r).max(1.4));
+    ink.fill(circle(0.4 * rx, -0.42 * ry, (0.05 * r).max(0.9)), rgba(255, 255, 255, 220));
+}
+
+const PLANE_BOX: RectF = RectF::new(-15.0, -10.0, 16.0, 10.0);
+
+fn draw_paper_plane(ink: &mut Ink<'_, '_>, angle: f32) {
+    let mut p = ink.with(ink.ts.pre_rotate(angle.to_degrees()));
+    let edge = rgba(96, 118, 150, 255);
+    let mut upper = PathBuilder::new();
+    upper.move_to(15.0, 0.0);
+    upper.line_to(-13.0, -9.0);
+    upper.line_to(-6.0, -0.5);
+    upper.close();
+    let mut lower = PathBuilder::new();
+    lower.move_to(15.0, 0.0);
+    lower.line_to(-13.0, 9.0);
+    lower.line_to(-6.0, 0.5);
+    lower.close();
+    p.fill_outlined(lower.finish(), rgba(206, 220, 242, 255), edge, 1.0);
+    p.fill_outlined(upper.finish(), rgba(252, 254, 255, 255), edge, 1.0);
+    p.stroke(segment((15.0, 0.0), (-9.0, 0.0)), rgba(150, 170, 200, 255), 0.9);
+}
+
+const JUGGLE_CENTER: (f32, f32) = (0.0, -34.0);
+const JUGGLE_RADII: (f32, f32) = (28.0, 20.0);
+const JUGGLE_DROP_R: f32 = 4.4;
+const JUGGLE_EXTENT: RectF = RectF::new(-34.0, -67.0, 34.0, -8.0);
+
+fn draw_juggle_drops(ink: &mut Ink<'_, '_>, t: f32) {
+    for i in 0..3 {
+        let a = TAU * (t * 0.9 + i as f32 / 3.0);
+        let (x, y) = (JUGGLE_CENTER.0 + JUGGLE_RADII.0 * a.sin(), JUGGLE_CENTER.1 + JUGGLE_RADII.1 * a.cos());
+        upright_drop(ink, x, y, JUGGLE_DROP_R, 1.0);
+    }
+}
+
+const RAIN_CLOUD_EXTENT: RectF = RectF::new(-36.0, -110.0, 36.0, 4.0);
+const RAIN_CLOUD_DROPS: [(f32, f32); 5] = [(-20.0, 0.0), (-9.0, 0.37), (2.0, 0.71), (12.0, 0.18), (22.0, 0.55)];
+
+fn draw_rain_cloud(ink: &mut Ink<'_, '_>, t: f32, grow: f32) {
+    let k = clamp01(grow);
+    if k <= 0.0 {
+        return;
+    }
+    let s = 26.0 * ease_out_cubic(k);
+    let alpha = smoothstep(0.0, 0.4, k);
+    for (x, phase) in RAIN_CLOUD_DROPS {
+        let u = (t * 1.5 + phase).rem_euclid(1.0);
+        let y = -70.0 + 68.0 * u;
+        let a = alpha * smoothstep(0.0, 0.12, u) * (1.0 - smoothstep(0.9, 1.0, u));
+        ink.stroke(segment((x, y - 8.0), (x, y - 3.5)), fade(rgba(120, 185, 240, 160), a), 1.1);
+        upright_drop(ink, x, y, 2.6, a);
+    }
+    let y = -80.0;
+    ink.fill(puff(0.0, y + 1.2, s * 1.04), fade(rgba(96, 112, 140, 255), alpha));
+    ink.fill(puff(0.0, y, s), fade(rgba(176, 190, 212, 255), alpha));
+    ink.fill(puff(-0.15 * s, y - 0.18 * s, s * 0.7), fade(rgba(206, 216, 232, 255), alpha));
+    ink.stroke(quad((-0.45 * s, y - 0.3 * s), (-0.3 * s, y - 0.8 * s), (0.05 * s, y - 0.85 * s)), fade(rgba(255, 255, 255, 190), alpha), 1.4);
+}
+
+const SKATE_EXTENT: RectF = RectF::new(-33.0, -18.0, 33.0, 2.0);
+
+fn draw_skateboard(ink: &mut Ink<'_, '_>, roll: f32) {
+    let mut deck = PathBuilder::new();
+    deck.move_to(-29.0, -13.0);
+    deck.quad_to(-26.0, -8.5, -20.0, -8.5);
+    deck.line_to(20.0, -8.5);
+    deck.quad_to(26.0, -8.5, 29.0, -13.0);
+    let deck = deck.finish();
+    ink.stroke(deck.clone(), rgba(120, 40, 30, 255), 6.0);
+    ink.stroke(deck, rgba(232, 96, 72, 255), 4.0);
+    ink.stroke(segment((-16.0, -9.8), (16.0, -9.8)), rgba(255, 222, 200, 230), 0.9);
+    for x in [-15.0, 15.0] {
+        ink.fill(rect(x - 3.0, -7.0, x + 3.0, -5.0), rgba(120, 124, 136, 255));
+        ink.fill_outlined(circle(x, -3.6, 3.6), rgba(250, 236, 200, 255), rgba(90, 70, 50, 255), 1.0);
+        for k in 0..2 {
+            let (s, c) = (TAU * roll + k as f32 * PI / 2.0).sin_cos();
+            ink.stroke(segment((x - c * 2.6, -3.6 - s * 2.6), (x + c * 2.6, -3.6 + s * 2.6)), rgba(120, 90, 60, 255), 0.8);
+        }
+    }
+}
+
+const BOBBER_BOX: RectF = RectF::new(-20.0, -16.0, 20.0, 11.0);
+const BOBBER_R: f32 = 5.0;
+const BOBBER_SINK: f32 = 7.0;
+
+fn bobber_sag(from: (f32, f32)) -> (f32, f32) {
+    let top = (0.0, -BOBBER_R - 4.0);
+    let len = ((from.0 - top.0).powi(2) + (from.1 - top.1).powi(2)).sqrt();
+    ((from.0 + top.0) * 0.5, (from.1 + top.1) * 0.5 + 0.08 * len + 3.0)
+}
+
+fn bobber_extent(from: (f32, f32)) -> RectF {
+    let line = bbox(&[from, (0.0, -BOBBER_R - 4.0), bobber_sag(from)]).inflate(3.0);
+    BOBBER_BOX.union(&line)
+}
+
+fn draw_bobber(ink: &mut Ink<'_, '_>, dip: f32, from: (f32, f32)) {
+    let d = clamp01(dip);
+    let cy = -3.0 + BOBBER_SINK * d;
+    let sag = bobber_sag(from);
+    let mut line = PathBuilder::new();
+    line.move_to(from.0, from.1);
+    line.quad_to(sag.0, sag.1, 0.0, cy - BOBBER_R - 2.0);
+    let line = line.finish();
+    ink.stroke(line.clone(), rgba(90, 100, 112, 160), 1.5);
+    ink.stroke(line, rgba(240, 244, 248, 235), 0.7);
+    ink.stroke(ellipse(0.0, 1.0, 9.0 + 3.0 * d, 2.6 + 0.8 * d), rgba(110, 180, 240, 210), 1.0);
+    if d > 0.15 {
+        ink.stroke(ellipse(0.0, 1.0, 13.0 + 5.0 * d, 3.8 + 1.2 * d), fade(rgba(150, 205, 250, 200), d), 0.8);
+    }
+    ink.fill_outlined(circle(0.0, cy, BOBBER_R), rgba(255, 252, 248, 255), rgba(120, 60, 50, 255), 0.9);
+    let mut cap = PathBuilder::new();
+    cap.move_to(-BOBBER_R, cy);
+    super::particles::shape::arc(&mut cap, 0.0, cy, BOBBER_R, BOBBER_R, PI, TAU);
+    cap.close();
+    ink.fill_outlined(cap.finish(), rgba(236, 62, 60, 255), rgba(120, 30, 30, 255), 0.9);
+    ink.stroke(segment((0.0, cy - BOBBER_R), (0.0, cy - BOBBER_R - 2.6)), rgba(120, 60, 50, 255), 1.2);
+    ink.fill(circle(-1.8, cy - 2.2, 0.9), rgba(255, 255, 255, 220));
+}
+
+const WIRE_MAX_WOBBLE: f32 = 0.6;
+
+fn wire_sag(len: f32) -> f32 {
+    2.0 * (2.0 + 0.012 * len)
+}
+
+fn wire_control(to: (f32, f32), wobble: f32) -> (f32, f32) {
+    let len = (to.0 * to.0 + to.1 * to.1).sqrt().max(1e-3);
+    let mut n = (-to.1 / len, to.0 / len);
+    if n.1 < 0.0 {
+        n = (-n.0, -n.1);
+    }
+    let dip = wire_sag(len) + len * 0.2 * wobble.clamp(-WIRE_MAX_WOBBLE, WIRE_MAX_WOBBLE);
+    (to.0 * 0.5 + n.0 * dip, to.1 * 0.5 + n.1 * dip)
+}
+
+/// Screen point at curve parameter `s` (0 at `at`, 1 at `to`) of the wire drawn for `Prop::Wire { to, wobble }`: where a walker stands on it.
+pub fn wire_point(at: PointF, to: PointF, wobble: f32, s: f32, scale: f32) -> PointF {
+    let end = local_of(to, at, scale);
+    let c = wire_control(end, wobble);
+    let u = 1.0 - s;
+    PointF::new(at.x + scale * (2.0 * u * s * c.0 + s * s * end.0), at.y + scale * (2.0 * u * s * c.1 + s * s * end.1))
+}
+
+fn wire_extent(to: (f32, f32)) -> RectF {
+    let len = (to.0 * to.0 + to.1 * to.1).sqrt();
+    let reach = wire_sag(len) + len * 0.2 * WIRE_MAX_WOBBLE;
+    let mid = (to.0 * 0.5, to.1 * 0.5);
+    bbox(&[(0.0, 0.0), to, (mid.0 - reach, mid.1 - reach), (mid.0 + reach, mid.1 + reach)]).inflate(6.0)
+}
+
+fn draw_wire(ink: &mut Ink<'_, '_>, to: (f32, f32), wobble: f32) {
+    let c = wire_control(to, wobble);
+    let mut wire = PathBuilder::new();
+    wire.move_to(0.0, 0.0);
+    wire.quad_to(c.0, c.1, to.0, to.1);
+    let wire = wire.finish();
+    ink.stroke(wire.clone(), rgba(50, 54, 64, 255), 2.6);
+    ink.stroke(wire, rgba(176, 182, 196, 255), 1.0);
+    for (x, y) in [(0.0, 0.0), to] {
+        ink.fill_outlined(circle(x, y, 3.6), rgba(210, 214, 224, 255), rgba(50, 54, 64, 255), 1.2);
+    }
+}
+
+const BALLOON_EXTENT: RectF = RectF::new(-26.0, -88.0, 26.0, 4.0);
+/// Fill and outline colors.
+type Duo = ((u8, u8, u8), (u8, u8, u8));
+
+const BALLOON_COLORS: [Duo; 6] = [
+    ((240, 80, 100), (150, 30, 50)),
+    ((250, 180, 60), (160, 100, 20)),
+    ((90, 190, 120), (30, 110, 60)),
+    ((80, 160, 235), (30, 90, 160)),
+    ((170, 110, 230), (96, 50, 150)),
+    ((255, 130, 180), (170, 60, 110)),
+];
+
+fn draw_balloon(ink: &mut Ink<'_, '_>, t: f32, hue: u8) {
+    let ((r, g, b), (ir, ig, ib)) = BALLOON_COLORS[usize::from(hue) % BALLOON_COLORS.len()];
+    let (bx, by) = (5.0 * (0.9 * t).sin(), -64.0 + 3.0 * (1.3 * t).sin());
+    let mut string = PathBuilder::new();
+    string.move_to(bx, by + 20.0);
+    string.cubic_to(bx - 6.0 * (1.7 * t).sin(), by + 34.0, bx + 6.0 * (1.1 * t).sin(), by + 48.0, 0.0, 0.0);
+    ink.stroke(string.finish(), rgba(90, 90, 100, 230), 0.9);
+    let mut knot = PathBuilder::new();
+    knot.move_to(bx, by + 17.5);
+    knot.line_to(bx - 2.6, by + 21.5);
+    knot.line_to(bx + 2.6, by + 21.5);
+    knot.close();
+    ink.fill_outlined(knot.finish(), rgba(r, g, b, 255), rgba(ir, ig, ib, 255), 0.8);
+    ink.fill_outlined(ellipse(bx, by, 15.0, 18.0), rgba(r, g, b, 255), rgba(ir, ig, ib, 255), 1.3);
+    ink.stroke(quad((bx - 10.0, by - 2.0), (bx - 10.0, by - 12.0), (bx - 3.0, by - 14.5)), rgba(255, 255, 255, 215), 2.0);
+    ink.fill(circle(bx - 4.0, by - 9.5, 1.2), rgba(255, 255, 255, 235));
+}
+
+const BIRD_EXTENT: RectF = RectF::new(-18.0, -27.0, 17.0, 2.0);
+
+fn draw_bird(ink: &mut Ink<'_, '_>, flap: f32, perched: bool) {
+    let (body, belly, wing, line) = (rgba(120, 178, 240, 255), rgba(238, 244, 252, 255), rgba(82, 140, 220, 255), rgba(40, 80, 150, 255));
+    for x in [-2.5, 2.5] {
+        ink.stroke(segment((x, -3.0), (x, -0.5)), rgba(230, 150, 60, 255), 1.1);
+    }
+    let mut tail = PathBuilder::new();
+    tail.move_to(-6.0, -10.0);
+    tail.line_to(-16.0, -13.0);
+    tail.line_to(-15.0, -6.5);
+    tail.close();
+    ink.fill_outlined(tail.finish(), wing, line, 0.9);
+    ink.fill_outlined(ellipse(0.0, -9.0, 8.5, 6.5), body, line, 1.0);
+    ink.fill(ellipse(1.5, -6.8, 5.5, 3.6), belly);
+    let lift = if perched { -8.0 } else { -55.0 * (TAU * flap).sin() };
+    let mut w = ink.with(ink.ts.pre_translate(-1.0, -11.0).pre_rotate(lift));
+    w.fill_outlined(ellipse(-4.0, 0.0, 6.2, 3.0), wing, line, 0.9);
+    ink.fill_outlined(circle(6.0, -15.0, 4.6), body, line, 1.0);
+    let mut beak = PathBuilder::new();
+    beak.move_to(10.2, -16.2);
+    beak.line_to(15.0, -14.6);
+    beak.line_to(10.2, -13.2);
+    beak.close();
+    ink.fill_outlined(beak.finish(), rgba(255, 196, 70, 255), rgba(170, 110, 20, 255), 0.7);
+    ink.fill(circle(7.4, -16.0, 1.0), rgba(30, 30, 40, 255));
+}
+
+const STAR_SPEED: f32 = 480.0;
+const STAR_TAIL: f32 = 90.0;
+const STAR_R: f32 = 7.0;
+const STAR_TAIL_SEGMENTS: usize = 18;
+
+fn star_head(t: f32, angle: f32) -> (f32, f32) {
+    let d = STAR_SPEED * t.max(0.0);
+    (d * angle.cos(), d * angle.sin())
+}
+
+fn star_extent(t: f32, angle: f32) -> RectF {
+    let head = star_head(t, angle);
+    let tail = (head.0 - STAR_TAIL * angle.cos(), head.1 - STAR_TAIL * angle.sin());
+    bbox(&[head, tail]).inflate(14.0)
+}
+
+fn draw_shooting_star(ink: &mut Ink<'_, '_>, t: f32, angle: f32) {
+    if t < 0.0 {
+        return;
+    }
+    let head = star_head(t, angle);
+    let (dx, dy) = (angle.cos(), angle.sin());
+    let along = |f: f32| (head.0 - dx * STAR_TAIL * f, head.1 - dy * STAR_TAIL * f);
+    for k in 0..STAR_TAIL_SEGMENTS {
+        let (f0, f1) = (k as f32 / STAR_TAIL_SEGMENTS as f32, (k + 1) as f32 / STAR_TAIL_SEGMENTS as f32);
+        let a = (1.0 - f0).powf(1.5);
+        ink.stroke(segment(along(f0), along(f1)), rgba(190, 220, 255, (150.0 * a) as u8), 7.0 * (1.0 - f0) + 1.0);
+        ink.stroke(segment(along(f0), along(f1)), rgba(255, 252, 235, (230.0 * a) as u8), 3.0 * (1.0 - f0) + 0.6);
+    }
+    for j in 0..3 {
+        let twinkle = (TAU * (t * 3.0 + j as f32 * 0.33)).sin().abs();
+        let (x, y) = along(0.25 + 0.25 * j as f32);
+        let off = 4.0 - 4.0 * j as f32;
+        ink.fill(sparkle(x - dy * off, y + dx * off, 3.2 * twinkle), rgba(255, 246, 200, 235));
+    }
+    ink.fill(circle(head.0, head.1, 12.0), rgba(255, 240, 180, 70));
+    let star = super::particles::shape::star(head.0, head.1, STAR_R, 0.45 * STAR_R, t * 3.0, 5);
+    ink.fill_outlined(star, rgba(255, 224, 98, 255), rgba(205, 135, 20, 255), 1.1);
+}
+
+const KITE_EXTENT: RectF = RectF::new(-62.0, -154.0, 62.0, 4.0);
+const KITE_TAIL_LEN: f32 = 36.0;
+
+fn kite_tail_point(bottom: (f32, f32), f: f32, t: f32) -> (f32, f32) {
+    (bottom.0 + 7.0 * (f * TAU * 1.5 + 3.0 * t).sin() * f, bottom.1 + KITE_TAIL_LEN * f)
+}
+
+fn draw_kite(ink: &mut Ink<'_, '_>, t: f32) {
+    let (kx, ky) = (26.0 * (0.9 * t).sin(), -112.0 + 14.0 * (1.7 * t + 1.0).sin());
+    let tilt = 0.35 * (0.9 * t + 0.6).cos();
+    let down = rotate((0.0, 20.0), tilt);
+    let bottom = (kx + down.0, ky + down.1);
+    ink.stroke(quad((0.0, 0.0), (bottom.0 * 0.4, bottom.1 * 0.5 + 10.0), bottom), rgba(80, 70, 60, 200), 0.9);
+    let mut wave = PathBuilder::new();
+    wave.move_to(bottom.0, bottom.1);
+    for i in 1..=8 {
+        let p = kite_tail_point(bottom, i as f32 / 8.0, t);
+        wave.line_to(p.0, p.1);
+    }
+    ink.stroke(wave.finish(), rgba(120, 70, 50, 230), 1.1);
+    let bows = [rgba(240, 84, 84, 255), rgba(255, 214, 80, 255), rgba(84, 170, 240, 255)];
+    for (f, color) in [0.3f32, 0.55, 0.8].into_iter().zip(bows) {
+        let (x, y) = kite_tail_point(bottom, f, t);
+        ink.fill_outlined(circle(x, y, 3.2), color, rgba(90, 50, 40, 255), 0.7);
+    }
+    let mut k = ink.with(ink.ts.pre_translate(kx, ky).pre_rotate(tilt.to_degrees()));
+    let (top, right, low, left, mid) = ((0.0, -20.0), (15.0, -3.0), (0.0, 20.0), (-15.0, -3.0), (0.0, -3.0));
+    let panels = [
+        ([top, right, mid], rgba(240, 84, 84, 255)),
+        ([right, low, mid], rgba(255, 214, 80, 255)),
+        ([low, left, mid], rgba(84, 170, 240, 255)),
+        ([left, top, mid], rgba(110, 200, 130, 255)),
+    ];
+    for (pts, color) in panels {
+        let mut pb = PathBuilder::new();
+        pb.move_to(pts[0].0, pts[0].1);
+        pb.line_to(pts[1].0, pts[1].1);
+        pb.line_to(pts[2].0, pts[2].1);
+        pb.close();
+        k.fill(pb.finish(), color);
+    }
+    let mut frame = PathBuilder::new();
+    frame.move_to(top.0, top.1);
+    for p in [right, low, left] {
+        frame.line_to(p.0, p.1);
+    }
+    frame.close();
+    let spar = rgba(90, 50, 40, 255);
+    k.stroke(frame.finish(), spar, 1.3);
+    k.stroke(segment(top, low), spar, 0.9);
+    k.stroke(segment(left, right), spar, 0.9);
+}
+
+const LEAVES_EXTENT: RectF = RectF::new(-96.0, -156.0, 96.0, 16.0);
+const LEAF_LANES: [f32; 7] = [-62.0, -36.0, -12.0, 14.0, 40.0, 64.0, -2.0];
+const LEAF_COLORS: [Duo; 4] = [
+    ((236, 132, 40), (150, 70, 24)),
+    ((214, 70, 44), (130, 36, 24)),
+    ((246, 188, 60), (160, 110, 24)),
+    ((178, 98, 40), (110, 56, 24)),
+];
+const LEAF_FALL_S: f32 = 4.0;
+
+fn draw_falling_leaves(ink: &mut Ink<'_, '_>, t: f32) {
+    for (i, x0) in LEAF_LANES.into_iter().enumerate() {
+        let phase = i as f32 * 0.31;
+        let u = (t / LEAF_FALL_S + phase).rem_euclid(1.0);
+        let a = smoothstep(0.0, 0.08, u) * (1.0 - smoothstep(0.9, 1.0, u));
+        let (x, y) = (x0 + 18.0 * (TAU * u * 1.3 + phase * 6.0).sin(), -140.0 + 140.0 * u);
+        let ((r, g, b), (ir, ig, ib)) = LEAF_COLORS[i % LEAF_COLORS.len()];
+        let mut leaf = ink.with(ink.ts.pre_translate(x, y).pre_rotate((TAU * u * 1.5 + phase * 5.0).to_degrees()));
+        let mut body = PathBuilder::new();
+        body.move_to(0.0, -10.0);
+        body.cubic_to(8.0, -5.0, 8.0, 5.0, 0.0, 10.0);
+        body.cubic_to(-8.0, 5.0, -8.0, -5.0, 0.0, -10.0);
+        body.close();
+        leaf.fill_outlined(body.finish(), fade(rgba(r, g, b, 255), a), fade(rgba(ir, ig, ib, 255), a), 1.0);
+        leaf.stroke(segment((0.0, -8.0), (0.0, 13.0)), fade(rgba(ir, ig, ib, 255), a), 0.9);
+    }
+}
+
+const SNOWMAN_EXTENT: RectF = RectF::new(-34.0, -80.0, 34.0, 4.0);
+/// Ball center y, radius, and the `build` span over which it grows.
+const SNOW_BALLS: [(f32, f32, f32, f32); 3] = [(-17.0, 17.0, 0.0, 0.35), (-44.0, 13.0, 0.3, 0.65), (-64.0, 10.0, 0.6, 0.9)];
+
+fn draw_snowman(ink: &mut Ink<'_, '_>, build: f32) {
+    let b = clamp01(build);
+    let (white, shade, edge) = (rgba(250, 252, 255, 255), rgba(206, 224, 244, 255), rgba(120, 164, 208, 255));
+    for (cy, r, from, to) in SNOW_BALLS {
+        let k = ease_out_back(smoothstep(from, to, b)).max(0.0);
+        if k <= 0.0 {
+            continue;
+        }
+        let mut ball = ink.with(ink.ts.pre_translate(0.0, cy).pre_scale(k, k));
+        ball.fill_outlined(circle(0.0, 0.0, r), white, edge, 1.3);
+        ball.fill(ellipse(0.3 * r, 0.35 * r, 0.62 * r, 0.5 * r), fade(shade, 0.8));
+        ball.fill(circle(-0.4 * r, -0.4 * r, 0.2 * r), rgba(255, 255, 255, 255));
+    }
+    let face = smoothstep(0.88, 1.0, b);
+    if face <= 0.0 {
+        return;
+    }
+    let (scarf, coal) = (rgba(220, 50, 60, 255), rgba(40, 44, 56, 255));
+    for side in [-1.0f32, 1.0] {
+        let twig = quad((side * 11.0, -46.0), (side * 22.0, -50.0), (side * 31.0, -58.0));
+        ink.stroke(twig, fade(rgba(110, 76, 44, 255), face), 1.8);
+    }
+    ink.stroke(quad((-9.0, -56.0), (0.0, -52.0), (9.0, -56.0)), fade(scarf, face), 3.2);
+    ink.fill(rect(4.0, -56.0, 8.0, -46.0), fade(scarf, face));
+    for x in [-3.6, 3.6] {
+        ink.fill(circle(x, -66.0, 1.3), fade(coal, face));
+    }
+    let mut nose = PathBuilder::new();
+    nose.move_to(0.0, -63.4);
+    nose.line_to(8.5, -62.0);
+    nose.line_to(0.0, -60.6);
+    nose.close();
+    ink.fill(nose.finish(), fade(rgba(255, 140, 40, 255), face));
+    for i in 0..4 {
+        let a = PI * (0.2 + 0.2 * i as f32);
+        ink.fill(circle(-a.cos() * 3.6, -59.0 + a.sin() * 1.8, 0.7), fade(coal, face));
+    }
+    for y in [-47.0, -40.0] {
+        ink.fill(circle(0.0, y, 1.4), fade(coal, face));
+    }
+}
+
+const TOWEL_EXTENT: RectF = RectF::new(-67.0, -11.0, 67.0, 5.0);
+const TOWEL_STRIPES: usize = 8;
+/// Far edge and near edge of the towel as (left x, right x, y).
+const TOWEL_FAR: (f32, f32, f32) = (-52.0, 52.0, -8.0);
+const TOWEL_NEAR: (f32, f32, f32) = (-62.0, 62.0, 2.0);
+
+fn draw_towel(ink: &mut Ink<'_, '_>) {
+    let colors = [rgba(240, 100, 100, 255), rgba(255, 250, 245, 255), rgba(100, 180, 235, 255), rgba(255, 250, 245, 255)];
+    let (far, near) = (TOWEL_FAR, TOWEL_NEAR);
+    for i in 0..TOWEL_STRIPES {
+        let (f0, f1) = (i as f32 / TOWEL_STRIPES as f32, (i + 1) as f32 / TOWEL_STRIPES as f32);
+        let mut pb = PathBuilder::new();
+        pb.move_to(lerp(far.0, far.1, f0), far.2);
+        pb.line_to(lerp(far.0, far.1, f1), far.2);
+        pb.line_to(lerp(near.0, near.1, f1), near.2);
+        pb.line_to(lerp(near.0, near.1, f0), near.2);
+        pb.close();
+        ink.fill(pb.finish(), colors[i % colors.len()]);
+    }
+    let mut outline = PathBuilder::new();
+    outline.move_to(far.0, far.2);
+    outline.line_to(far.1, far.2);
+    outline.line_to(near.1, near.2);
+    outline.line_to(near.0, near.2);
+    outline.close();
+    ink.stroke(outline.finish(), rgba(120, 90, 90, 255), 1.1);
+    for k in 0..6 {
+        let y = -7.0 + 1.6 * k as f32;
+        let f = (y - far.2) / (near.2 - far.2);
+        let (l, r) = (lerp(far.0, near.0, f), lerp(far.1, near.1, f));
+        ink.stroke(segment((l, y), (l - 4.0, y + 0.4)), rgba(255, 244, 236, 255), 0.7);
+        ink.stroke(segment((r, y), (r + 4.0, y + 0.4)), rgba(255, 244, 236, 255), 0.7);
+    }
+}
+
+const LANTERN_SWAY: f32 = 0.12;
+
+fn lantern_extent() -> RectF {
+    let base = RectF::new(-36.0, -4.0, 36.0, 76.0);
+    rotated_extent(base, (0.0, 0.0), LANTERN_SWAY).union(&rotated_extent(base, (0.0, 0.0), -LANTERN_SWAY))
+}
+
+fn draw_lantern(ink: &mut Ink<'_, '_>, t: f32) {
+    let sway = LANTERN_SWAY * (TAU * t / 3.0).sin();
+    let mut l = ink.with(ink.ts.pre_rotate(sway.to_degrees()));
+    let glow = 0.8 + 0.2 * (TAU * t / 1.7).sin();
+    for (r, a) in [(34.0, 24.0), (26.0, 34.0)] {
+        l.fill(circle(0.0, 32.0, r), rgba(255, 196, 90, (a * glow) as u8));
+    }
+    let (red, gold, line) = (rgba(224, 54, 54, 255), rgba(255, 206, 64, 255), rgba(120, 24, 24, 255));
+    let brass = rgba(150, 100, 20, 255);
+    l.stroke(segment((0.0, 0.0), (0.0, 12.0)), rgba(110, 70, 40, 255), 1.1);
+    l.fill_outlined(rounded_rect(&RectF::new(-7.0, 11.0, 7.0, 16.0), 1.5), gold, brass, 1.0);
+    l.fill_outlined(ellipse(0.0, 31.0, 17.0, 16.0), red, line, 1.3);
+    l.fill(ellipse(0.0, 31.0, 10.0, 12.0), rgba(255, 214, 120, (150.0 * glow) as u8));
+    for k in [-1.0f32, 1.0] {
+        l.stroke(quad((0.0, 15.5), (k * 18.0, 31.0), (0.0, 46.5)), fade(line, 0.7), 0.8);
+    }
+    l.fill_outlined(rounded_rect(&RectF::new(-9.0, 45.0, 9.0, 51.0), 1.5), gold, brass, 1.0);
+    for x in [-4.0f32, 0.0, 4.0] {
+        l.stroke(quad((x, 51.0), (x + 1.4, 58.0), (x - 0.6, 66.0)), rgba(255, 196, 70, 255), 1.1);
+    }
+    l.fill(circle(0.0, 67.0, 1.8), gold);
+}
+
+const LIXI_EXTENT: RectF = RectF::new(-62.0, -96.0, 62.0, -14.0);
+const LIXI_COUNT: usize = 4;
+
+fn draw_lixi(ink: &mut Ink<'_, '_>, t: f32) {
+    let (red, dark, gold) = (rgba(214, 40, 48, 255), rgba(150, 20, 30, 255), rgba(255, 206, 64, 255));
+    for i in 0..LIXI_COUNT {
+        let a = TAU * (t / 5.0 + i as f32 / LIXI_COUNT as f32);
+        let (x, y) = (44.0 * a.cos(), -56.0 + 20.0 * a.sin() + 4.0 * (TAU * t * 0.7 + i as f32).sin());
+        let mut e = ink.with(ink.ts.pre_translate(x, y).pre_rotate((0.25 * a.sin()).to_degrees()));
+        e.fill_outlined(rounded_rect(&RectF::new(-8.0, -11.0, 8.0, 11.0), 2.0), red, dark, 1.1);
+        let mut flap = PathBuilder::new();
+        flap.move_to(-8.0, -11.0);
+        flap.line_to(0.0, -2.0);
+        flap.line_to(8.0, -11.0);
+        flap.close();
+        e.fill_outlined(flap.finish(), rgba(236, 70, 72, 255), dark, 0.9);
+        e.stroke(segment((-5.0, 7.0), (5.0, 7.0)), gold, 1.2);
+        e.fill_outlined(circle(0.0, -2.0, 2.8), gold, rgba(190, 130, 20, 255), 0.8);
+    }
+}
+
+const FIREWORK_R: f32 = 56.0;
+const FIREWORK_DROOP: f32 = 24.0;
+const FIREWORK_EXTENT: RectF = RectF::new(-64.0, -64.0, 64.0, 84.0);
+const FIREWORK_COLORS: [(u8, u8, u8); 5] = [(255, 92, 138), (255, 206, 64), (110, 210, 150), (110, 180, 250), (190, 130, 240)];
+
+fn draw_firework(ink: &mut Ink<'_, '_>, t: f32, seed: u32) {
+    let u = t / FIREWORK_DURATION_S;
+    if !(0.0..1.0).contains(&u) {
+        return;
+    }
+    let reach = ease_out_cubic(clamp01(u / 0.7));
+    let alpha = 1.0 - smoothstep(0.55, 1.0, u);
+    let droop = FIREWORK_DROOP * u * u;
+    if u < 0.2 {
+        ink.fill(circle(0.0, 0.0, 14.0 * (1.0 - u / 0.2) + 3.0), fade(rgba(255, 255, 255, 235), 1.0 - u / 0.2));
+    }
+    for (ring, (count, scale)) in [(14usize, 1.0f32), (8, 0.58)].into_iter().enumerate() {
+        let (r, g, b) = FIREWORK_COLORS[(seed as usize).wrapping_add(ring * 2) % FIREWORK_COLORS.len()];
+        let mut trails = PathBuilder::new();
+        for i in 0..count {
+            let a = TAU * (i as f32 + 0.5 * ring as f32) / count as f32;
+            let head = (a.cos() * FIREWORK_R * scale * reach, a.sin() * FIREWORK_R * scale * reach + droop * scale);
+            let back = (head.0 - a.cos() * 16.0 * scale * (1.0 - u), head.1 - a.sin() * 16.0 * scale * (1.0 - u));
+            trails.move_to(back.0, back.1);
+            trails.line_to(head.0, head.1);
+            ink.fill(circle(head.0, head.1, 2.4 * scale + 0.6), fade(rgba(255, 252, 235, 255), alpha));
+        }
+        ink.stroke(trails.finish(), fade(rgba(r, g, b, 255), alpha), 3.0 * scale);
+    }
+}
+
+const CAKE_EXTENT: RectF = RectF::new(-42.0, -76.0, 42.0, 6.0);
+
+fn draw_cake(ink: &mut Ink<'_, '_>, lit: f32) {
+    let (cream, pink, line) = (rgba(255, 244, 214, 255), rgba(255, 170, 196, 255), rgba(150, 80, 90, 255));
+    ink.fill_outlined(ellipse(0.0, 1.0, 41.0, 4.5), rgba(214, 220, 230, 255), rgba(110, 120, 140, 255), 1.0);
+    ink.fill_outlined(rounded_rect(&RectF::new(-34.0, -24.0, 34.0, 0.0), 3.0), rgba(255, 224, 236, 255), line, 1.2);
+    ink.fill_outlined(rounded_rect(&RectF::new(-22.0, -42.0, 22.0, -24.0), 3.0), cream, line, 1.2);
+    for (left, right, y, n) in [(-34.0f32, 34.0f32, -24.0f32, 6usize), (-22.0, 22.0, -42.0, 4)] {
+        let step = (right - left) / n as f32;
+        let mut icing = PathBuilder::new();
+        icing.move_to(left, y - 1.0);
+        icing.line_to(right, y - 1.0);
+        for k in 0..n {
+            let x1 = right - k as f32 * step;
+            icing.quad_to(x1 - step * 0.5, y + 9.0, x1 - step, y - 1.0);
+        }
+        icing.close();
+        ink.fill_outlined(icing.finish(), pink, line, 1.0);
+    }
+    for x in [-26.0, -13.0, 0.0, 13.0, 26.0] {
+        ink.fill_outlined(circle(x, -12.0, 2.6), rgba(255, 90, 110, 255), rgba(150, 30, 50, 255), 0.8);
+    }
+    let flame = clamp01(lit);
+    for (i, x) in [-12.0f32, 0.0, 12.0].into_iter().enumerate() {
+        let stripe = if i % 2 == 0 { rgba(120, 190, 240, 255) } else { rgba(255, 150, 190, 255) };
+        ink.fill_outlined(rect(x - 1.8, -56.0, x + 1.8, -42.0), stripe, line, 0.8);
+        ink.stroke(segment((x, -56.0), (x, -58.0)), rgba(60, 50, 50, 255), 0.8);
+        if flame > 0.0 {
+            ink.fill(circle(x, -62.0, 7.0 * flame), rgba(255, 200, 80, (70.0 * flame) as u8));
+            ink.fill_outlined(teardrop(x, -61.5, 2.6 * flame), rgba(255, 170, 40, 255), rgba(220, 90, 20, 255), 0.7);
+            ink.fill(teardrop(x, -61.0, 1.2 * flame), rgba(255, 244, 190, 255));
+        }
+    }
+}
+
+const BEAM_TOP: f32 = -260.0;
+const BEAM_EXTENT: RectF = RectF::new(-62.0, BEAM_TOP - 4.0, 62.0, 12.0);
+
+fn beam_cone(half_top: f32, half_bottom: f32) -> Option<Path> {
+    let mut pb = PathBuilder::new();
+    pb.move_to(-half_top, BEAM_TOP);
+    pb.line_to(half_top, BEAM_TOP);
+    pb.line_to(half_bottom, 0.0);
+    pb.line_to(-half_bottom, 0.0);
+    pb.close();
+    pb.finish()
+}
+
+fn draw_cloud_beam(ink: &mut Ink<'_, '_>, t: f32, grow: f32) {
+    let k = clamp01(grow);
+    if k <= 0.0 {
+        return;
+    }
+    for (half_top, half_bottom, strength) in [(34.0, 58.0, 0.55), (24.0, 42.0, 0.8)] {
+        let stops = vec![
+            tiny_skia::GradientStop::new(0.0, rgba(255, 250, 225, 0)),
+            tiny_skia::GradientStop::new(0.45, rgba(255, 250, 225, (50.0 * strength * k) as u8)),
+            tiny_skia::GradientStop::new(1.0, rgba(255, 248, 215, (150.0 * strength * k) as u8)),
+        ];
+        let shader = tiny_skia::LinearGradient::new(
+            tiny_skia::Point::from_xy(0.0, BEAM_TOP),
+            tiny_skia::Point::from_xy(0.0, 0.0),
+            stops,
+            tiny_skia::SpreadMode::Pad,
+            Transform::identity(),
+        );
+        if let (Some(path), Some(shader)) = (beam_cone(half_top, half_bottom), shader) {
+            let paint = tiny_skia::Paint { shader, anti_alias: true, ..tiny_skia::Paint::default() };
+            ink.pm.fill_path(&path, &paint, tiny_skia::FillRule::Winding, ink.ts, None);
+        }
+    }
+    ink.fill(ellipse(0.0, 0.0, 58.0, 8.5), fade(rgba(255, 246, 205, 150), k));
+    ink.fill(ellipse(0.0, 0.0, 36.0, 5.0), fade(rgba(255, 255, 240, 190), k));
+    for i in 0..7 {
+        let u = (t / 3.0 + i as f32 * 0.143).rem_euclid(1.0);
+        let y = -8.0 + (BEAM_TOP + 30.0) * u;
+        let half = lerp(40.0, 26.0, u) * 0.6;
+        let x = half * ((i as f32 * 2.3).sin() + 0.2 * (TAU * u * 2.0 + i as f32).sin());
+        ink.fill(sparkle(x, y, 2.8), fade(rgba(255, 252, 230, 245), k * (PI * u).sin()));
+    }
+}
+
+const PUDDLE_EXTENT: RectF = RectF::new(-58.0, -142.0, 58.0, 12.0);
+const PUDDLE_COLUMN_H: f32 = 120.0;
+
+fn draw_puddle(ink: &mut Ink<'_, '_>, rise: f32) {
+    let k = clamp01(rise);
+    ink.fill_outlined(ellipse(0.0, 0.0, 50.0, 9.0), rgba(120, 190, 245, 205), water_line(), 1.3);
+    ink.stroke(ellipse(0.0, 0.0, 30.0, 5.0), rgba(255, 255, 255, 150), 0.9);
+    ink.fill(ellipse(-20.0, -2.0, 8.0, 1.8), rgba(255, 255, 255, 200));
+    if k <= 0.0 {
+        return;
+    }
+    let h = PUDDLE_COLUMN_H * ease_out_cubic(k);
+    let w = 13.0 + 3.0 * (PI * k).sin();
+    ink.fill_outlined(rounded_rect(&RectF::new(-w, -h, w, 2.0), w.min(h * 0.5)), rgba(130, 200, 250, 235), water_line(), 1.6);
+    ink.stroke(segment((-0.45 * w, -h + 8.0), (-0.45 * w, -6.0)), rgba(255, 255, 255, 215), 1.8);
+    for (i, dx) in [-0.9f32, -0.3, 0.4, 1.0].into_iter().enumerate() {
+        let lift = 6.0 + 5.0 * (i % 2) as f32;
+        upright_drop(ink, dx * (w + 8.0), -h - lift - 2.0 * (1.0 - k), 3.0, k);
+    }
+}
+
+fn draw_vine(ink: &mut Ink<'_, '_>, top: (f32, f32)) {
+    let (dark, body, leaf) = (rgba(48, 98, 44, 255), rgba(88, 158, 70, 255), rgba(120, 200, 90, 255));
+    let len = (top.0 * top.0 + top.1 * top.1).sqrt();
+    let (ux, uy) = if len > 0.5 { (top.0 / len, top.1 / len) } else { (0.0, -1.0) };
+    let (nx, ny) = (-uy, ux);
+    if len > 0.5 {
+        ink.stroke(segment((0.0, 0.0), top), dark, 4.6);
+        ink.stroke(segment((0.0, 0.0), top), body, 3.0);
+        let leaves = ((len / 14.0) as usize).min(ROPE_MAX_TWISTS);
+        for i in 1..leaves {
+            let side = if i % 2 == 0 { 1.0 } else { -1.0 };
+            let d = i as f32 * 14.0;
+            let (bx, by) = (ux * d, uy * d);
+            let tip = (bx + side * nx * 9.0 + ux * 3.0, by + side * ny * 9.0 + uy * 3.0);
+            let mid = (bx + side * nx * 5.0 + ux * 6.0, by + side * ny * 5.0 + uy * 6.0);
+            let mut pb = PathBuilder::new();
+            pb.move_to(bx, by);
+            pb.quad_to(mid.0 + nx * side * 2.5, mid.1 + ny * side * 2.5, tip.0, tip.1);
+            pb.quad_to(mid.0 - nx * side * 2.5, mid.1 - ny * side * 2.5, bx, by);
+            pb.close();
+            ink.fill_outlined(pb.finish(), leaf, dark, 0.9);
+        }
+    }
+    for k in 0..3 {
+        let a = (k as f32 - 1.0) * 52.0;
+        let mut tuft = ink.with(ink.ts.pre_translate(top.0, top.1).pre_rotate(a));
+        let mut pb = PathBuilder::new();
+        pb.move_to(0.0, 0.0);
+        pb.quad_to(6.0, -7.0, 0.0, -13.0);
+        pb.quad_to(-6.0, -7.0, 0.0, 0.0);
+        pb.close();
+        tuft.fill_outlined(pb.finish(), leaf, dark, 0.9);
+    }
+    ink.fill_outlined(circle(0.0, 0.0, 4.0), body, dark, 1.3);
+}
+
+const FLASH_EXTENT: RectF = RectF::new(-64.0, -64.0, 64.0, 64.0);
+
+fn draw_flash(ink: &mut Ink<'_, '_>, t: f32) {
+    let u = t / FLASH_DURATION_S;
+    if !(0.0..1.0).contains(&u) {
+        return;
+    }
+    let k = 1.0 - u;
+    let r = 14.0 + 40.0 * ease_out_cubic(u);
+    ink.fill(circle(0.0, 0.0, r), fade(rgba(255, 255, 255, 235), k * k));
+    ink.fill(sparkle(0.0, 0.0, r * 1.15), fade(rgba(255, 252, 220, 255), k));
+    let mut rays = PathBuilder::new();
+    for i in 0..8 {
+        let a = TAU * (i as f32 + 0.5) / 8.0;
+        rays.move_to(a.cos() * r * 0.7, a.sin() * r * 0.7);
+        rays.line_to(a.cos() * r * 1.1, a.sin() * r * 1.1);
+    }
+    ink.stroke(rays.finish(), fade(rgba(255, 255, 255, 255), k), 2.4);
+}
+
+const SNOWFALL_EXTENT: RectF = RectF::new(-116.0, -176.0, 116.0, 6.0);
+const SNOWFALL_FLAKES: usize = 16;
+
+fn draw_snowfall(ink: &mut Ink<'_, '_>, t: f32) {
+    for i in 0..SNOWFALL_FLAKES {
+        let f = i as f32;
+        let period = 5.0 + (i % 3) as f32;
+        let u = (t / period + f * 0.37).rem_euclid(1.0);
+        let a = smoothstep(0.0, 0.1, u) * (1.0 - smoothstep(0.92, 1.0, u));
+        let x = -100.0 + 200.0 * (f * 0.618).fract() + 8.0 * (TAU * u * 2.0 + f).sin();
+        let y = -170.0 + 170.0 * u;
+        let r = 1.8 + 1.6 * (f * 0.41).fract();
+        ink.fill_outlined(circle(x, y, r), fade(rgba(255, 255, 255, 255), a), fade(rgba(150, 190, 232, 255), a), 0.8);
+        if i % 3 == 0 {
+            ink.stroke(segment((x - r - 1.5, y), (x + r + 1.5, y)), fade(rgba(170, 205, 238, 255), a), 0.7);
+        }
+    }
+}
+
+const SUN_EXTENT: RectF = RectF::new(-42.0, -90.0, 42.0, -6.0);
+const SUN_CENTER_Y: f32 = -48.0;
+const SUN_RAYS: usize = 12;
+
+fn draw_sun(ink: &mut Ink<'_, '_>, t: f32) {
+    let mut s = ink.with(ink.ts.pre_translate(0.0, SUN_CENTER_Y));
+    s.fill(circle(0.0, 0.0, 40.0), rgba(255, 226, 120, 46));
+    s.fill(circle(0.0, 0.0, 30.0), rgba(255, 226, 120, 50));
+    let spin = TAU * t / 12.0;
+    let mut rays = PathBuilder::new();
+    for i in 0..SUN_RAYS {
+        let a = spin + TAU * i as f32 / SUN_RAYS as f32;
+        let pulse = 1.0 + 0.1 * (TAU * t * 0.8 + i as f32).sin();
+        rays.move_to(a.cos() * 25.0, a.sin() * 25.0);
+        rays.line_to(a.cos() * 33.0 * pulse, a.sin() * 33.0 * pulse);
+    }
+    let rays = rays.finish();
+    s.stroke(rays.clone(), rgba(240, 150, 20, 255), 5.0);
+    s.stroke(rays, rgba(255, 214, 64, 255), 3.0);
+    s.fill_outlined(circle(0.0, 0.0, 20.0), rgba(255, 214, 64, 255), rgba(240, 150, 20, 255), 1.6);
+    s.fill(circle(-6.5, -2.0, 1.7), rgba(120, 70, 20, 255));
+    s.fill(circle(6.5, -2.0, 1.7), rgba(120, 70, 20, 255));
+    s.fill(ellipse(-11.0, 4.5, 3.4, 2.0), rgba(255, 150, 110, 170));
+    s.fill(ellipse(11.0, 4.5, 3.4, 2.0), rgba(255, 150, 110, 170));
+    s.stroke(quad((-5.0, 5.0), (0.0, 10.0), (5.0, 5.0)), rgba(120, 70, 20, 255), 1.3);
+    s.stroke(quad((-12.0, -10.0), (-8.0, -15.0), (-2.0, -16.0)), rgba(255, 255, 255, 190), 1.6);
+}
+
+const BOAT_EXTENT: RectF = RectF::new(-64.0, -46.0, 64.0, 12.0);
+
+fn polygon(points: &[(f32, f32)]) -> Option<Path> {
+    let mut pb = PathBuilder::new();
+    for (i, (x, y)) in points.iter().enumerate() {
+        if i == 0 {
+            pb.move_to(*x, *y);
+        } else {
+            pb.line_to(*x, *y);
+        }
+    }
+    pb.close();
+    pb.finish()
+}
+
+fn draw_paper_boat(ink: &mut Ink<'_, '_>, t: f32) {
+    let (paper, shade, edge) = (rgba(252, 252, 255, 255), rgba(214, 224, 242, 255), rgba(96, 118, 150, 255));
+    let rock = 0.05 * (TAU * 0.8 * t).sin();
+    let mut b = ink.with(ink.ts.pre_translate(0.0, 2.0 * (TAU * 0.8 * t + 1.0).sin()).pre_rotate(rock.to_degrees()));
+    b.fill_outlined(polygon(&[(-34.0, -4.0), (34.0, -4.0), (46.0, -18.0), (-46.0, -18.0)]), shade, edge, 1.2);
+    b.fill_outlined(polygon(&[(-46.0, -18.0), (-12.0, -18.0), (0.0, -42.0), (12.0, -18.0), (46.0, -18.0), (34.0, 0.0), (-34.0, 0.0)]), paper, edge, 1.2);
+    b.stroke(segment((0.0, -42.0), (0.0, -18.0)), edge, 0.9);
+    b.stroke(segment((-12.0, -18.0), (-20.0, -4.0)), edge, 0.7);
+    b.stroke(segment((12.0, -18.0), (20.0, -4.0)), edge, 0.7);
+    for (i, x) in [-30.0f32, 0.0, 30.0].into_iter().enumerate() {
+        let u = (0.5 * t + i as f32 * 0.33).rem_euclid(1.0);
+        let a = smoothstep(0.0, 0.2, u) * (1.0 - smoothstep(0.7, 1.0, u));
+        ink.stroke(quad((x - 16.0 - 6.0 * u, 5.0), (x, 9.0), (x + 16.0 + 6.0 * u, 5.0)), fade(rgba(110, 180, 240, 255), 0.9 * a), 1.4);
+    }
+}
+
+const SNAIL_EXTENT: RectF = RectF::new(-74.0, -76.0, 74.0, 6.0);
+
+fn draw_snail(ink: &mut Ink<'_, '_>, t: f32, dir: f32) {
+    let mut s = ink.with(ink.ts.pre_scale(if dir < 0.0 { -1.0 } else { 1.0 }, 1.0));
+    let (skin, skin_edge) = (rgba(240, 214, 160, 255), rgba(150, 110, 60, 255));
+    let crawl = 0.6 * (TAU * 1.1 * t).sin();
+    let mut body = PathBuilder::new();
+    body.move_to(-46.0, 4.0);
+    body.quad_to(-50.0, -8.0, -34.0, -9.0);
+    body.line_to(26.0, -11.0);
+    body.quad_to(48.0, -12.0 + crawl, 54.0, -26.0);
+    body.quad_to(58.0, -32.0, 52.0, 0.0);
+    body.quad_to(50.0, 5.0, 40.0, 4.0);
+    body.close();
+    s.fill_outlined(body.finish(), skin, skin_edge, 1.4);
+    for (i, x) in [48.0f32, 56.0].into_iter().enumerate() {
+        let sway = 3.0 * (TAU * 0.9 * t + i as f32 * 1.4).sin();
+        s.stroke(quad((x, -26.0), (x + 2.0 + sway * 0.4, -38.0), (x + 3.0 + sway, -46.0)), skin_edge, 2.4);
+        s.fill_outlined(circle(x + 3.0 + sway, -47.0, 3.2), rgba(255, 255, 255, 255), skin_edge, 1.0);
+        s.fill(circle(x + 4.0 + sway, -47.0, 1.3), rgba(30, 40, 70, 255));
+    }
+    s.stroke(quad((50.0, -14.0), (53.0, -11.0), (56.0, -14.0)), skin_edge, 1.0);
+    s.fill_outlined(circle(-6.0, -34.0, 28.0), rgba(210, 130, 70, 255), rgba(120, 66, 34, 255), 1.6);
+    let mut spiral = PathBuilder::new();
+    for k in 0..=36 {
+        let u = k as f32 / 36.0;
+        let (r, a) = (3.0 + 21.0 * u, 3.2 * PI * u);
+        let (x, y) = (-6.0 + r * a.cos(), -34.0 + r * a.sin());
+        if k == 0 {
+            spiral.move_to(x, y);
+        } else {
+            spiral.line_to(x, y);
+        }
+    }
+    s.stroke(spiral.finish(), rgba(120, 66, 34, 255), 1.8);
+    let glint = smoothstep(0.0, 1.0, (0.4 * t).rem_euclid(1.0));
+    s.stroke(quad((-22.0, -42.0), (-20.0, -52.0), (-10.0, -56.0)), fade(rgba(255, 255, 255, 255), 0.8 - 0.4 * glint), 2.4);
+}
+
+const CANNON_EXTENT: RectF = RectF::new(-96.0, -100.0, 96.0, 6.0);
+const CANNON_ANGLE: f32 = 0.9;
+const SMOKE_S: f32 = 0.9;
+
+fn draw_cannon(ink: &mut Ink<'_, '_>, dir: f32, fired: f32) {
+    let sign = if dir < 0.0 { -1.0 } else { 1.0 };
+    let mut c = ink.with(ink.ts.pre_scale(sign, 1.0));
+    let (iron, iron_edge, wood) = (rgba(74, 82, 104, 255), rgba(30, 34, 52, 255), rgba(186, 122, 66, 255));
+    let kick = if (0.0..0.25).contains(&fired) { 7.0 * (1.0 - fired / 0.25) } else { 0.0 };
+    let mut barrel = c.with(c.ts.pre_translate(-kick * CANNON_ANGLE.cos(), -26.0 + kick * CANNON_ANGLE.sin()).pre_rotate(-CANNON_ANGLE.to_degrees()));
+    barrel.fill_outlined(polygon(&[(-26.0, -13.0), (30.0, -17.0), (30.0, 17.0), (-26.0, 13.0)]), iron, iron_edge, 1.6);
+    barrel.fill_outlined(rounded_rect(&RectF::new(26.0, -20.0, 38.0, 20.0), 3.0), rgba(96, 106, 130, 255), iron_edge, 1.4);
+    barrel.fill(rounded_rect(&RectF::new(-18.0, -9.0, 22.0, -5.0), 2.0), rgba(255, 255, 255, 60));
+    c.fill_outlined(circle(-4.0, -26.0, 11.0), iron, iron_edge, 1.4);
+    c.fill_outlined(circle(0.0, -12.0, 13.0), wood, rgba(110, 66, 30, 255), 1.6);
+    c.fill(circle(0.0, -12.0, 3.0), rgba(110, 66, 30, 255));
+    for i in 0..6 {
+        let a = TAU * i as f32 / 6.0;
+        c.stroke(segment((0.0, -12.0), (11.0 * a.cos(), -12.0 + 11.0 * a.sin())), rgba(110, 66, 30, 255), 1.4);
+    }
+    if (0.0..SMOKE_S).contains(&fired) {
+        let u = fired / SMOKE_S;
+        let mouth = (30.0 * CANNON_ANGLE.cos() + 14.0, -26.0 - 30.0 * CANNON_ANGLE.sin() - 4.0);
+        for k in 0..4 {
+            let spread = k as f32 - 1.5;
+            let r = (5.0 + 12.0 * ease_out_cubic(u)) * (0.8 + 0.1 * k as f32);
+            let (x, y) = (mouth.0 + 10.0 * spread * u + 12.0 * u, mouth.1 - 14.0 * u - 5.0 * (k % 2) as f32);
+            c.fill(circle(x, y, r), fade(rgba(236, 236, 242, 255), 0.85 * (1.0 - u)));
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -884,6 +1899,47 @@ mod tests {
             v.extend([Prop::Zzz { t }, Prop::Rain { t }, Prop::Vapor { t }]);
             v.push(Prop::Pop { t: i as f32 / 24.0 * POP_DURATION_S });
             v.push(Prop::Splash { t: i as f32 / 24.0 * SPLASH_DURATION_S });
+        }
+        v.extend(new_props());
+        v
+    }
+
+    /// The 0.2.0 props over a sweep of their time, size and angle parameters.
+    fn new_props() -> Vec<Prop> {
+        let mut v = vec![Prop::Towel];
+        for i in 0..24 {
+            let f = i as f32 / 23.0;
+            let t = i as f32 * 0.137;
+            let spread = lerp(-1.0, 1.0, f);
+            v.extend([
+                Prop::Butterfly { flap: f },
+                Prop::SoapBubble { t, radius: 4.0 + 40.0 * f },
+                Prop::PaperPlane { angle: lerp(-PI, PI, f) },
+                Prop::JuggleDrops { t },
+                Prop::RainCloud { t, fade: lerp(0.25, 1.0, f) },
+                Prop::Skateboard { roll: f },
+                Prop::Bobber { dip: f, from: PointF::new(AT.x + 90.0 * spread, AT.y - 120.0) },
+                Prop::Wire { to: PointF::new(AT.x + 260.0 * spread, AT.y - 40.0 * spread), wobble: 0.5 * spread },
+                Prop::Balloon { t, hue: (i % 7) as u8 },
+                Prop::Bird { flap: f, perched: i % 2 == 0 },
+                Prop::ShootingStar { t: f * 1.6, angle: lerp(0.2, 2.9, f) },
+                Prop::Kite { t },
+                Prop::FallingLeaves { t },
+                Prop::Snowman { build: lerp(0.1, 1.0, f) },
+                Prop::Lantern { t },
+                Prop::LiXi { t },
+                Prop::Firework { t: f * 0.8 * FIREWORK_DURATION_S, seed: i },
+                Prop::Cake { lit: f },
+                Prop::CloudBeam { t, fade: lerp(0.25, 1.0, f) },
+                Prop::Puddle { rise: f },
+                Prop::Vine { top: PointF::new(AT.x + 140.0 * spread, AT.y - 300.0) },
+                Prop::Flash { t: f * 0.99 * FLASH_DURATION_S },
+                Prop::Snowfall { t },
+                Prop::Sun { t },
+                Prop::PaperBoat { t },
+                Prop::Snail { t, dir: if i % 2 == 0 { 1.0 } else { -1.0 } },
+                Prop::Cannon { dir: if i % 2 == 0 { 1.0 } else { -1.0 }, fired: if i < 6 { -1.0 } else { f * SMOKE_S * 1.2 } },
+            ]);
         }
         v
     }
@@ -942,11 +1998,7 @@ mod tests {
         for prop in every_prop().into_iter().step_by(3) {
             let spec = PropSpec { prop, at: AT };
             let shift = |p: PointF| p.offset(13.0, -9.0);
-            let moved_prop = match prop {
-                Prop::Rope { top } => Prop::Rope { top: shift(top) },
-                other => other,
-            };
-            let moved = PropSpec { prop: moved_prop, at: shift(AT) };
+            let moved = PropSpec { prop: shift_prop(prop, PointF::new(13.0, -9.0)), at: shift(AT) };
             let (origin, a) = render(&spec, 1.5);
             let mut b = Pixmap::new(a.width(), a.height()).unwrap();
             draw(&mut b.as_mut(), &moved, shift(origin), 1.5);
@@ -956,11 +2008,13 @@ mod tests {
 
     #[test]
     fn one_shot_props_vanish_after_their_lifetime() {
-        for prop in [Prop::Pop { t: 0.0 }, Prop::Splash { t: 0.0 }] {
+        for prop in [Prop::Pop { t: 0.0 }, Prop::Splash { t: 0.0 }, Prop::Firework { t: 0.0, seed: 3 }, Prop::Flash { t: 0.0 }] {
             let life = lifetime(&prop).unwrap();
             let at = |t: f32| match prop {
                 Prop::Pop { .. } => Prop::Pop { t },
-                _ => Prop::Splash { t },
+                Prop::Splash { .. } => Prop::Splash { t },
+                Prop::Firework { seed, .. } => Prop::Firework { t, seed },
+                _ => Prop::Flash { t },
             };
             let (o, pm) = render(&PropSpec { prop: at(life * 0.9), at: AT }, 1.0);
             assert!(!drawn(o, &pm).is_empty());
@@ -1116,10 +2170,42 @@ mod tests {
         }
     }
 
+    /// Translates the screen points a prop carries (rope top, vine top, line start, wire end) by `at`.
     fn shift_prop(prop: Prop, at: PointF) -> Prop {
+        let moved = |p: PointF| PointF::new(at.x + p.x, at.y + p.y);
         match prop {
-            Prop::Rope { top } => Prop::Rope { top: PointF::new(at.x + top.x, at.y + top.y) },
+            Prop::Rope { top } => Prop::Rope { top: moved(top) },
+            Prop::Vine { top } => Prop::Vine { top: moved(top) },
+            Prop::Bobber { dip, from } => Prop::Bobber { dip, from: moved(from) },
+            Prop::Wire { to, wobble } => Prop::Wire { to: moved(to), wobble },
             other => other,
+        }
+    }
+
+    #[test]
+    fn clickable_props_have_solid_pixels_to_hit() {
+        for prop in new_props().into_iter().filter(|p| p.clickable() && !matches!(p, Prop::SoapBubble { radius, .. } if *radius < 12.0)) {
+            let (origin, pm) = render(&PropSpec { prop, at: AT }, 1.0);
+            assert!(drawn(origin, &pm).len() > 100, "{prop:?} is too faint to click");
+        }
+    }
+
+    #[test]
+    fn snowman_grows_with_build() {
+        let area = |build: f32| {
+            let (o, pm) = render(&PropSpec { prop: Prop::Snowman { build }, at: AT }, 1.0);
+            drawn(o, &pm).len()
+        };
+        assert!(area(0.2) < area(0.5) && area(0.5) < area(0.8) && area(0.8) < area(1.0));
+    }
+
+    #[test]
+    fn wire_and_line_reach_their_far_end() {
+        let far = PointF::new(AT.x + 200.0, AT.y - 30.0);
+        for prop in [Prop::Wire { to: far, wobble: 0.2 }, Prop::Bobber { dip: 0.0, from: far }] {
+            let (o, pm) = render(&PropSpec { prop, at: AT }, 1.0);
+            let px = drawn(o, &pm);
+            assert!(px.iter().any(|p| p.dist(far) < 6.0), "{prop:?} stops short of {far:?}");
         }
     }
 
@@ -1146,6 +2232,17 @@ mod tests {
             sheet(&format!("props_vapor{s}"), &vapor, scale);
             let bin: Vec<_> = [0.0, 0.3, 0.6, 1.0].map(|lid| (Prop::TrashBin { lid }, lid == 0.0)).to_vec();
             sheet(&format!("props_trash_bin{s}"), &bin, scale);
+            let far = |dx: f32, dy: f32| PointF::new(dx, dy);
+            let row = |name: &str, props: &[Prop], ghost: bool| {
+                let cells: Vec<_> = props.iter().map(|&p| (p, ghost)).collect();
+                sheet(&format!("props_{name}{s}"), &cells, scale);
+            };
+            row("small", &[Prop::Butterfly { flap: 0.0 }, Prop::Butterfly { flap: 0.25 }, Prop::SoapBubble { t: 0.0, radius: 12.0 }, Prop::SoapBubble { t: 0.3, radius: 26.0 }, Prop::PaperPlane { angle: -0.3 }, Prop::PaperPlane { angle: 0.5 }, Prop::JuggleDrops { t: 0.0 }, Prop::JuggleDrops { t: 0.4 }, Prop::Bird { flap: 0.0, perched: true }, Prop::Bird { flap: 0.25, perched: false }, Prop::Bird { flap: 0.75, perched: false }], false);
+            row("scene_a", &[Prop::RainCloud { t: 0.0, fade: 1.0 }, Prop::RainCloud { t: 0.5, fade: 0.4 }, Prop::Skateboard { roll: 0.0 }, Prop::Skateboard { roll: 0.2 }, Prop::Bobber { dip: 0.0, from: far(60.0, -80.0) }, Prop::Bobber { dip: 0.9, from: far(60.0, -80.0) }, Prop::Wire { to: far(150.0, -10.0), wobble: 0.0 }, Prop::Wire { to: far(150.0, -10.0), wobble: 0.4 }], true);
+            row("scene_b", &[Prop::Balloon { t: 0.0, hue: 0 }, Prop::Balloon { t: 1.0, hue: 3 }, Prop::Balloon { t: 2.0, hue: 4 }, Prop::Kite { t: 0.0 }, Prop::Kite { t: 2.0 }, Prop::ShootingStar { t: 0.2, angle: 0.4 }, Prop::ShootingStar { t: 0.7, angle: 0.4 }, Prop::Flash { t: 0.05 }, Prop::Flash { t: 0.2 }], true);
+            row("scene_c", &[Prop::Snowman { build: 0.2 }, Prop::Snowman { build: 0.55 }, Prop::Snowman { build: 0.8 }, Prop::Snowman { build: 1.0 }, Prop::Towel, Prop::Sun { t: 0.0 }, Prop::Lantern { t: 0.0 }, Prop::Lantern { t: 1.0 }, Prop::Cake { lit: 0.0 }, Prop::Cake { lit: 1.0 }], true);
+            row("scene_d", &[Prop::FallingLeaves { t: 0.5 }, Prop::FallingLeaves { t: 2.0 }, Prop::LiXi { t: 0.0 }, Prop::LiXi { t: 1.5 }, Prop::Snowfall { t: 2.0 }, Prop::Firework { t: 0.1, seed: 1 }, Prop::Firework { t: 0.5, seed: 2 }, Prop::Firework { t: 1.2, seed: 3 }], false);
+            row("scene_e", &[Prop::CloudBeam { t: 0.0, fade: 1.0 }, Prop::CloudBeam { t: 1.0, fade: 0.5 }, Prop::Puddle { rise: 0.0 }, Prop::Puddle { rise: 0.5 }, Prop::Puddle { rise: 1.0 }, Prop::Vine { top: far(40.0, -200.0) }, Prop::Vine { top: far(-60.0, -160.0) }], false);
         }
     }
 }

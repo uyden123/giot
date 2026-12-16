@@ -5,6 +5,7 @@
 use crate::character::expression::Expression;
 use crate::character::CharacterId;
 use crate::dialogue::{check_text, Ctx, Feeling, Var};
+use crate::easter::EasterEgg;
 use crate::story::Story;
 use crate::tuning::{ANNIVERSARIES, BUBBLE_MAX_CHARS, BUBBLE_MAX_CHOICES, BUTTON_LABEL_MAX_CHARS};
 use serde::Deserialize;
@@ -28,6 +29,9 @@ pub const REQUIRED_SCENES: &[&str] = &[
     "level_up_3",
     "level_up_4",
 ];
+
+/// Scenes the 0.2.0 code starts: the game invitation and one scene per easter egg (`EasterEgg::scene_id`).
+pub const GAME_INVITE_SCENE: &str = "game_invite";
 
 /// What the subject actor (the step's `speaker`) does when the step starts. Closed list: architecture.md § Show/director/scene contract.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -63,7 +67,38 @@ pub enum SceneAction {
     Sleep,
     Stretch,
     Clap,
+    /// One full turn on the spot (`Pose::Spin`) [1 s].
+    Spin,
+    /// Dancing with notes (`Pose::Dance`, `Particle::Note`) [2 s].
+    Dance,
+    /// Giggle fit (`Pose::Giggle`, `Expression::Laughing`) [1.5 s].
+    Giggle,
+    /// Shy blush (`Expression::Shy`, hands on the cheeks) [1.5 s].
+    Blush,
+    /// Sparkle burst around the subject (`Particle::Sparkle` burst) [1 s].
+    Sparkle,
 }
+
+/// Props a scene step can raise on the prop layer for the length of the step (`prop = "cake"`): the four that had art but no way to appear, and the 0.2.0 additions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ScenePropKind {
+    Cake,
+    CloudBeam,
+    Firework,
+    Lantern,
+    /// A paper confetti shower (`Particle::Confetti` burst emitter).
+    ConfettiRain,
+    /// A warm sun disk above the pot (Ông Mặt Trời scenes).
+    SunGlow,
+    /// A puddle at the actor's feet.
+    Puddle,
+    /// A fish bone (Mèo Mướp scenes).
+    FishBone,
+}
+
+/// The eight 0.2.0 side-character scenes (two per character, `cast::rules::scene_ids`).
+pub const NEW3_SCENES: [&str; 8] = ["sun_visit_1", "sun_visit_2", "cat_visit_1", "cat_visit_2", "flask_visit_1", "flask_visit_2", "rain_visit_1", "rain_visit_2"];
 
 /// What pressing a button changes besides branching.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
@@ -79,6 +114,8 @@ pub enum ChoiceEffect {
     SetTitle(String),
     /// Morning answer.
     Feeling(Feeling),
+    /// [Chơi!] in the `game_invite` scene: ends the scene and starts a minigame (`ShowRequest::Minigame`, the least recently played the player may play).
+    PlayGame,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -129,6 +166,9 @@ pub struct Step {
     /// Duration of a silent step (no text/ctx); default per action.
     #[serde(default)]
     pub hold_ms: Option<u32>,
+    /// Raise this prop on the prop layer from this step until the next step starts (the subject's own position, or the work-area center when the speaker is off stage).
+    #[serde(default)]
+    pub prop: Option<ScenePropKind>,
 }
 
 /// How a button-less text step moves on.
@@ -206,6 +246,16 @@ impl Scenes {
             errs.extend(validate_scene(sc).into_iter().map(|e| format!("scene {}: {e}", sc.id)));
         }
         errs
+    }
+
+    /// 0.2.0 scene ids the code starts that are absent: `game_invite` and `egg_<name>` for every `EasterEgg`.
+    pub fn missing_new(&self) -> Vec<String> {
+        std::iter::once(GAME_INVITE_SCENE.to_string()).chain(EasterEgg::ALL.into_iter().map(|e| e.scene_id())).filter(|id| self.get(id).is_none()).collect()
+    }
+
+    /// The 0.2.0 scene ids the code starts that are absent: `NEW3_SCENES` (the story chapters of seasons 2 and 3 are checked by `missing_required` through story.toml).
+    pub fn missing_new3(&self) -> Vec<String> {
+        NEW3_SCENES.iter().filter(|id| self.get(id).is_none()).map(|id| id.to_string()).collect()
     }
 
     /// Scene ids the code starts that are absent: `REQUIRED_SCENES`, every chapter scene, every anniversary scene.

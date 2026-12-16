@@ -158,6 +158,42 @@ pub enum Particle {
     Tear,
     /// Dizzy stars.
     Stars,
+    /// Music note (`dance_notes`, humming).
+    Note,
+    /// Soap bubble.
+    Bubble,
+    Leaf,
+    /// Flower petal.
+    Petal,
+    Snow,
+    Confetti,
+    /// "!" mark.
+    Exclaim,
+    /// "?" mark.
+    Question,
+    /// Water droplet spray (sneeze, splash).
+    Droplet,
+    /// Dust puff (landing, skid, skate).
+    Dust,
+    /// Gold coin (lì xì).
+    Coin,
+}
+
+impl Particle {
+    /// The particles that exist since 0.2.0; art for them is separate from the original seven.
+    pub const NEW: [Particle; 11] = [
+        Particle::Note,
+        Particle::Bubble,
+        Particle::Leaf,
+        Particle::Petal,
+        Particle::Snow,
+        Particle::Confetti,
+        Particle::Exclaim,
+        Particle::Question,
+        Particle::Droplet,
+        Particle::Dust,
+        Particle::Coin,
+    ];
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

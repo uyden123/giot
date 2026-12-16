@@ -3,13 +3,27 @@
 //! Ambient activities and hide-and-seek reuse the same trait (`activity`, `hide_seek`).
 //! `EntranceId::min_level` is the unlock table, shared with relationship gating.
 
+pub mod balloon_descent;
+pub mod bubble_float;
+pub mod cannon_pop;
+pub mod drip_down;
+pub mod kite_glide;
+pub mod paper_boat;
+pub mod roll_in;
+pub mod snail_ride;
+pub mod tumble_in;
+pub mod bounce_in;
+pub mod cloud_beam;
 pub mod doze;
+pub mod edge_slide;
 pub mod hang_rope;
 pub mod parachute;
 pub mod peek_side;
 pub mod rise_taskbar;
 pub mod shy;
 pub mod sit_taskbar;
+pub mod teleport;
+pub mod vine_swing;
 pub mod wave_corner;
 pub mod window_edge;
 pub mod window_ride;
@@ -24,7 +38,7 @@ use crate::emotion::EmotionEvent;
 use crate::frame::{Edge, FrameRequest, MonitorInfo, WindowInfo};
 use crate::geom::{PointF, RectF};
 use crate::hide_seek::HideOutcome;
-use crate::render::props::PropSpec;
+use crate::render::props::{Prop, PropSpec};
 use crate::time::{LocalDateTime, TimeOfDay};
 use crate::tuning::{DOZE_END, DOZE_START, REACTION_HOLD_MS};
 use serde::{Deserialize, Serialize};
@@ -43,10 +57,24 @@ pub enum EntranceId {
     WindowEdge,
     Doze,
     WindowRide,
+    BounceIn,
+    Teleport,
+    BalloonDescent,
+    EdgeSlide,
+    VineSwing,
+    CloudBeam,
+    RollIn,
+    DripDown,
+    BubbleFloat,
+    PaperBoat,
+    TumbleIn,
+    SnailRide,
+    CannonPop,
+    KiteGlide,
 }
 
 impl EntranceId {
-    pub const ALL: [EntranceId; 10] = [
+    pub const ALL: [EntranceId; 24] = [
         EntranceId::PeekSide,
         EntranceId::RiseTaskbar,
         EntranceId::HangRope,
@@ -57,6 +85,20 @@ impl EntranceId {
         EntranceId::WindowEdge,
         EntranceId::Doze,
         EntranceId::WindowRide,
+        EntranceId::BounceIn,
+        EntranceId::Teleport,
+        EntranceId::BalloonDescent,
+        EntranceId::EdgeSlide,
+        EntranceId::VineSwing,
+        EntranceId::CloudBeam,
+        EntranceId::RollIn,
+        EntranceId::DripDown,
+        EntranceId::BubbleFloat,
+        EntranceId::PaperBoat,
+        EntranceId::TumbleIn,
+        EntranceId::SnailRide,
+        EntranceId::CannonPop,
+        EntranceId::KiteGlide,
     ];
 
     /// The snake_case id used in config, `--demo <id>` and logs.
@@ -72,6 +114,20 @@ impl EntranceId {
             EntranceId::WindowEdge => "window_edge",
             EntranceId::Doze => "doze",
             EntranceId::WindowRide => "window_ride",
+            EntranceId::BounceIn => "bounce_in",
+            EntranceId::Teleport => "teleport",
+            EntranceId::BalloonDescent => "balloon_descent",
+            EntranceId::EdgeSlide => "edge_slide",
+            EntranceId::VineSwing => "vine_swing",
+            EntranceId::CloudBeam => "cloud_beam",
+            EntranceId::RollIn => "roll_in",
+            EntranceId::DripDown => "drip_down",
+            EntranceId::BubbleFloat => "bubble_float",
+            EntranceId::PaperBoat => "paper_boat",
+            EntranceId::TumbleIn => "tumble_in",
+            EntranceId::SnailRide => "snail_ride",
+            EntranceId::CannonPop => "cannon_pop",
+            EntranceId::KiteGlide => "kite_glide",
         }
     }
 
@@ -82,9 +138,25 @@ impl EntranceId {
     /// Relationship level that unlocks it (§ Mối quan hệ).
     pub fn min_level(self) -> u8 {
         match self {
-            EntranceId::PeekSide | EntranceId::Shy => 1,
-            EntranceId::RiseTaskbar | EntranceId::WaveCorner | EntranceId::SitTaskbar | EntranceId::Doze => 2,
-            EntranceId::HangRope | EntranceId::Parachute | EntranceId::WindowEdge | EntranceId::WindowRide => 3,
+            EntranceId::PeekSide | EntranceId::Shy | EntranceId::BounceIn | EntranceId::RollIn | EntranceId::DripDown | EntranceId::BubbleFloat => 1,
+            EntranceId::RiseTaskbar
+            | EntranceId::WaveCorner
+            | EntranceId::SitTaskbar
+            | EntranceId::Doze
+            | EntranceId::Teleport
+            | EntranceId::BalloonDescent
+            | EntranceId::EdgeSlide
+            | EntranceId::PaperBoat
+            | EntranceId::TumbleIn
+            | EntranceId::SnailRide => 2,
+            EntranceId::HangRope
+            | EntranceId::Parachute
+            | EntranceId::WindowEdge
+            | EntranceId::WindowRide
+            | EntranceId::VineSwing
+            | EntranceId::CloudBeam
+            | EntranceId::CannonPop
+            | EntranceId::KiteGlide => 3,
         }
     }
 }
@@ -114,6 +186,9 @@ pub enum Reaction {
     Grabbed,
     /// Cursor touched the raised hand, `elapsed_ms` after the offer started.
     HandTouched { elapsed_ms: u64 },
+    /// A left click on the actor's layer that missed every hit region, so it landed on a prop the actor draws (a soap bubble to pop,
+    /// a falling leaf); `at` is the screen position. Entrances that draw nothing clickable ignore it.
+    Tapped { at: PointF },
     /// Leave now (summon timeout, demo next, quit).
     Leave,
 }
@@ -262,13 +337,25 @@ pub fn is_doze_time(t: TimeOfDay) -> bool {
 /// Relative weight in the random pick.
 pub fn weight(id: EntranceId) -> u32 {
     match id {
-        EntranceId::PeekSide | EntranceId::RiseTaskbar | EntranceId::WindowRide => 3,
+        EntranceId::PeekSide | EntranceId::RiseTaskbar | EntranceId::WindowRide | EntranceId::BounceIn | EntranceId::RollIn => 3,
         EntranceId::WaveCorner
         | EntranceId::SitTaskbar
         | EntranceId::HangRope
         | EntranceId::Parachute
         | EntranceId::Shy
-        | EntranceId::WindowEdge => 2,
+        | EntranceId::WindowEdge
+        | EntranceId::Teleport
+        | EntranceId::BalloonDescent
+        | EntranceId::EdgeSlide
+        | EntranceId::VineSwing
+        | EntranceId::CloudBeam
+        | EntranceId::DripDown
+        | EntranceId::BubbleFloat
+        | EntranceId::PaperBoat
+        | EntranceId::TumbleIn
+        | EntranceId::SnailRide
+        | EntranceId::CannonPop
+        | EntranceId::KiteGlide => 2,
         // Only available 90 minutes a day, so it gets the heaviest weight inside that window.
         EntranceId::Doze => 5,
     }
@@ -304,6 +391,20 @@ pub fn create(id: EntranceId, ctx: &EntranceCtx<'_>, rng: &mut fastrand::Rng) ->
         EntranceId::WindowEdge => Box::new(window_edge::WindowEdge::new(ctx, rng)),
         EntranceId::Doze => Box::new(doze::Doze::new(ctx, rng)),
         EntranceId::WindowRide => Box::new(window_ride::WindowRide::new(ctx, rng)),
+        EntranceId::BounceIn => Box::new(bounce_in::BounceIn::new(ctx, rng)),
+        EntranceId::Teleport => Box::new(teleport::Teleport::new(ctx, rng)),
+        EntranceId::BalloonDescent => Box::new(balloon_descent::BalloonDescent::new(ctx, rng)),
+        EntranceId::EdgeSlide => Box::new(edge_slide::EdgeSlide::new(ctx, rng)),
+        EntranceId::VineSwing => Box::new(vine_swing::VineSwing::new(ctx, rng)),
+        EntranceId::CloudBeam => Box::new(cloud_beam::CloudBeam::new(ctx, rng)),
+        EntranceId::RollIn => Box::new(roll_in::new(ctx, rng)),
+        EntranceId::DripDown => Box::new(drip_down::new(ctx, rng)),
+        EntranceId::BubbleFloat => Box::new(bubble_float::new(ctx, rng)),
+        EntranceId::PaperBoat => Box::new(paper_boat::new(ctx, rng)),
+        EntranceId::TumbleIn => Box::new(tumble_in::new(ctx, rng)),
+        EntranceId::SnailRide => Box::new(snail_ride::new(ctx, rng)),
+        EntranceId::CannonPop => Box::new(cannon_pop::new(ctx, rng)),
+        EntranceId::KiteGlide => Box::new(kite_glide::new(ctx, rng)),
     }
 }
 
@@ -379,7 +480,7 @@ impl Lifecycle {
                     self.hearts_due = reaction == Reaction::Drank;
                 }
             }
-            Reaction::Clicked(_) | Reaction::HandTouched { .. } => self.quiet = REACTION_HOLD_MS as f32 / 1000.0,
+            Reaction::Clicked(_) | Reaction::HandTouched { .. } | Reaction::Tapped { .. } => self.quiet = REACTION_HOLD_MS as f32 / 1000.0,
             Reaction::Leave => {
                 if !matches!(self.phase, Phase::Exit | Phase::Done) {
                     self.phase = Phase::Exit;
@@ -565,6 +666,174 @@ impl TaskbarEdge {
     }
 }
 
+/// Feet distance in from the work-area edge while out of sight, actor widths.
+const HIDDEN: f32 = -0.7;
+const SPOT_MIN: f32 = 1.4;
+const SPOT_SPAN: f32 = 1.4;
+
+/// A resting spot a random 1.4 to 2.8 actor widths in from the edge.
+fn random_spot(rng: &mut fastrand::Rng) -> f32 {
+    SPOT_MIN + SPOT_SPAN * rng.f32()
+}
+
+/// Which body point a `PropAt` hangs on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Anchor {
+    Feet,
+    Hand,
+    /// The held item (`BodyAnchors::cup`).
+    Item,
+}
+
+/// A prop placed relative to the actor: `dx` in actor widths toward the screen interior, `dy` in actor heights downward.
+#[derive(Clone, Copy, Debug)]
+struct PropAt {
+    prop: Prop,
+    anchor: Anchor,
+    dx: f32,
+    dy: f32,
+}
+
+impl PropAt {
+    fn on(prop: Prop, anchor: Anchor) -> PropAt {
+        PropAt { prop, anchor, dx: 0.0, dy: 0.0 }
+    }
+
+    fn shifted(self, dx: f32, dy: f32) -> PropAt {
+        PropAt { dx, dy, ..self }
+    }
+}
+
+/// One frame of a side-edge entrance before `SideScript` places it: `inward` actor widths from the work-area edge, `lift` actor heights above the floor
+/// (negative = sunk behind the taskbar, above 1 = out of the top), `rotation` clockwise toward the interior.
+#[derive(Clone, Debug)]
+struct Look {
+    inward: f32,
+    lift: f32,
+    pose: Pose,
+    squash: f32,
+    rotation: f32,
+    expr: Option<Expression>,
+    held: Option<HeldProp>,
+    props: Vec<PropAt>,
+    bursts: Vec<Particle>,
+    /// Faces away from the interior (walking out).
+    away: bool,
+}
+
+impl Look {
+    fn at(inward: f32) -> Look {
+        Look { inward, lift: 0.0, pose: Pose::Stand, squash: 1.0, rotation: 0.0, expr: None, held: None, props: Vec::new(), bursts: Vec::new(), away: false }
+    }
+
+    fn lifted(self, lift: f32) -> Look {
+        Look { lift, ..self }
+    }
+
+    fn posed(self, pose: Pose) -> Look {
+        Look { pose, ..self }
+    }
+
+    fn with(mut self, prop: PropAt) -> Look {
+        self.props.push(prop);
+        self
+    }
+}
+
+/// The motion of one side-edge entrance, as pure functions of the seconds `t` into each phase; `SideScript` owns the lifecycle and the placement.
+trait Choreo {
+    fn timing(&self) -> Timing;
+    /// Where she stands for Talk (and where `peek` must end), actor widths in from the edge.
+    fn spot(&self) -> f32;
+    fn enter(&mut self, t: f32) -> Look;
+    fn peek(&mut self, t: f32) -> Look;
+    /// `rest` is where she stood during Talk.
+    fn exit(&mut self, t: f32, rest: f32) -> Look;
+}
+
+/// The Entrance state machine shared by the side-edge entrances: phase clock, react gestures, bubble anchor, clip and prop resolution.
+struct SideScript<C: Choreo> {
+    life: Lifecycle,
+    side: Side,
+    plan: C,
+    rest: f32,
+}
+
+impl<C: Choreo> SideScript<C> {
+    fn new(side: Side, plan: C) -> SideScript<C> {
+        let rest = plan.spot();
+        SideScript { life: Lifecycle::new(), side, plan, rest }
+    }
+}
+
+impl<C: Choreo> Entrance for SideScript<C> {
+    fn phase(&self) -> Phase {
+        self.life.phase()
+    }
+
+    fn update(&mut self, ctx: &EntranceCtx<'_>, dt: f32) -> ActorDirective {
+        let timing = self.plan.timing();
+        self.life.tick(dt, timing);
+        let phase = self.life.phase();
+        let t = self.life.t();
+        let (w, h) = ctx.actor;
+        let work = ctx.monitor.work;
+        let look = match phase {
+            Phase::Enter => self.plan.enter(t),
+            Phase::Peek => self.plan.peek(t),
+            Phase::Talk => Look::at(self.plan.spot()),
+            Phase::React => {
+                let beat = react_beat(self.life.outcome(), t);
+                Look { pose: beat.pose.unwrap_or(Pose::Stand), squash: beat.squash, lift: beat.lift, ..Look::at(self.rest) }
+            }
+            Phase::Exit => self.plan.exit(t, self.rest),
+            Phase::Done => self.plan.exit(timing.exit, self.rest),
+        };
+        if matches!(phase, Phase::Enter | Phase::Peek | Phase::Talk) {
+            self.rest = look.inward;
+        }
+        let facing_in = self.side.flip_toward_inside(body_offset(ctx, Pose::Stand, |b| b.cup).x);
+        let feet = PointF::new(self.side.feet_x(&work, look.inward, w), work.bottom - look.lift * h);
+        let mut events = self.life.take_events();
+        events.extend(look.bursts.iter().map(|p| EntranceEvent::Burst(*p)));
+        let mut d = ActorDirective {
+            pose: look.pose,
+            expr: look.expr.and_then(|e| self.life.tease(e)),
+            rotation: self.side.inward() * look.rotation,
+            squash: look.squash,
+            flip_x: facing_in != look.away,
+            held: look.held,
+            clip_in: Some(work),
+            events,
+            ..ActorDirective::at(feet)
+        };
+        if phase != Phase::Done {
+            let anchors = (ctx.body)(d.pose, d.feet);
+            for at in &look.props {
+                let from = match at.anchor {
+                    Anchor::Feet => d.feet,
+                    Anchor::Hand => posed(anchors.hand, d.feet, d.flip_x, d.rotation),
+                    Anchor::Item => posed(anchors.cup, d.feet, d.flip_x, d.rotation),
+                };
+                let spot = from.offset(self.side.inward() * at.dx * w, at.dy * h);
+                let prop = match at.prop {
+                    Prop::Rope { .. } => Prop::Rope { top: PointF::new(spot.x, work.top - 0.5 * h) },
+                    other => other,
+                };
+                d.props.push(PropSpec { prop, at: spot });
+            }
+        }
+        if self.life.speaking() {
+            d.bubble_anchor = Some(head_anchor(ctx, &d));
+        }
+        d
+    }
+
+    fn react(&mut self, reaction: Reaction) {
+        self.life.react(reaction);
+    }
+}
+
 #[cfg(test)]
 mod testkit {
     use super::*;
@@ -665,6 +934,68 @@ mod testkit {
     pub fn hearts(frames: &[Frame]) -> usize {
         frames.iter().flat_map(|f| &f.d.events).filter(|e| **e == EntranceEvent::Burst(Particle::Heart)).count()
     }
+
+    /// Review sheet of one entrance: six frames of a full run (Enter three times, Peek, Talk, Exit) drawn with the code-drawn Giọt, the
+    /// directive's props and `clip_in`, written as `entrance_<name>.png` when `GIOT_SHEET_DIR` is set.
+    pub fn save_sheet(name: &str, id: EntranceId) {
+        use crate::character::expression::params;
+        use crate::character::giot::GiotCharacter;
+        use crate::character::{Character, DrawParams};
+        use tiny_skia::{Pixmap, PixmapPaint, Transform};
+
+        const SHOT_SCALE: f32 = 0.3;
+        const COLS: u32 = 3;
+        let m = monitor(Edge::Bottom, false);
+        let c = ctx(&m, &approx_body);
+        let mut e = create(id, &c, &mut fastrand::Rng::with_seed(3));
+        let frames = full_run(e.as_mut(), &c, 0.3, Reaction::Drank);
+        let of = |phase: Phase| -> Vec<&Frame> { frames.iter().filter(|f| f.phase == phase).collect() };
+        fn at<'a>(list: &[&'a Frame], q: f32) -> &'a Frame {
+            list[((list.len() - 1) as f32 * q) as usize]
+        }
+        let (enter, peek, talk, exit) = (of(Phase::Enter), of(Phase::Peek), of(Phase::Talk), of(Phase::Exit));
+        let shots = [at(&enter, 0.2), at(&enter, 0.55), at(&enter, 1.0), at(&peek, 0.5), at(&talk, 0.0), at(&exit, 0.5)];
+        let (w, h) = (m.work.width(), m.work.height());
+        let (cw, ch) = ((w * SHOT_SCALE) as u32, (h * SHOT_SCALE) as u32);
+        let rows = (shots.len() as u32).div_ceil(COLS);
+        let mut sheet = Pixmap::new(cw * COLS, ch * rows).expect("sheet");
+        sheet.fill(tiny_skia::Color::from_rgba8(236, 241, 245, 255));
+        let giot = GiotCharacter::new();
+        for (i, f) in shots.iter().enumerate() {
+            let mut shot = Pixmap::new(w as u32, h as u32).expect("shot");
+            let origin = PointF::new(m.work.left, m.work.top);
+            let feet = f.d.feet.offset(-origin.x, -origin.y);
+            let p = DrawParams {
+                pose: f.d.pose,
+                expr: params(f.d.expr.unwrap_or(Expression::Happy)),
+                t: i as f32 * 0.4,
+                look: PointF::new(0.3, -0.1),
+                blink: 0.0,
+                squash: f.d.squash,
+                rotation: f.d.rotation,
+                flip_x: f.d.flip_x,
+                plumpness: 1.0,
+                accessories: &[],
+                held: f.d.held,
+                tint: None,
+                dissolve: 0.0,
+                scale: c.scale,
+                talking: false,
+                leaving: false,
+                alive: crate::alive::AliveFrame::NEUTRAL,
+            };
+            giot.draw(&mut shot.as_mut(), feet, &p);
+            for spec in &f.d.props {
+                crate::render::props::draw(&mut shot.as_mut(), spec, origin, c.scale);
+            }
+            if let Some(keep) = f.d.clip_in {
+                crate::render::clip_layer(&mut shot.as_mut(), Some(keep.translate(-origin.x, -origin.y)), None);
+            }
+            let (x, y) = ((i as u32 % COLS) * cw, (i as u32 / COLS) * ch);
+            sheet.draw_pixmap(x as i32, y as i32, shot.as_ref(), &PixmapPaint { quality: tiny_skia::FilterQuality::Bilinear, ..PixmapPaint::default() }, Transform::from_scale(SHOT_SCALE, SHOT_SCALE), None);
+        }
+        crate::render::save_png_sheet(&sheet, name).expect("sheet written");
+    }
 }
 
 #[cfg(test)]
@@ -673,8 +1004,27 @@ mod tests {
     use super::*;
     use crate::time::Date;
 
-    const MINE: [EntranceId; 5] =
-        [EntranceId::PeekSide, EntranceId::RiseTaskbar, EntranceId::HangRope, EntranceId::WaveCorner, EntranceId::SitTaskbar];
+    const MINE: [EntranceId; 19] = [
+        EntranceId::RollIn,
+        EntranceId::DripDown,
+        EntranceId::BubbleFloat,
+        EntranceId::PaperBoat,
+        EntranceId::TumbleIn,
+        EntranceId::SnailRide,
+        EntranceId::CannonPop,
+        EntranceId::KiteGlide,
+        EntranceId::PeekSide,
+        EntranceId::RiseTaskbar,
+        EntranceId::HangRope,
+        EntranceId::WaveCorner,
+        EntranceId::SitTaskbar,
+        EntranceId::BounceIn,
+        EntranceId::Teleport,
+        EntranceId::BalloonDescent,
+        EntranceId::EdgeSlide,
+        EntranceId::VineSwing,
+        EntranceId::CloudBeam,
+    ];
 
     fn av(level: u8, hm: (u16, u16), fg: bool, platform: bool) -> Availability {
         let now = LocalDateTime::at(Date::new(2026, 12, 14).expect("valid date"), TimeOfDay::hm(hm.0, hm.1));
@@ -690,20 +1040,37 @@ mod tests {
     #[test]
     fn unlock_levels_match_spec() {
         let at = |l: u8| EntranceId::ALL.into_iter().filter(|e| e.min_level() <= l).count();
-        assert_eq!((at(1), at(2), at(3), at(4)), (2, 6, 10, 10));
+        assert_eq!((at(1), at(2), at(3), at(4)), (6, 16, 24, 24));
         assert_eq!(EntranceId::parse("window_ride").map(EntranceId::min_level), Some(3));
     }
 
     #[test]
     fn availability_is_gated_per_level() {
         let all = EntranceSel::All;
-        assert_eq!(ids(&available(&av(1, (14, 0), true, true), &all)), ["peek_side", "shy"]);
+        assert_eq!(ids(&available(&av(1, (14, 0), true, true), &all)), ["bounce_in", "bubble_float", "drip_down", "peek_side", "roll_in", "shy"]);
         assert_eq!(
             ids(&available(&av(2, (14, 0), true, true), &all)),
-            ["doze", "peek_side", "rise_taskbar", "shy", "sit_taskbar", "wave_corner"]
+            [
+                "balloon_descent",
+                "bounce_in",
+                "bubble_float",
+                "doze",
+                "drip_down",
+                "edge_slide",
+                "paper_boat",
+                "peek_side",
+                "rise_taskbar",
+                "roll_in",
+                "shy",
+                "sit_taskbar",
+                "snail_ride",
+                "teleport",
+                "tumble_in",
+                "wave_corner"
+            ]
         );
-        assert_eq!(available(&av(3, (14, 0), true, true), &all).len(), 10);
-        assert_eq!(available(&av(4, (10, 0), true, true), &all).len(), 9);
+        assert_eq!(available(&av(3, (14, 0), true, true), &all).len(), 24);
+        assert_eq!(available(&av(4, (10, 0), true, true), &all).len(), 23);
         assert!(available(&av(0, (14, 0), true, true), &all).is_empty());
     }
 
@@ -733,7 +1100,7 @@ mod tests {
         assert_eq!(ids(&available(&av(3, (10, 0), true, true), &list)), ["hang_rope", "peek_side"]);
         assert_eq!(ids(&available(&av(3, (14, 0), true, true), &list)), ["doze", "hang_rope", "peek_side"]);
         let locked_only = EntranceSel::List(vec![EntranceId::WindowRide]);
-        assert_eq!(ids(&available(&av(1, (10, 0), true, true), &locked_only)), ["peek_side", "shy"]);
+        assert_eq!(ids(&available(&av(1, (10, 0), true, true), &locked_only)), ["bounce_in", "bubble_float", "drip_down", "peek_side", "roll_in", "shy"]);
     }
 
     #[test]
@@ -817,6 +1184,51 @@ mod tests {
                         assert_eq!(f.d.request, FrameRequest::default());
                     }
                 }
+            }
+        }
+    }
+
+    /// Seconds spent in Enter, Peek, Talk, React and Exit with frames of `dt`, plus the feet at the first Talk frame.
+    fn phase_seconds(id: EntranceId, c: &EntranceCtx<'_>, dt: f32) -> ([f32; 5], PointF) {
+        let mut e = create(id, c, &mut fastrand::Rng::with_seed(4));
+        let mut secs = [0.0f32; 5];
+        let mut talk_feet = None;
+        let mut talk_s = 0.0;
+        for _ in 0..(40.0 / dt) as usize {
+            let d = e.update(c, dt);
+            let slot = match e.phase() {
+                Phase::Enter => 0,
+                Phase::Peek => 1,
+                Phase::Talk => {
+                    talk_feet.get_or_insert(d.feet);
+                    talk_s += dt;
+                    if talk_s >= 1.0 {
+                        e.react(Reaction::Drank);
+                    }
+                    2
+                }
+                Phase::React => 3,
+                Phase::Exit => 4,
+                Phase::Done => break,
+            };
+            secs[slot] += dt;
+        }
+        (secs, talk_feet.expect("reaches Talk"))
+    }
+
+    #[test]
+    fn phase_times_and_resting_spot_do_not_depend_on_the_frame_rate() {
+        let m = monitor(Edge::Bottom, false);
+        let c = ctx(&m, &approx_body);
+        for id in MINE {
+            let (reference, rest) = phase_seconds(id, &c, 1.0 / 100.0);
+            for fps in [30.0, 60.0] {
+                let (secs, feet) = phase_seconds(id, &c, 1.0 / fps);
+                for (i, (a, b)) in secs.iter().zip(&reference).enumerate() {
+                    assert!((a - b).abs() <= 1.0 / fps + 0.011, "{id:?} {fps} fps: phase {i} lasts {a} s vs {b} s at 100 fps");
+                }
+                let still_at_talk = !matches!(id, EntranceId::HangRope | EntranceId::PeekSide | EntranceId::SitTaskbar | EntranceId::WaveCorner | EntranceId::RiseTaskbar);
+                assert!(!still_at_talk || feet.dist(rest) < 0.5, "{id:?} {fps} fps: rests at {feet:?} vs {rest:?}");
             }
         }
     }

@@ -2,7 +2,13 @@
 //! `AppEvent` and calls `post_event`; `app` installs the dispatcher (queue + reentrancy-safe drain).
 //! `SystemClock`, `mono_ms` and `unpack_point` live here.
 
+pub mod adapters;
 pub mod app_window;
+pub mod firewall;
+pub mod hash;
+pub mod http;
+pub mod install;
+pub mod power;
 pub mod single_instance;
 pub mod sysinfo;
 

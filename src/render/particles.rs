@@ -1,4 +1,4 @@
-//! Effect particles (hearts, sweat, Zzz, anger #, sparkles, tears, dizzy stars) as pure functions of time: no particle
+//! Effect particles (hearts, sweat, Zzz, anger #, sparkles, tears, dizzy stars, notes, bubbles, leaves, petals, snow, confetti, marks, droplets, dust, coins) as pure functions of time: no particle
 //! state is stored, so a frame is fully determined by (kind, t, seed).
 //! Layout is authored in logical px around `origin` (y down) and multiplied by `scale`. `bounds` covers both the
 //! looping emitter and the one-shot burst of a kind; a test renders every kind over time and checks it.
@@ -23,6 +23,21 @@ const SPARK_INK: Rgb = (240, 180, 40);
 const STAR: Rgb = (255, 214, 64);
 const STAR_INK: Rgb = (205, 135, 20);
 const WHITE: Rgb = (255, 255, 255);
+const NOTE_INK: Rgb = (92, 74, 200);
+const BUBBLE: Rgb = (190, 232, 255);
+const BUBBLE_INK: Rgb = (96, 170, 230);
+const LEAF: Rgb = (236, 132, 40);
+const LEAF_INK: Rgb = (150, 70, 24);
+const PETAL: Rgb = (255, 190, 212);
+const PETAL_INK: Rgb = (224, 120, 158);
+const SNOW_INK: Rgb = (140, 186, 232);
+const EXCLAIM: Rgb = (240, 90, 40);
+const QUESTION: Rgb = (60, 120, 220);
+const DUST: Rgb = (222, 208, 184);
+const DUST_INK: Rgb = (170, 154, 130);
+const COIN: Rgb = (255, 206, 64);
+const COIN_INK: Rgb = (190, 128, 18);
+const CONFETTI: [Rgb; 5] = [(255, 92, 138), (255, 206, 64), (90, 200, 140), (96, 170, 240), (176, 120, 230)];
 
 const HEART_PERIOD_S: f32 = 1.8;
 const SWEAT_PERIOD_S: f32 = 1.6;
@@ -79,6 +94,15 @@ pub fn draw(pm: &mut PixmapMut<'_>, kind: Particle, origin: PointF, t: f32, scal
                 glyph(pm, ts, Particle::Stars, 24.0 * th.cos(), -4.0 + 7.0 * th.sin(), 5.2, th, 1.0);
             }
         }
+        Particle::Exclaim | Particle::Question => {
+            let pop = ease_out_back((t * 4.0).min(1.0));
+            let wobble = 0.12 * (7.0 * t).sin();
+            glyph(pm, ts, kind, 22.0, -20.0, 7.5 * pop, wobble, 1.0);
+        }
+        Particle::Note | Particle::Bubble | Particle::Leaf | Particle::Petal | Particle::Snow | Particle::Confetti => {
+            stream(pm, ts, kind, t, seed);
+        }
+        Particle::Droplet | Particle::Coin | Particle::Dust => shots(pm, ts, kind, t, seed, true),
     }
 }
 
@@ -109,6 +133,20 @@ pub fn draw_burst(pm: &mut PixmapMut<'_>, kind: Particle, origin: PointF, t: f32
                 glyph(pm, ts, Particle::Sparkle, ang.cos() * dist, ang.sin() * dist, s, 0.0, a);
             }
         }
+        Particle::Exclaim | Particle::Question => {
+            let pop = ease_out_back((u * 5.0).min(1.0));
+            let a = 1.0 - smooth((u - 0.6) / 0.4);
+            glyph(pm, ts, kind, 0.0, -22.0 - 6.0 * u, 8.0 * pop, 0.1 * (14.0 * t).sin(), a);
+        }
+        Particle::Note
+        | Particle::Bubble
+        | Particle::Leaf
+        | Particle::Petal
+        | Particle::Snow
+        | Particle::Confetti
+        | Particle::Droplet
+        | Particle::Coin
+        | Particle::Dust => shots(pm, ts, kind, t, seed, false),
         other => {
             for i in 0..5 {
                 let ang = (i as f32 - 2.0) * 0.55 + (rnd(seed, i, 8) - 0.5) * 0.1;
@@ -121,12 +159,48 @@ pub fn draw_burst(pm: &mut PixmapMut<'_>, kind: Particle, origin: PointF, t: f32
     }
 }
 
+/// How long a skid burst lasts.
+pub const SKID_DURATION_S: f32 = 0.6;
+
+/// Dust kicked up at a point (a skidding wheel, a landing heel) rather than at the head: flat puffs that roll out along the ground in `dir` (+1 right, -1 left) and fade.
+pub fn draw_skid(pm: &mut PixmapMut<'_>, origin: PointF, dir: f32, t: f32, scale: f32, seed: u32) {
+    let Some(ts) = frame(origin, scale) else { return };
+    if !t.is_finite() || !(0.0..SKID_DURATION_S).contains(&t) {
+        return;
+    }
+    let u = t / SKID_DURATION_S;
+    let sign = if dir < 0.0 { -1.0 } else { 1.0 };
+    for i in 0..5u32 {
+        let lag = 0.12 * i as f32;
+        let k = clamp01((u - lag) / (1.0 - lag));
+        let reach = (10.0 + 30.0 * rnd(seed, i, 11)) * ease_out_cubic(k);
+        let (x, y) = (sign * (4.0 + reach), -3.0 - 7.0 * k - 3.0 * rnd(seed, i, 12));
+        let r = (3.0 + 4.5 * rnd(seed, i, 13)) * (0.6 + 0.8 * k);
+        let a = 0.85 * (1.0 - smooth(k));
+        if let Some(puff) = shape::ellipse_at(x, y, r * 1.4, r) {
+            fill(pm, &puff, rgba(DUST.0, DUST.1, DUST.2, (a * 255.0) as u8), ts);
+        }
+    }
+}
+
+/// Extent of `draw_skid` around its origin, px.
+pub fn skid_bounds(scale: f32) -> RectF {
+    let s = if scale.is_finite() && scale > 0.0 { scale } else { 0.0 };
+    RectF::new(-52.0 * s, -26.0 * s, 52.0 * s, 4.0 * s)
+}
+
 /// Seconds.
 pub fn burst_duration(kind: Particle) -> f32 {
     match kind {
         Particle::Heart => HEART_BURST_S,
         Particle::Sparkle => SPARKLE_BURST_S,
         Particle::Sweat | Particle::Zzz | Particle::Anger | Particle::Tear | Particle::Stars => OTHER_BURST_S,
+        Particle::Exclaim | Particle::Question => 1.0,
+        Particle::Droplet => 0.8,
+        Particle::Dust => 0.7,
+        Particle::Coin => 1.2,
+        Particle::Confetti | Particle::Note => 1.4,
+        Particle::Bubble | Particle::Leaf | Particle::Petal | Particle::Snow => 1.6,
     }
 }
 
@@ -141,6 +215,16 @@ pub fn bounds(kind: Particle, scale: f32) -> RectF {
         Particle::Sparkle => (-48.0, -48.0, 48.0, 48.0),
         Particle::Tear => (-43.0, -45.0, 43.0, 32.0),
         Particle::Stars => (-43.0, -45.0, 43.0, 12.0),
+        Particle::Note => (-34.0, -68.0, 38.0, 11.0),
+        Particle::Bubble => (-34.0, -67.0, 35.0, 11.0),
+        Particle::Leaf => (-52.0, -62.0, 49.0, 54.0),
+        Particle::Petal => (-49.0, -60.0, 48.0, 52.0),
+        Particle::Snow => (-40.0, -62.0, 39.0, 47.0),
+        Particle::Confetti => (-64.0, -61.0, 62.0, 58.0),
+        Particle::Exclaim | Particle::Question => (-12.0, -42.0, 34.0, 0.0),
+        Particle::Droplet => (-65.0, -28.0, 68.0, 46.0),
+        Particle::Dust => (-32.0, -33.0, 31.0, 8.0),
+        Particle::Coin => (-48.0, -28.0, 49.0, 59.0),
     };
     RectF::new(l * s, t * s, r * s, b * s)
 }
@@ -225,6 +309,233 @@ fn glyph(pm: &mut PixmapMut<'_>, ts: Transform, kind: Particle, x: f32, y: f32, 
                 fill(pm, &p, col(STAR, a), ts);
                 stroke(pm, &p, col(STAR_INK, a), 1.1, ts);
             }
+        }
+        Particle::Note => {
+            let mut pb = tiny_skia::PathBuilder::new();
+            pb.move_to(x + 0.25 * s, y + 0.55 * s);
+            pb.line_to(x + 0.25 * s, y - 0.9 * s);
+            pb.quad_to(x + 0.35 * s, y - 0.2 * s, x + 0.95 * s, y - 0.1 * s);
+            if let Some(p) = pb.finish() {
+                stroke(pm, &p, col(WHITE, 0.9 * a), 3.6, ts);
+                stroke(pm, &p, col(NOTE_INK, a), 1.8, ts);
+            }
+            if let Some(p) = shape::ellipse_at(x - 0.3 * s, y + 0.6 * s, 0.6 * s, 0.42 * s) {
+                stroke(pm, &p, col(WHITE, 0.9 * a), 2.4, ts);
+                fill(pm, &p, col(NOTE_INK, a), ts);
+            }
+        }
+        Particle::Bubble => {
+            if let Some(p) = shape::ellipse_at(x, y, s, s) {
+                fill(pm, &p, col(BUBBLE, 0.4 * a), ts);
+                stroke(pm, &p, col(BUBBLE_INK, 0.9 * a), 1.1, ts);
+            }
+            if let Some(p) = shape::ellipse_at(x - 0.38 * s, y - 0.4 * s, 0.26 * s, 0.15 * s) {
+                fill(pm, &p, col(WHITE, 0.9 * a), ts);
+            }
+        }
+        Particle::Leaf | Particle::Petal => {
+            let (body, ink, width) = if kind == Particle::Leaf { (LEAF, LEAF_INK, 0.85) } else { (PETAL, PETAL_INK, 0.6) };
+            let tilted = ts.pre_translate(x, y).pre_rotate(rot.to_degrees());
+            if let Some(p) = shape::leaf(s, width) {
+                fill(pm, &p, col(body, a), tilted);
+                stroke(pm, &p, col(ink, a), 1.0, tilted);
+            }
+            if kind == Particle::Leaf {
+                let mut pb = tiny_skia::PathBuilder::new();
+                pb.move_to(0.0, -0.8 * s);
+                pb.line_to(0.0, 1.35 * s);
+                if let Some(p) = pb.finish() {
+                    stroke(pm, &p, col(ink, 0.9 * a), 0.8, tilted);
+                }
+            }
+        }
+        Particle::Snow => {
+            let mut pb = tiny_skia::PathBuilder::new();
+            for k in 0..3 {
+                let (sn, cs) = (rot + k as f32 * PI / 3.0).sin_cos();
+                pb.move_to(x - cs * s, y - sn * s);
+                pb.line_to(x + cs * s, y + sn * s);
+            }
+            if let Some(p) = pb.finish() {
+                stroke(pm, &p, col(WHITE, 0.9 * a), 2.6, ts);
+                stroke(pm, &p, col(SNOW_INK, a), 0.9, ts);
+            }
+            if let Some(p) = shape::ellipse_at(x, y, 0.4 * s, 0.4 * s) {
+                fill(pm, &p, col(WHITE, a), ts);
+                stroke(pm, &p, col(SNOW_INK, a), 0.8, ts);
+            }
+        }
+        Particle::Confetti => confetti_piece(pm, ts, x, y, s, rot, a, 0),
+        Particle::Exclaim => {
+            let tilted = ts.pre_translate(x, y).pre_rotate(rot.to_degrees());
+            let mut pb = tiny_skia::PathBuilder::new();
+            pb.move_to(0.0, -s);
+            pb.line_to(0.0, 0.3 * s);
+            if let Some(p) = pb.finish() {
+                stroke(pm, &p, col(WHITE, 0.9 * a), 5.2, tilted);
+                stroke(pm, &p, col(EXCLAIM, a), 3.0, tilted);
+            }
+            if let Some(p) = shape::ellipse_at(0.0, 0.85 * s, 0.2 * s, 0.2 * s) {
+                stroke(pm, &p, col(WHITE, 0.9 * a), 2.4, tilted);
+                fill(pm, &p, col(EXCLAIM, a), tilted);
+            }
+        }
+        Particle::Question => {
+            let tilted = ts.pre_translate(x, y).pre_rotate(rot.to_degrees());
+            let mut pb = tiny_skia::PathBuilder::new();
+            pb.move_to(-0.6 * s, -0.5 * s);
+            pb.cubic_to(-0.6 * s, -1.15 * s, 0.6 * s, -1.15 * s, 0.6 * s, -0.45 * s);
+            pb.cubic_to(0.6 * s, 0.05 * s, 0.0, 0.1 * s, 0.0, 0.5 * s);
+            if let Some(p) = pb.finish() {
+                stroke(pm, &p, col(WHITE, 0.9 * a), 5.2, tilted);
+                stroke(pm, &p, col(QUESTION, a), 3.0, tilted);
+            }
+            if let Some(p) = shape::ellipse_at(0.0, 1.0 * s, 0.2 * s, 0.2 * s) {
+                stroke(pm, &p, col(WHITE, 0.9 * a), 2.4, tilted);
+                fill(pm, &p, col(QUESTION, a), tilted);
+            }
+        }
+        Particle::Droplet => {
+            let tilted = ts.pre_translate(x, y).pre_rotate(rot.to_degrees());
+            if let Some(p) = shape::teardrop(0.0, 0.0, s, 2.3 * s, 0.2) {
+                fill(pm, &p, col(WATER, 0.95 * a), tilted);
+                stroke(pm, &p, col(WATER_INK, a), 0.9, tilted);
+            }
+        }
+        Particle::Dust => {
+            let mut pb = tiny_skia::PathBuilder::new();
+            for (dx, dy, r) in [(-0.55, 0.1, 0.7), (0.5, 0.0, 0.8), (0.0, -0.45, 0.75)] {
+                pb.push_circle(x + dx * s, y + dy * s, r * s);
+            }
+            if let Some(p) = pb.finish() {
+                fill(pm, &p, col(DUST_INK, 0.45 * a), ts.pre_translate(0.0, 0.14 * s));
+                fill(pm, &p, col(DUST, 0.9 * a), ts);
+            }
+        }
+        Particle::Coin => {
+            let rx = s * rot.cos().abs().max(0.2);
+            if let Some(p) = shape::ellipse_at(x, y, rx, s) {
+                fill(pm, &p, col(COIN, a), ts);
+                stroke(pm, &p, col(COIN_INK, a), 1.1, ts);
+            }
+            if let Some(p) = shape::ellipse_at(x, y, 0.62 * rx, 0.62 * s) {
+                stroke(pm, &p, col(COIN_INK, 0.75 * a), 0.8, ts);
+            }
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn confetti_piece(pm: &mut PixmapMut<'_>, ts: Transform, x: f32, y: f32, s: f32, rot: f32, a: f32, color: usize) {
+    if a <= 0.01 || s <= 0.05 {
+        return;
+    }
+    let tilted = ts.pre_translate(x, y).pre_rotate(rot.to_degrees());
+    let flip = 0.35 + 0.65 * (rot * 1.7).cos().abs();
+    if let Some(r) = tiny_skia::Rect::from_ltrb(-0.6 * s, -0.3 * s * flip, 0.6 * s, 0.3 * s * flip) {
+        let path = tiny_skia::PathBuilder::from_rect(r);
+        fill(pm, &path, col(CONFETTI[color % CONFETTI.len()], a), tilted);
+    }
+}
+
+/// Steady drifting emitters: pieces rise or fall along one lane each, wrapping every `period` seconds.
+struct Stream {
+    period: f32,
+    count: u32,
+    top: f32,
+    /// Downward travel in px (negative rises).
+    drop: f32,
+    sway: f32,
+    spread: f32,
+    size: (f32, f32),
+    spin: f32,
+}
+
+fn stream_of(kind: Particle) -> Stream {
+    let s = |period, count, top, drop, sway, spread, size, spin| Stream { period, count, top, drop, sway, spread, size, spin };
+    match kind {
+        Particle::Note => s(2.2, 3, -6.0, -44.0, 5.0, 26.0, (5.0, 6.5), 0.0),
+        Particle::Bubble => s(2.6, 3, -4.0, -46.0, 6.0, 30.0, (4.0, 7.0), 0.0),
+        Particle::Leaf => s(3.0, 3, -52.0, 56.0, 14.0, 30.0, (5.0, 6.0), 0.6),
+        Particle::Petal => s(2.8, 4, -52.0, 56.0, 10.0, 30.0, (3.4, 4.4), 0.5),
+        Particle::Snow => s(2.6, 5, -54.0, 62.0, 4.0, 56.0, (2.2, 3.4), 0.2),
+        _ => s(1.8, 6, -56.0, 60.0, 6.0, 50.0, (3.0, 4.0), 1.5),
+    }
+}
+
+fn stream(pm: &mut PixmapMut<'_>, ts: Transform, kind: Particle, t: f32, seed: u32) {
+    let st = stream_of(kind);
+    for i in 0..st.count {
+        let cycle = t / st.period + i as f32 / st.count as f32;
+        let u = cycle.fract();
+        let k = i.wrapping_mul(97).wrapping_add(cycle.floor() as u32);
+        let x = (rnd(seed, k, 1) - 0.5) * st.spread + st.sway * (u * TAU + i as f32).sin();
+        let y = st.top + st.drop * u;
+        let size = st.size.0 + (st.size.1 - st.size.0) * rnd(seed, k, 2);
+        let rot = st.spin * u * TAU + rnd(seed, k, 3) * TAU;
+        let a = fade(u, 0.12, 0.3);
+        if kind == Particle::Confetti {
+            confetti_piece(pm, ts, x, y, size, rot, a, i as usize);
+        } else {
+            glyph(pm, ts, kind, x, y, size, rot, a);
+        }
+    }
+}
+
+/// Pieces thrown from the origin on a ballistic path (`speed` px/s along a fan of `angle`s from straight up, clockwise).
+struct Shot {
+    count: u32,
+    speed: (f32, f32),
+    angle: (f32, f32),
+    /// Downward px/s^2 (negative floats up).
+    gravity: f32,
+    size: (f32, f32),
+    spin: f32,
+    life: f32,
+    /// The piece grows from `size.0` to `size.1` over its life instead of drawing a random size in between.
+    grow: bool,
+    /// The piece points along its flight instead of spinning.
+    along: bool,
+}
+
+fn shot_of(kind: Particle) -> Shot {
+    let sh = |count, speed, angle, gravity, size, spin, life| Shot { count, speed, angle, gravity, size, spin, life, grow: false, along: false };
+    match kind {
+        Particle::Note => sh(4, (20.0, 36.0), (-0.8, 0.8), -10.0, (5.0, 6.5), 0.0, 1.4),
+        Particle::Bubble => sh(6, (10.0, 24.0), (-1.0, 1.0), -18.0, (4.0, 7.0), 0.0, 1.6),
+        Particle::Leaf => sh(6, (14.0, 30.0), (-2.4, 2.4), 24.0, (4.5, 6.0), 5.0, 1.6),
+        Particle::Petal => sh(6, (14.0, 30.0), (-2.4, 2.4), 24.0, (3.0, 4.4), 5.0, 1.6),
+        Particle::Snow => sh(7, (8.0, 20.0), (-2.6, 2.6), 20.0, (2.4, 3.4), 1.0, 1.6),
+        Particle::Confetti => sh(14, (36.0, 60.0), (-1.0, 1.0), 90.0, (3.0, 4.2), 10.0, 1.4),
+        Particle::Coin => sh(5, (55.0, 80.0), (-0.5, 0.5), 160.0, (4.0, 5.0), 9.0, 1.2),
+        Particle::Droplet => Shot { along: true, ..sh(6, (50.0, 85.0), (-1.2, 1.2), 200.0, (2.4, 3.2), 0.0, 0.8) },
+        _ => Shot { grow: true, ..sh(5, (14.0, 30.0), (-1.8, 1.8), -10.0, (4.0, 6.5), 0.0, 0.7) },
+    }
+}
+
+/// `looping`: each piece restarts every `life` seconds, staggered; otherwise one throw that ends at `life`.
+fn shots(pm: &mut PixmapMut<'_>, ts: Transform, kind: Particle, t: f32, seed: u32, looping: bool) {
+    let sh = shot_of(kind);
+    for i in 0..sh.count {
+        let (tau, cycle) = if looping {
+            let c = t / sh.life + i as f32 / sh.count as f32;
+            (c.fract() * sh.life, c.floor() as u32)
+        } else {
+            (t, 0)
+        };
+        let k = i.wrapping_add(cycle.wrapping_mul(131));
+        let frac = (i as f32 + 0.5) / sh.count as f32;
+        let ang = sh.angle.0 + (sh.angle.1 - sh.angle.0) * frac + (rnd(seed, k, 2) - 0.5) * 0.2;
+        let speed = sh.speed.0 + (sh.speed.1 - sh.speed.0) * rnd(seed, k, 1);
+        let (x, y) = (speed * ang.sin() * tau, -speed * ang.cos() * tau + 0.5 * sh.gravity * tau * tau);
+        let u = tau / sh.life;
+        let size = if sh.grow { sh.size.0 + (sh.size.1 - sh.size.0) * u } else { sh.size.0 + (sh.size.1 - sh.size.0) * rnd(seed, k, 3) };
+        let rot = if sh.along { ang } else { sh.spin * tau + rnd(seed, k, 4) * TAU };
+        let a = clamp01(tau / 0.08) * (1.0 - smooth((u - 0.55) / 0.45));
+        if kind == Particle::Confetti {
+            confetti_piece(pm, ts, x, y, size, rot, a, i as usize);
+        } else {
+            glyph(pm, ts, kind, x, y, size, rot, a);
         }
     }
 }
@@ -371,6 +682,17 @@ pub(crate) mod shape {
         pb.finish()
     }
 
+    /// Pointed leaf of length 2.2 s (tip at -1.1 s, base at +1.1 s, stalk to 1.35 s) and half-width `width` * s.
+    pub(crate) fn leaf(s: f32, width: f32) -> Option<Path> {
+        let w = width * s;
+        let mut pb = PathBuilder::new();
+        pb.move_to(0.0, -1.1 * s);
+        pb.cubic_to(w * 1.1, -0.5 * s, w * 1.0, 0.6 * s, 0.0, 1.1 * s);
+        pb.cubic_to(-w * 1.0, 0.6 * s, -w * 1.1, -0.5 * s, 0.0, -1.1 * s);
+        pb.close();
+        pb.finish()
+    }
+
     /// Four-pointed twinkle of half-size `s`.
     pub(crate) fn sparkle(cx: f32, cy: f32, s: f32) -> Option<Path> {
         let c = 0.12 * s;
@@ -390,8 +712,12 @@ mod tests {
     use super::*;
     use tiny_skia::Pixmap;
 
-    const KINDS: [Particle; 7] =
+    const ORIGINAL: [Particle; 7] =
         [Particle::Heart, Particle::Sweat, Particle::Zzz, Particle::Anger, Particle::Sparkle, Particle::Tear, Particle::Stars];
+
+    fn kinds() -> Vec<Particle> {
+        ORIGINAL.into_iter().chain(Particle::NEW).collect()
+    }
 
     fn painted(pm: &Pixmap) -> Vec<(u32, u32)> {
         let w = pm.width();
@@ -416,8 +742,31 @@ mod tests {
     }
 
     #[test]
+    fn skid_dust_rolls_out_along_the_ground_inside_its_bounds() {
+        for dir in [1.0f32, -1.0] {
+            let b = skid_bounds(1.5).inflate(1.0);
+            let mut lit = 0;
+            for i in 0..30 {
+                let mut pm = Pixmap::new(240, 240).unwrap();
+                let o = PointF::new(120.0, 140.0);
+                draw_skid(&mut pm.as_mut(), o, dir, i as f32 * SKID_DURATION_S / 30.0, 1.5, 5);
+                for (x, y) in painted(&pm) {
+                    let p = PointF::new(x as f32 + 0.5 - o.x, y as f32 + 0.5 - o.y);
+                    assert!(b.contains(p), "pixel {p:?} outside {b:?}");
+                    lit += 1;
+                    assert!(p.x * dir > -8.0, "puffs go the way she skids");
+                }
+            }
+            assert!(lit > 200);
+        }
+        let mut pm = Pixmap::new(64, 64).unwrap();
+        draw_skid(&mut pm.as_mut(), PointF::new(32.0, 32.0), 1.0, SKID_DURATION_S + 0.1, 1.0, 1);
+        assert!(painted(&pm).is_empty());
+    }
+
+    #[test]
     fn every_pixel_stays_inside_bounds() {
-        for kind in KINDS {
+        for kind in kinds() {
             for scale in [1.0, 1.75] {
                 let b = bounds(kind, scale).inflate(1.0);
                 let samples = (0..90).map(|i| (i as f32 * 0.037, false));
@@ -435,7 +784,7 @@ mod tests {
 
     #[test]
     fn every_kind_draws_and_burst_ends() {
-        for kind in KINDS {
+        for kind in kinds() {
             let lit = (0..30).any(|i| !painted(&render(kind, i as f32 * 0.1, 1.0, false, 3).0).is_empty());
             assert!(lit, "{kind:?} loop never drew");
             let mid = render(kind, burst_duration(kind) * 0.3, 1.0, true, 3).0;
@@ -474,6 +823,33 @@ mod tests {
         draw(&mut pm.as_mut(), Particle::Zzz, PointF::new(f32::NAN, 3.0), 1.0, 1.0, 1);
         assert!(painted(&pm).is_empty());
         assert_eq!(bounds(Particle::Heart, f32::NAN), RectF::new(0.0, 0.0, 0.0, 0.0));
+    }
+
+    #[test]
+    #[ignore]
+    fn render_sheet() {
+        const CELL: f32 = 120.0;
+        let kinds = Particle::NEW;
+        let mut pm = Pixmap::new((CELL * 10.0) as u32, (CELL * kinds.len() as f32) as u32).unwrap();
+        for (row, kind) in kinds.into_iter().enumerate() {
+            let bg = if row % 2 == 0 { rgba(236, 240, 244, 255) } else { rgba(52, 58, 70, 255) };
+            let r = tiny_skia::Rect::from_xywh(0.0, row as f32 * CELL, CELL * 10.0, CELL).unwrap();
+            pm.fill_rect(r, &crate::render::paint(bg), Transform::identity(), None);
+            let burst = burst_duration(kind);
+            let looped = [0.3, 0.7, 1.1, 1.6, 2.2].map(|t| (t, false));
+            let bursts = [0.12, 0.3, 0.5, 0.7, 0.9].map(|f| (f * burst, true));
+            for (col, (t, is_burst)) in looped.into_iter().chain(bursts).enumerate() {
+                let origin = PointF::new(col as f32 * CELL + CELL * 0.5, row as f32 * CELL + CELL * 0.58);
+                if is_burst {
+                    draw_burst(&mut pm.as_mut(), kind, origin, t, 1.0, 5);
+                } else {
+                    draw(&mut pm.as_mut(), kind, origin, t, 1.0, 5);
+                }
+            }
+        }
+        if let Ok(Some(path)) = crate::render::save_png_sheet(&pm, "particles_new") {
+            println!("{}", path.display());
+        }
     }
 
     #[test]

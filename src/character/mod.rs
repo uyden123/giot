@@ -7,6 +7,7 @@ pub mod face;
 pub mod giot;
 pub mod skin;
 
+use crate::alive::AliveFrame;
 use crate::garden::PlantKind;
 use crate::geom::{PointF, RectF};
 use accessory::AccessoryKind;
@@ -25,15 +26,44 @@ pub enum CharacterId {
     MayMe,
     /// A neighbor's Giọt (LAN): Giọt art with a tint and a name tag.
     Visitor,
+    /// Ông Mặt Trời (hot season, evaporation threat). Side character added in 0.2.0.
+    OngMatTroi,
+    /// Mèo Mướp, who tries to drink Giọt.
+    MeoMuop,
+    /// Bình Giữ Nhiệt, boss of the bottle gang.
+    BinhGiuNhiet,
+    /// Bé Hạt Mưa, Giọt's rainy-season cousin.
+    HatMua,
 }
 
 impl CharacterId {
+    pub const ALL: [CharacterId; 9] = [
+        CharacterId::Giot,
+        CharacterId::TraSua,
+        CharacterId::CucDa,
+        CharacterId::MayMe,
+        CharacterId::Visitor,
+        CharacterId::OngMatTroi,
+        CharacterId::MeoMuop,
+        CharacterId::BinhGiuNhiet,
+        CharacterId::HatMua,
+    ];
+
+    /// The four 0.2.0 side characters, drawn on `LayerId::Cast` like Trà Sữa and Cục Đá.
+    pub const NEW_CAST: [CharacterId; 4] = [CharacterId::OngMatTroi, CharacterId::MeoMuop, CharacterId::BinhGiuNhiet, CharacterId::HatMua];
+
+    /// Position in `ALL` (bit index in `unlock::UnlockFacts::met`).
+    pub fn index(self) -> u8 {
+        CharacterId::ALL.iter().position(|c| *c == self).unwrap_or(0) as u8
+    }
+
     /// Lowest relationship level at which this actor appears (Trà Sữa and Cục Đá from level 2; Mây Mẹ may visit on the
     /// 7-day anniversary of a level-1 user; LAN visitors at any level).
     pub fn min_level(self) -> u8 {
         match self {
-            CharacterId::TraSua | CharacterId::CucDa => 2,
-            CharacterId::Giot | CharacterId::MayMe | CharacterId::Visitor => 1,
+            CharacterId::TraSua | CharacterId::CucDa | CharacterId::OngMatTroi | CharacterId::MeoMuop => 2,
+            CharacterId::BinhGiuNhiet => 3,
+            CharacterId::Giot | CharacterId::MayMe | CharacterId::Visitor | CharacterId::HatMua => 1,
         }
     }
 }
@@ -71,6 +101,64 @@ pub enum Pose {
     Clap { phase: f32 },
     /// Easter egg: three mini drops running in a circle; `phase` 0..1 over the whole split.
     Split { phase: f32 },
+    /// Double click: a full turn on the spot; `phase` 0..1.
+    Spin { phase: f32 },
+    /// Double click, the other roll: a standing backflip; `phase` 0..1.
+    Backflip { phase: f32 },
+    /// Tickle fit: shaking with laughter, rocking side to side; `phase` loops.
+    Giggle { phase: f32 },
+    /// Dance with arms and hips (`dance_notes`); `phase` loops.
+    Dance { phase: f32 },
+    /// Riding a skateboard (`skateboard`); `phase` loops.
+    Skate { phase: f32 },
+    /// Sitting with a fishing rod cast out (`fishing`); `phase` loops (waiting, then the tug).
+    Fish { phase: f32 },
+    /// Sitting and reading a held book (`read_book`); `phase` loops (page turns).
+    Read { phase: f32 },
+    /// Cross-legged and floating a little (`meditate`); `phase` loops.
+    Meditate { phase: f32 },
+    /// Juggling droplets with both hands (`juggle`); `phase` loops.
+    Juggle { phase: f32 },
+    /// Wind-up and sneeze (`sneeze`); `phase` 0..1 (the burst is at about 0.7).
+    Sneeze { phase: f32 },
+    /// Tripping and landing flat on the face (`trip_fall`); `phase` 0..1.
+    Faceplant { phase: f32 },
+    /// Arms out, balancing on a wire (`tightrope`); `phase` loops.
+    Balance { phase: f32 },
+    /// Arm stretched out holding a camera (`selfie`); `phase` 0..1.
+    Selfie { phase: f32 },
+    /// Sipping through a straw (`slurp`); `phase` loops.
+    Slurp { phase: f32 },
+    /// Lying on the back with sunglasses (`sunbathe`); `phase` loops (a lazy fan).
+    Sunbathe { phase: f32 },
+    /// Balloon puff from the mouse wheel: body inflated; `amount` -0.3 (shrunk) .. 1 (about to pop), 0 = normal.
+    Puff { amount: f32 },
+    /// Arms up reaching for something above (`butterfly_chase`, `bird_on_head`, soap bubbles); `phase` loops.
+    Reach { phase: f32 },
+    /// Throwing something forward (`paper_plane`, snowball); `phase` 0..1 (release at about 0.5).
+    Toss { phase: f32 },
+    /// Hands clasped, face up, making a wish (`shooting_star`, 11:11); `phase` loops.
+    Wish { phase: f32 },
+    /// Both arms up, hopping with joy (minigame win, goal); `phase` loops.
+    Cheer { phase: f32 },
+    /// Staggering in circles after being circled or spun; `phase` loops.
+    Dizzy { phase: f32 },
+    /// Swinging on a vine (`vine_swing` entrance), holding on with both hands above the head; `phase` loops.
+    Swing { phase: f32 },
+    /// Gliding backwards with a sliding step (`performance::TrickKind::Moonwalk`); `phase` loops.
+    Moonwalk { phase: f32 },
+    /// Wand in one hand, flourish, a reveal from the hat (`TrickKind::MagicTrick`); `phase` 0..1.
+    Magic { phase: f32 },
+    /// Cheeks puffing, hands at the mouth, bubbles out (`TrickKind::BeatboxBubbles`); `phase` loops.
+    Beatbox { phase: f32 },
+    /// Talking through the held cup as a puppet (`TrickKind::Ventriloquism`); `phase` loops.
+    Puppet { phase: f32 },
+    /// Sideways cartwheel (`entrance::tumble_in`, `TrickKind::Cartwheels`); `phase` 0..1 per wheel.
+    Cartwheel { phase: f32 },
+    /// A bow after a performance; `phase` 0..1.
+    Bow { phase: f32 },
+    /// Sitting upright and focused, a book on the knees (`pomodoro`, pet-mode focus); `phase` loops (a slow breath).
+    Focus { phase: f32 },
 }
 
 /// Prop held in Giọt's hands (scene props such as rope or parachute are `render::props`).
@@ -80,6 +168,24 @@ pub enum HeldProp {
     WateringCan,
     Fruit(PlantKind),
     Seed,
+    Umbrella,
+    Book,
+    FishingRod,
+    /// The spool end of a kite string (the kite itself is `Prop::Kite`).
+    KiteHandle,
+    Lantern,
+    Camera,
+    Bouquet,
+    /// Red envelope (lì xì).
+    RedEnvelope,
+    /// Cup with a straw (`slurp`).
+    StrawCup,
+    BubbleWand,
+    /// A harvested golden fruit (`render::garden::draw_fruit_as` with the golden look).
+    GoldenFruit(PlantKind),
+    /// Magic trick props (`TrickKind::MagicTrick`).
+    MagicWand,
+    TopHat,
 }
 
 /// Body recolor for the visitor Giọt.
@@ -121,6 +227,8 @@ pub struct DrawParams<'a> {
     pub talking: bool,
     /// The actor is in its exit motion (PNG skins show their `leave` frames).
     pub leaving: bool,
+    /// The always-alive layer (`alive::Alive`): jelly, head tilt, slosh, fidget, trail, ripple, shiny. Neutral = unchanged art.
+    pub alive: AliveFrame,
 }
 
 /// Which part of an actor a point is on.

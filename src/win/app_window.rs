@@ -8,6 +8,7 @@
 use crate::event::{AppEvent, TimerId};
 use crate::tray::decode_callback;
 use crate::win::{hinstance, post_event, wide};
+use std::sync::atomic::{AtomicIsize, Ordering};
 use std::sync::OnceLock;
 use std::time::Duration;
 use windows::core::{w, PCWSTR};
@@ -30,6 +31,19 @@ pub const APP_CLASS: &str = "GiotAppWindow";
 pub const SUMMON_MESSAGE: &str = "giot-summon";
 /// `uCallbackMessage` for the tray icon.
 pub const TRAY_CALLBACK: u32 = WM_APP + 1;
+/// Posted by the update thread (`win::http`) when it left a step in its mailbox.
+pub const UPDATE_STEP: u32 = WM_APP + 2;
+
+/// The app window as an integer so the update thread can post to it; 0 while no window exists.
+static APP_HWND: AtomicIsize = AtomicIsize::new(0);
+
+/// Thread-safe: wakes the message loop with `UpdateStep` (`PostMessageW` never blocks).
+pub fn notify_update_step() {
+    let raw = APP_HWND.load(Ordering::Acquire);
+    if raw != 0 {
+        let _ = unsafe { PostMessageW(Some(HWND(raw as *mut std::ffi::c_void)), UPDATE_STEP, WPARAM(0), LPARAM(0)) };
+    }
+}
 
 /// A second launch can race the first one's startup (mutex taken, window not created yet): retry for ~1.5 s.
 const SUMMON_ATTEMPTS: u32 = 10;
@@ -75,6 +89,7 @@ pub fn map_message(msg: u32, wparam: usize, lparam: isize, reg: &RegisteredMessa
     let event = match msg {
         WM_TIMER => AppEvent::Timer(TimerId::from_raw(wparam)?),
         TRAY_CALLBACK => AppEvent::Tray(decode_callback(wparam, lparam)?),
+        UPDATE_STEP => AppEvent::UpdateStep,
         WM_TIMECHANGE => AppEvent::TimeChanged,
         WM_POWERBROADCAST => match u32::try_from(wparam).ok()? {
             PBT_APMSUSPEND => AppEvent::Suspend,
@@ -162,6 +177,7 @@ impl AppWindow {
         }
         .map_err(|e| format!("CreateWindowExW({APP_CLASS}) failed: {e}"))?;
         let session_error = register_session_notifications(hwnd);
+        APP_HWND.store(hwnd.0 as isize, Ordering::Release);
         Ok(AppWindow { hwnd, session_error })
     }
 
@@ -195,6 +211,7 @@ impl AppWindow {
 
 impl Drop for AppWindow {
     fn drop(&mut self) {
+        APP_HWND.store(0, Ordering::Release);
         unsafe {
             if self.session_error.is_none() {
                 let _ = WTSUnRegisterSessionNotification(self.hwnd);

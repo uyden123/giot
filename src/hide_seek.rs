@@ -638,7 +638,7 @@ impl Entrance for HideSeek {
                 }
                 Step::Sink { .. } | Step::Retreat { .. } | Step::Done => {}
             },
-            Reaction::HandTouched { .. } | Reaction::TalkDone | Reaction::Drank | Reaction::Later | Reaction::Ignored => {}
+            Reaction::HandTouched { .. } | Reaction::Tapped { .. } | Reaction::TalkDone | Reaction::Drank | Reaction::Later | Reaction::Ignored => {}
         }
     }
 }

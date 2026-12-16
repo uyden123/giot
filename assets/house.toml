@@ -1,0 +1,385 @@
+# Nhà của Giọt: bảng đồ trang trí, id = vị trí trong file (chỉ thêm vào cuối), cần ít nhất 50 món.
+# Schema: docs/arch/architecture.md § House.
+#   id       = số thứ tự, bằng vị trí trong file
+#   key      = tên ASCII snake_case, render::house::draw_decor vẽ theo key này (cùng thứ tự với DECOR_KEYS)
+#   category = furniture plants lights toys wall outdoor
+#   name     = nhãn trong menu khay, tối đa 24 ký tự
+#   unlock   = quy tắc mở khóa (từ vựng của src/unlock.rs); "always" là món cửa hàng bán (shop.toml liệt kê id)
+
+[[decor]]
+id = 0
+key = "armchair"
+category = "furniture"
+name = "Ghế bành nhỏ"
+unlock = "always"
+
+[[decor]]
+id = 1
+key = "mini_bed"
+category = "furniture"
+name = "Giường bé xíu"
+unlock = { level = 2 }
+
+[[decor]]
+id = 2
+key = "bookcase"
+category = "furniture"
+name = "Tủ sách"
+unlock = { chapter = 1 }
+
+[[decor]]
+id = 3
+key = "tea_table"
+category = "furniture"
+name = "Bàn trà"
+unlock = { achievement = "first_cup" }
+
+[[decor]]
+id = 4
+key = "rocking_chair"
+category = "furniture"
+name = "Ghế bập bênh"
+unlock = { streak = 7 }
+
+[[decor]]
+id = 5
+key = "rug_round"
+category = "furniture"
+name = "Thảm tròn"
+unlock = "always"
+
+[[decor]]
+id = 6
+key = "wardrobe"
+category = "furniture"
+name = "Tủ quần áo"
+unlock = { total_cups = 300 }
+
+[[decor]]
+id = 7
+key = "fireplace"
+category = "furniture"
+name = "Lò sưởi ấm"
+unlock = { sticker_set_complete = "home" }
+
+[[decor]]
+id = 8
+key = "bean_bag"
+category = "furniture"
+name = "Ghế lười"
+unlock = { pomodoros = 3 }
+
+[[decor]]
+id = 9
+key = "cup_stand"
+category = "furniture"
+name = "Giá để ly"
+unlock = "always"
+
+[[decor]]
+id = 10
+key = "teddy"
+category = "toys"
+name = "Gấu bông"
+unlock = "always"
+
+[[decor]]
+id = 11
+key = "building_blocks"
+category = "toys"
+name = "Khối xếp hình"
+unlock = { games_played = 5 }
+
+[[decor]]
+id = 12
+key = "toy_train"
+category = "toys"
+name = "Tàu hỏa đồ chơi"
+unlock = { chapter = 3 }
+
+[[decor]]
+id = 13
+key = "rubber_duck"
+category = "toys"
+name = "Vịt cao su"
+unlock = "always"
+
+[[decor]]
+id = 14
+key = "beach_ball"
+category = "toys"
+name = "Bóng bãi biển"
+unlock = { harvest = "watermelon" }
+
+[[decor]]
+id = 15
+key = "rocking_horse"
+category = "toys"
+name = "Ngựa gỗ bập bênh"
+unlock = { games_won = 5 }
+
+[[decor]]
+id = 16
+key = "spinning_top"
+category = "toys"
+name = "Con quay"
+unlock = { achievement = "spin_fan" }
+
+[[decor]]
+id = 17
+key = "toy_robot"
+category = "toys"
+name = "Rô-bốt đồ chơi"
+unlock = { performances = 3 }
+
+[[decor]]
+id = 18
+key = "paper_boat"
+category = "toys"
+name = "Thuyền giấy"
+unlock = { eggs_found = 3 }
+
+[[decor]]
+id = 19
+key = "cactus_pot"
+category = "plants"
+name = "Xương rồng tí hon"
+unlock = { harvest = "cactus" }
+
+[[decor]]
+id = 20
+key = "fern_pot"
+category = "plants"
+name = "Chậu dương xỉ"
+unlock = "always"
+
+[[decor]]
+id = 21
+key = "bonsai_mini"
+category = "plants"
+name = "Bonsai mini"
+unlock = { harvest = "bonsai_pine" }
+
+[[decor]]
+id = 22
+key = "rose_pot"
+category = "plants"
+name = "Chậu hoa hồng"
+unlock = { harvest = "rose" }
+
+[[decor]]
+id = 23
+key = "daisy_jar"
+category = "plants"
+name = "Lọ cúc dại"
+unlock = { streak = 3 }
+
+[[decor]]
+id = 24
+key = "succulent"
+category = "plants"
+name = "Sen đá"
+unlock = { achievement = "first_harvest" }
+
+[[decor]]
+id = 25
+key = "bamboo_stalk"
+category = "plants"
+name = "Trúc may mắn"
+unlock = { harvest = "bamboo" }
+
+[[decor]]
+id = 26
+key = "mushroom_pot"
+category = "plants"
+name = "Chậu nấm"
+unlock = { harvest = "mushroom" }
+
+[[decor]]
+id = 27
+key = "clover_pot"
+category = "plants"
+name = "Cỏ bốn lá"
+unlock = { harvest = "four_leaf_clover" }
+
+[[decor]]
+id = 28
+key = "table_lamp"
+category = "lights"
+name = "Đèn bàn nhỏ"
+unlock = "always"
+
+[[decor]]
+id = 29
+key = "candle"
+category = "lights"
+name = "Nến thơm"
+unlock = { level = 3 }
+
+[[decor]]
+id = 30
+key = "paper_lantern"
+category = "lights"
+name = "Đèn lồng giấy"
+unlock = { egg = "mid_autumn" }
+
+[[decor]]
+id = 31
+key = "star_lamp"
+category = "lights"
+name = "Đèn ngôi sao"
+unlock = { achievement = "streak_30" }
+
+[[decor]]
+id = 32
+key = "fairy_jar"
+category = "lights"
+name = "Lọ đom đóm"
+unlock = { egg = "shooting_star" }
+
+[[decor]]
+id = 33
+key = "lava_lamp"
+category = "lights"
+name = "Đèn dung nham"
+unlock = "always"
+
+[[decor]]
+id = 34
+key = "moon_lamp"
+category = "lights"
+name = "Đèn mặt trăng"
+unlock = { level = 5 }
+
+[[decor]]
+id = 35
+key = "oil_lamp"
+category = "lights"
+name = "Đèn dầu cổ"
+unlock = { chapter = 5 }
+
+[[decor]]
+id = 36
+key = "wall_clock"
+category = "wall"
+name = "Đồng hồ treo"
+unlock = "always"
+
+[[decor]]
+id = 37
+key = "wreath"
+category = "wall"
+name = "Vòng hoa Noel"
+unlock = { egg = "noel" }
+
+[[decor]]
+id = 38
+key = "painting_hills"
+category = "wall"
+name = "Tranh núi xanh"
+unlock = { stickers_found = 10 }
+
+[[decor]]
+id = 39
+key = "bunting"
+category = "wall"
+name = "Dây cờ đuôi nheo"
+unlock = { achievement = "event_watcher" }
+
+[[decor]]
+id = 40
+key = "heart_sign"
+category = "wall"
+name = "Biển trái tim"
+unlock = { egg = "valentine" }
+
+[[decor]]
+id = 41
+key = "round_mirror"
+category = "wall"
+name = "Gương tròn"
+unlock = { level = 4 }
+
+[[decor]]
+id = 42
+key = "calendar"
+category = "wall"
+name = "Tờ lịch"
+unlock = { days_known = 14 }
+
+[[decor]]
+id = 43
+key = "carp_banner"
+category = "wall"
+name = "Cờ cá chép"
+unlock = { egg = "children_day" }
+
+[[decor]]
+id = 44
+key = "wind_chime"
+category = "wall"
+name = "Chuông gió"
+unlock = "always"
+
+[[decor]]
+id = 45
+key = "mailbox"
+category = "outdoor"
+name = "Hòm thư"
+unlock = "always"
+
+[[decor]]
+id = 46
+key = "garden_bench"
+category = "outdoor"
+name = "Ghế đá vườn"
+unlock = { quests_done = 5 }
+
+[[decor]]
+id = 47
+key = "bird_bath"
+category = "outdoor"
+name = "Bể chim tắm"
+unlock = { harvest_total = 10 }
+
+[[decor]]
+id = 48
+key = "gnome"
+category = "outdoor"
+name = "Chú lùn vườn"
+unlock = { achievement = "secret_plant" }
+
+[[decor]]
+id = 49
+key = "windmill"
+category = "outdoor"
+name = "Cối xay gió"
+unlock = { met = "hat_mua" }
+
+[[decor]]
+id = 50
+key = "lamp_post"
+category = "outdoor"
+name = "Cột đèn sân"
+unlock = { level = 6 }
+
+[[decor]]
+id = 51
+key = "flower_bed"
+category = "outdoor"
+name = "Luống hướng dương"
+unlock = { harvest = "sunflower" }
+
+[[decor]]
+id = 52
+key = "fish_pond"
+category = "outdoor"
+name = "Hồ cá nhỏ"
+unlock = { sticker_set_complete = "sea" }
+
+[[decor]]
+id = 53
+key = "wishing_well"
+category = "outdoor"
+name = "Giếng ước"
+unlock = { total_cups = 500 }

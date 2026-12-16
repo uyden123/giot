@@ -15,6 +15,8 @@ pub trait LayerSurface {
     fn hide(&mut self);
     /// Topmost of the topmost band (called bottom layer first).
     fn bring_to_top(&mut self);
+    /// Gives the surface the keyboard focus; only the panel's does anything.
+    fn take_focus(&mut self) {}
 }
 
 /// Creates layer surfaces and gives memory back once everything is gone.
@@ -32,11 +34,13 @@ struct Slot<S> {
     shown: bool,
     /// Creation failed: not retried until `release_all`, so a broken layer is reported once instead of every frame.
     failed: bool,
+    /// Hash of the rect and pixels last presented; an identical frame skips the (costly) present.
+    presented: Option<u64>,
 }
 
 impl<S: LayerSurface> Slot<S> {
     fn empty() -> Slot<S> {
-        Slot { surface: None, rgba: Vec::new(), shown: false, failed: false }
+        Slot { surface: None, rgba: Vec::new(), shown: false, failed: false, presented: None }
     }
 
     /// Draws and presents; `Ok(true)` when the surface was hidden before.
@@ -64,8 +68,13 @@ impl<S: LayerSurface> Slot<S> {
             return Err(format!("{id:?} layer has no pixmap for {w}x{h}"));
         };
         draw(id, &mut pm);
+        let hash = frame_hash(rect, &self.rgba);
+        if self.shown && self.presented == Some(hash) {
+            return Ok(false);
+        }
         let was_hidden = surface.present(rect, &self.rgba)?;
         self.shown = true;
+        self.presented = Some(hash);
         Ok(was_hidden)
     }
 
@@ -76,8 +85,23 @@ impl<S: LayerSurface> Slot<S> {
             }
             self.shown = false;
         }
+        self.presented = None;
         self.rgba = Vec::new();
     }
+}
+
+/// 64-bit hash of a layer's rect and RGBA bytes: equal frames are skipped, so a collision (about 2^-64 per change) would only hold one frame back.
+fn frame_hash(rect: RectI, rgba: &[u8]) -> u64 {
+    fn mix(h: u64, word: u64) -> u64 {
+        let h = (h ^ word).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        h ^ (h >> 32)
+    }
+    let mut h = [rect.left, rect.top, rect.right, rect.bottom].into_iter().fold(0xCBF2_9CE4_8422_2325, |h, v| mix(h, v as u64));
+    let mut words = rgba.chunks_exact(8);
+    for word in words.by_ref() {
+        h = mix(h, u64::from_le_bytes([word[0], word[1], word[2], word[3], word[4], word[5], word[6], word[7]]));
+    }
+    words.remainder().iter().fold(h, |h, b| mix(h, u64::from(*b)))
 }
 
 /// The windows and pixel buffers behind the layers, indexed by `LayerId::z()`.
@@ -128,6 +152,18 @@ impl<S: LayerSurface> LayerStack<S> {
             }
         }
         errors
+    }
+
+    /// Hands the keyboard focus to a shown layer's surface; false when it is not on screen.
+    pub fn focus(&mut self, id: LayerId) -> bool {
+        let slot = &mut self.slots[id.z()];
+        match slot.surface.as_mut().filter(|_| slot.shown) {
+            Some(surface) => {
+                surface.take_focus();
+                true
+            }
+            None => false,
+        }
     }
 
     /// True while any surface exists (shown or hidden).
@@ -255,23 +291,43 @@ mod tests {
         take(&host);
 
         stack.present(&mut host, &both[..1], |_, _| {});
-        assert_eq!(take(&host), vec![Call::Present(LayerId::Giot, both[0].rect, 400), Call::Hide(LayerId::Bubble)]);
+        assert_eq!(take(&host), vec![Call::Hide(LayerId::Bubble)]);
 
         let invisible = LayerSpec { visible: false, ..both[1] };
         stack.present(&mut host, &[both[0], invisible], |_, _| {});
-        assert_eq!(take(&host), vec![Call::Present(LayerId::Giot, both[0].rect, 400)], "an invisible spec stays hidden");
+        assert!(take(&host).is_empty(), "an invisible spec stays hidden");
 
         stack.present(&mut host, &both, |_, _| {});
         assert_eq!(
             take(&host),
             vec![
-                Call::Present(LayerId::Giot, both[0].rect, 400),
                 Call::Present(LayerId::Bubble, both[1].rect, 400),
                 Call::Top(LayerId::Giot),
                 Call::Top(LayerId::Bubble),
             ],
             "the bubble came back: every visible layer re-stacks bottom first, without a second window"
         );
+    }
+
+    #[test]
+    fn an_identical_frame_is_not_presented_again_but_any_change_or_reappearance_is() {
+        let mut host = host();
+        let mut stack = LayerStack::new();
+        let paint = |shade: u8| move |_: LayerId, pm: &mut PixmapMut<'_>| pm.fill(tiny_skia::Color::from_rgba8(shade, 0, 0, 255));
+        let a = spec(LayerId::Giot, 0, 10, 10);
+        stack.present(&mut host, &[a], paint(1));
+        assert_eq!(take(&host).len(), 3, "create, present, restack");
+        stack.present(&mut host, &[a], paint(1));
+        assert!(take(&host).is_empty(), "same rect and pixels: nothing reaches the window");
+        stack.present(&mut host, &[a], paint(2));
+        assert_eq!(take(&host), vec![Call::Present(LayerId::Giot, a.rect, 400)], "other pixels present");
+        let moved = spec(LayerId::Giot, 5, 10, 10);
+        stack.present(&mut host, &[moved], paint(2));
+        assert_eq!(take(&host), vec![Call::Present(LayerId::Giot, moved.rect, 400)], "a moved rect presents");
+        stack.present(&mut host, &[], paint(2));
+        take(&host);
+        stack.present(&mut host, &[moved], paint(2));
+        assert!(take(&host).contains(&Call::Present(LayerId::Giot, moved.rect, 400)), "shown again after a hide");
     }
 
     #[test]

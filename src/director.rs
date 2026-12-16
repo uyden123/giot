@@ -2,17 +2,23 @@
 
 use crate::activity::ActivityKind;
 use crate::ambient::{self, AmbientKind, PickInput};
+use crate::cast::rules;
 use crate::character::CharacterId;
 use crate::config::ScheduleConfig;
 use crate::demo::DemoMode;
 use crate::dialogue::Ctx;
+use crate::easter::EasterEgg;
+use crate::events::EventKind;
+use crate::machine::MachineEvent;
+use crate::minigame::GameId;
 use crate::memory::Memory;
 use crate::relationship::{unlocked, Feature};
 use crate::scheduler::RemindInfo;
-use crate::time::Date;
+use crate::performance::TrickKind;
+use crate::time::{Date, TimeOfDay};
 use crate::tuning::{
-    ABSENT_WORKDAYS_MIN, APP_REACT_CHANCE, CAST_CHANCE, CUC_DA_MIN_DAYS_APART, CUC_DA_MONTHS, HIGH_FIVE_CHANCE, QUIZ_CHANCE, QUIZ_PER_DAY,
-    RECALL_CHANCE, TEAM_LINE_CHANCE, THIRD_BUTTON_CHANCE, TRA_SUA_MIN_DAYS_APART, VISITS_PER_DAY,
+    ABSENT_WORKDAYS_MIN, APP_REACT_CHANCE, CAST_CHANCE, CUC_DA_MIN_DAYS_APART, CUC_DA_MONTHS, GAME_INVITE_CHANCE, GAME_INVITE_MIN_LEVEL, GAME_INVITE_PER_DAY,
+    HIGH_FIVE_CHANCE, QUIZ_CHANCE, QUIZ_PER_DAY, RECALL_CHANCE, TEAM_LINE_CHANCE, THIRD_BUTTON_CHANCE, TRA_SUA_MIN_DAYS_APART, VISITS_PER_DAY,
 };
 
 /// Decided at a tick or user action; the show resolves entrance, platform, app category and stage monitor on its first frame.
@@ -31,9 +37,35 @@ pub enum ShowRequest {
     Scene(String),
     /// Drink recorded: water the garden for `GARDEN_WATER_SHOW_MS`.
     WaterAfterDrink,
+    /// Tray "Chơi với Giọt": one minigame on the game layer with Giọt as commentator; blocks every other show until it ends.
+    Minigame(GameId),
+    /// An ambient slot used for the invitation: the `game_invite` scene with [Chơi!] [Để sau]; [Chơi!] starts a `Minigame`.
+    GameInvite,
+    /// An easter egg found by a gesture, the calendar, the clock, a count or a roll: plays its scene (`EasterEgg::scene_id`) and records it.
+    Egg(EasterEgg),
     /// Menu "Uống rồi!" with no reminder on screen (cup already counted): `Celebrate` + the `drank` line, then the watering.
     Celebrate { goal_reached: bool, made_up: bool },
+    /// A paper card on the desk: the quest card, the sticker book, the weekly diary page or a fun fact.
+    Card(CardKind),
+    /// "Biểu diễn đi!" or an ambient slot: one trick (`None` = Giọt picks an unlocked one that is not the last).
+    Perform(Option<TrickKind>),
+    /// Giọt pops in to say what the world queued in `Core::remarks` (a purchase, a found update, a Pomodoro start or stop).
+    Remark,
+    /// A machine remark (battery, uptime, late hours, many monitors).
+    Machine(MachineEvent),
+    /// The Pomodoro break prompt: round done, water and stretch, then the usual question.
+    PomodoroBreak { long_break: bool },
     Demo(DemoMode),
+}
+
+/// Which paper card a `ShowRequest::Card` shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CardKind {
+    Quests,
+    StickerBook,
+    /// The weekly diary of the week starting on this Monday.
+    Diary(Date),
+    Fact,
 }
 
 /// What opens a reminder; the first match of the chain wins (§ Show/director/scene contract, Reminder rule 1).
@@ -56,6 +88,8 @@ pub enum Opening {
     Visit,
     Quiz,
     Regular,
+    /// A finished Pomodoro round: the round line, the break prompt (and a stretch on a long break), then the usual question.
+    Pomodoro { long_break: bool },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -100,9 +134,16 @@ pub struct ReminderFacts {
 pub struct CastFacts {
     pub level: u8,
     pub today: Date,
+    pub time: TimeOfDay,
     pub side_characters: bool,
     pub tra_sua_last: Option<Date>,
     pub cuc_da_last: Option<Date>,
+    /// Last visit of each `CharacterId::NEW_CAST` member (`cast::rules::SideFacts::last`).
+    pub side_last: [Option<Date>; 4],
+    /// Scenes played so far by each of them: picks `<name>_visit_1` then `_2`.
+    pub side_visits: [u8; 4],
+    /// Bit n = story chapter n told.
+    pub chapters_told: u32,
 }
 
 /// Cast members whose visit is allowed today (level, config, rate limit, Cục Đá's summer months).
@@ -118,14 +159,19 @@ pub fn cast_eligible(f: &CastFacts) -> Vec<CharacterId> {
     if f.level >= CharacterId::CucDa.min_level() && CUC_DA_MONTHS.contains(&f.today.month) && apart(f.cuc_da_last, CUC_DA_MIN_DAYS_APART) {
         out.push(CharacterId::CucDa);
     }
+    let side = rules::SideFacts { level: f.level, today: f.today, time: f.time, side_characters: f.side_characters, last: f.side_last, chapters_told: f.chapters_told };
+    out.extend(rules::eligible(&side));
     out
 }
 
-/// Scene id of a cast visit.
-pub fn cast_scene(who: CharacterId) -> &'static str {
+/// Scene id of a cast visit; the four newer characters play their first scene, then the second, then alternate (`visits` = scenes played so far).
+pub fn cast_scene(who: CharacterId, visits: u8) -> &'static str {
     match who {
         CharacterId::CucDa => "cuc_da_visit",
-        _ => "tra_sua_visit",
+        other => match rules::scene_ids(other) {
+            Some(ids) => ids[usize::from(visits % 2)],
+            None => "tra_sua_visit",
+        },
     }
 }
 
@@ -152,6 +198,17 @@ pub struct AmbientFacts {
     pub cast: CastFacts,
     pub hide_done_today: bool,
     pub garden_enabled: bool,
+    pub has_taskbar: bool,
+    pub last_event: Option<EventKind>,
+    /// `behavior.minigames && behavior.minigame_invites`.
+    pub invites_enabled: bool,
+    /// Invitations already offered today (`DailyFlags::game_invites`).
+    pub invites_today: u8,
+}
+
+/// Index of a new-cast member in `CastFacts::side_visits`.
+pub fn side_index(who: CharacterId) -> Option<usize> {
+    CharacterId::NEW_CAST.iter().position(|c| *c == who)
 }
 
 #[derive(Clone, Debug)]
@@ -219,10 +276,27 @@ impl Director {
 
     /// Ambient slot content (§ Show/director/scene contract, Other shows).
     pub fn ambient(&mut self, f: &AmbientFacts) -> ShowRequest {
-        if cast_eligible(&f.cast).contains(&CharacterId::CucDa) && self.chance(CAST_CHANCE) {
-            return ShowRequest::Scene(cast_scene(CharacterId::CucDa).to_string());
+        let cast = cast_eligible(&f.cast);
+        if cast.contains(&CharacterId::CucDa) && self.chance(CAST_CHANCE) {
+            return ShowRequest::Scene(cast_scene(CharacterId::CucDa, 0).to_string());
         }
-        let input = PickInput { level: f.cast.level, hide_done_today: f.hide_done_today, has_platform: true, garden_enabled: f.garden_enabled };
+        let newer: Vec<CharacterId> = cast.into_iter().filter(|who| side_index(*who).is_some()).collect();
+        if !newer.is_empty() && self.chance(CAST_CHANCE) {
+            if let Some(who) = self.rng.choice(newer) {
+                let visits = side_index(who).map_or(0, |i| f.cast.side_visits[i]);
+                return ShowRequest::Scene(cast_scene(who, visits).to_string());
+            }
+        }
+        if f.invites_enabled && f.cast.level >= GAME_INVITE_MIN_LEVEL && f.invites_today < GAME_INVITE_PER_DAY && self.chance(GAME_INVITE_CHANCE) {
+            return ShowRequest::GameInvite;
+        }
+        let input = PickInput {
+            hide_done_today: f.hide_done_today,
+            garden_enabled: f.garden_enabled,
+            has_taskbar: f.has_taskbar,
+            last_event: f.last_event,
+            ..PickInput::new(f.cast.level, f.cast.today)
+        };
         ShowRequest::Ambient(ambient::pick(input, &mut self.rng))
     }
 
@@ -242,11 +316,14 @@ pub fn demo_requests(mode: DemoMode, chapters: &[u8]) -> Vec<ShowRequest> {
     use crate::demo::CastDemo;
     match mode {
         DemoMode::Story => chapters.iter().map(|&chapter| ShowRequest::Story { chapter, replay: true }).collect(),
-        DemoMode::Cast(CastDemo::TraSua) => vec![ShowRequest::Scene(cast_scene(CharacterId::TraSua).to_string())],
-        DemoMode::Cast(CastDemo::CucDa) => vec![ShowRequest::Scene(cast_scene(CharacterId::CucDa).to_string())],
+        DemoMode::Cast(CastDemo::TraSua) => vec![ShowRequest::Scene(cast_scene(CharacterId::TraSua, 0).to_string())],
+        DemoMode::Cast(CastDemo::CucDa) => vec![ShowRequest::Scene(cast_scene(CharacterId::CucDa, 0).to_string())],
         DemoMode::Cast(CastDemo::MayMe) => vec![ShowRequest::Scene("anniversary_7".to_string())],
         DemoMode::Cast(CastDemo::ConTro) => vec![ShowRequest::Ambient(AmbientKind::Activity(ActivityKind::HighFiveOffer))],
         DemoMode::Hide => vec![ShowRequest::Ambient(AmbientKind::HideSeek)],
+        DemoMode::Game(game) => vec![ShowRequest::Minigame(game)],
+        DemoMode::Event(kind) => vec![ShowRequest::Ambient(AmbientKind::Event(kind))],
+        DemoMode::Egg(egg) => vec![ShowRequest::Egg(egg)],
         _ => vec![ShowRequest::Demo(mode)],
     }
 }
@@ -256,6 +333,11 @@ mod tests {
     use super::*;
 
     const TODAY: Date = Date { year: 2026, month: 12, day: 14 };
+
+    /// Facts for the 0.2.0 cast only: noon, no newer character has visited and no chapter is told.
+    fn cast_facts(level: u8, today: Date, tra_sua_last: Option<Date>, cuc_da_last: Option<Date>) -> CastFacts {
+        CastFacts { level, today, time: TimeOfDay::hm(12, 0), side_characters: true, tra_sua_last, cuc_da_last, side_last: [None; 4], side_visits: [0; 4], chapters_told: 0 }
+    }
 
     fn facts() -> ReminderFacts {
         ReminderFacts {
@@ -271,7 +353,7 @@ mod tests {
             opener_shown: false,
             ignored_last_time: false,
             morning_asked: true,
-            cast: CastFacts { level: 1, today: TODAY, side_characters: true, tra_sua_last: None, cuc_da_last: None },
+            cast: cast_facts(1, TODAY, None, None),
             visits_today: 0,
             neighbor_online: false,
             quiz_done: 0,
@@ -342,31 +424,46 @@ mod tests {
 
     #[test]
     fn cast_rate_limits_and_summer_only_ice() {
-        let mut c = CastFacts { level: 2, today: TODAY, side_characters: true, tra_sua_last: Some(TODAY.add_days(-3)), cuc_da_last: None };
-        assert!(cast_eligible(&c).is_empty(), "Trà Sữa came 3 days ago and December has no Cục Đá");
+        let first_cast = |c: &CastFacts| cast_eligible(c).into_iter().filter(|who| matches!(who, CharacterId::TraSua | CharacterId::CucDa)).collect::<Vec<_>>();
+        let mut c = cast_facts(2, TODAY, Some(TODAY.add_days(-3)), None);
+        assert!(first_cast(&c).is_empty(), "Trà Sữa came 3 days ago and December has no Cục Đá");
         c.tra_sua_last = Some(TODAY.add_days(-TRA_SUA_MIN_DAYS_APART));
-        assert_eq!(cast_eligible(&c), vec![CharacterId::TraSua]);
+        assert_eq!(first_cast(&c), vec![CharacterId::TraSua]);
         c.today = Date { year: 2026, month: 7, day: 1 };
         c.tra_sua_last = None;
-        assert_eq!(cast_eligible(&c), vec![CharacterId::TraSua, CharacterId::CucDa]);
+        assert_eq!(first_cast(&c), vec![CharacterId::TraSua, CharacterId::CucDa]);
         c.cuc_da_last = Some(c.today.add_days(-2));
-        assert_eq!(cast_eligible(&c), vec![CharacterId::TraSua]);
+        assert_eq!(first_cast(&c), vec![CharacterId::TraSua]);
         c.side_characters = false;
         assert!(cast_eligible(&c).is_empty());
+    }
+
+    #[test]
+    fn the_newer_cast_follows_its_rules_and_alternates_its_two_scenes() {
+        let mut c = cast_facts(2, Date { year: 2026, month: 7, day: 1 }, Some(Date { year: 2026, month: 6, day: 30 }), Some(Date { year: 2026, month: 6, day: 30 }));
+        c.time = TimeOfDay::hm(11, 0);
+        assert_eq!(cast_eligible(&c), vec![CharacterId::OngMatTroi, CharacterId::MeoMuop, CharacterId::HatMua]);
+        let cat = side_index(CharacterId::MeoMuop).expect("new cast");
+        c.side_last[cat] = Some(c.today.add_days(-2));
+        assert!(!cast_eligible(&c).contains(&CharacterId::MeoMuop), "the cat came two days ago");
+        assert_eq!(cast_scene(CharacterId::MeoMuop, 0), "cat_visit_1");
+        assert_eq!(cast_scene(CharacterId::MeoMuop, 1), "cat_visit_2");
+        assert_eq!(cast_scene(CharacterId::MeoMuop, 2), "cat_visit_1");
+        assert_eq!(cast_scene(CharacterId::CucDa, 0), "cuc_da_visit");
     }
 
     #[test]
     fn no_cast_visit_or_ambient_moment_ever_brings_may_me() {
         for level in 1..=4 {
             for month in 1..=12 {
-                let cast = CastFacts { level, today: Date { year: 2026, month, day: 1 }, side_characters: true, tra_sua_last: None, cuc_da_last: None };
+                let cast = cast_facts(level, Date { year: 2026, month, day: 1 }, None, None);
                 assert!(!cast_eligible(&cast).contains(&CharacterId::MayMe), "level {level}, month {month}");
-                let facts = AmbientFacts { cast, hide_done_today: false, garden_enabled: true };
+                let facts = AmbientFacts { cast, hide_done_today: false, garden_enabled: true, has_taskbar: true, last_event: None, invites_enabled: false, invites_today: 0 };
                 for seed in 0..40 {
                     let request = Director::with_seed(seed).ambient(&facts);
                     assert!(matches!(request, ShowRequest::Ambient(_) | ShowRequest::Scene(_)), "{request:?}");
                     if let ShowRequest::Scene(id) = request {
-                        assert_eq!(id, cast_scene(CharacterId::CucDa));
+                        assert!(!id.starts_with("anniversary"), "{id}");
                     }
                 }
             }

@@ -34,11 +34,21 @@ idle_reset_minutes = 5
 sitting_alert_minutes = 90
 # Không hiện khi đang trình chiếu, xem phim toàn màn hình hay chơi game
 respect_fullscreen = true
-# Thỉnh thoảng Giọt ló ra chơi một mình (từ cấp bạn thân)
+# Thỉnh thoảng Giọt ló ra chơi một mình (càng thân thì càng nhiều trò)
 ambient_moments = true
 app_reactions = false  # bật thì Giọt bình luận theo app đang mở (chỉ đọc tên process)
 # Tiếng "bloop" nhẹ khi Giọt xuất hiện
 sound = false
+# Số khung hình mỗi giây khi Giọt hiện ra, từ 30 đến 100 (cao hơn thì mượt hơn nhưng tốn CPU hơn)
+fps = 60
+# Mỗi ngày làm việc Giọt ló ra chơi mấy lần, từ 0 đến 8 (0 là không lần nào; cần ambient_moments = true)
+ambient_per_day = 3
+# Cho phép chơi trò chơi nhỏ với Giọt qua menu "Chơi với Giọt" ở khay đồng hồ
+minigames = true
+# Cho phép Giọt tự rủ chơi ([Chơi!] [Để sau]); cần minigames = true
+minigame_invites = true
+# Giọt thỉnh thoảng biểu diễn (ảo thuật, moonwalk, tung hứng...) và menu "Biểu diễn đi!" ở khay
+performances = true
 
 [character]
 # "giot" là Giọt vẽ bằng code; hoặc tên một thư mục trong %APPDATA%\giot\skins\
@@ -54,6 +64,8 @@ side_characters = true
 # Chậu cây của Giọt, mỗi ly bạn uống là Giọt tưới một lần
 enabled = true
 corner = "near_clock"  # near_clock | far_from_clock
+# Độ lớn của chậu cây, từ 0.8 đến 2.5 (1.6 là mặc định, nhân thêm lên kích thước Giọt)
+scale = 1.6
 
 [lan]
 # Giọt sang nhà hàng xóm qua mạng nội bộ (UDP). Mặc định TẮT.
@@ -63,6 +75,65 @@ enabled = false
 nickname = ""        # bắt buộc điền khi bật, tối đa 20 ký tự
 room = "default"     # chỉ các máy cùng mã phòng mới thấy nhau
 port = 47231
+# Chỉ thấy đồng nghiệp CÙNG mạng con (cùng dải IP), mạng nên đặt là "Private", mỗi người một nickname riêng,
+# và Windows Firewall phải cho giot.exe nhận UDP. Menu khay "Kiểm tra LAN" chỉ ra chỗ nào đang vướng.
+# Nếu mạng công ty chặn broadcast hoặc chia VLAN, tự điền IP máy đồng nghiệp ở đây (Giọt chỉ đọc, không bao giờ ghi):
+# peers = ["10.20.3.77", "10.20.3.81"]
+peers = []
+
+[progress]
+# Mỗi sáng Giọt giao 3 nhiệm vụ nhỏ, làm xong thì được dán sticker và nhận giọt sương
+quests = true
+# Thứ Sáu chiều Giọt đưa tờ nhật ký tuần
+diary = true
+
+[facts]
+# "Bạn có biết?": Giọt kể chuyện hay (thêm bằng menu khay "Kể chuyện hay")
+enabled = true
+# Mỗi ngày làm việc Giọt tự kể mấy chuyện, từ 0 đến 12
+per_day = 3
+# Chủ đề không muốn nghe, ví dụ ["the_thao", "ky_la"] (id chủ đề trong assets/facts.tsv)
+muted_topics = []
+
+[house]
+# Ngôi nhà nhỏ cạnh chậu cây (chỉ hiện cùng chậu cây)
+enabled = true
+# Giọt thỉnh thoảng vẫy tay ở cửa sổ hoặc ngủ trưa trong nhà
+occupant = true
+
+[pomodoro]
+# Giọt ngồi tập trung cùng bạn, nghỉ giải lao có nước và duỗi người (bật bằng menu khay)
+focus_minutes = 25
+short_break_minutes = 5
+long_break_minutes = 15
+rounds_before_long = 4
+# Tự bắt đầu vòng tập trung tiếp theo sau giờ nghỉ
+auto_next = false
+
+[pet]
+# Chế độ thú cưng: Giọt mini đi dạo trên thanh taskbar cả ngày. Mặc định TẮT vì app phải chạy hoạt ảnh liên tục
+# (khoảng vài phần trăm một nhân CPU ở 15 khung hình mỗi giây, ẩn khi có ứng dụng toàn màn hình).
+enabled = false
+# Khung hình mỗi giây của Giọt mini, từ 5 đến 30
+fps = 15
+# Kích thước so với Giọt thường, từ 0.3 đến 1.0
+size = 0.5
+
+[machine]
+# Giọt nhận xét về máy (pin yếu, cắm sạc, làm quá giờ, bật máy rất sớm, máy chạy lâu, nhiều màn hình). Không đọc gì cá nhân.
+reactions = true
+battery_low_percent = 20
+long_uptime_hours = 72
+many_monitors = 3
+
+[ui]
+# Cái tab giọt nước nhỏ ở góc phải dưới màn hình, bấm để mở Sổ tay của Giọt (cũng mở được từ menu khay)
+handle = true
+
+[update]
+# Tự kiểm tra bản mới (tối đa mỗi tuần một lần, trong giờ làm). Đây là chỗ DUY NHẤT app kết nối Internet, và chỉ tới github.com.
+# Mặc định TẮT; nút "Kiểm tra cập nhật" trong Sổ tay luôn dùng được.
+auto_check = false
 
 [lines]
 # Câu nhắc riêng của bạn, Giọt sẽ nói xen vào. Ví dụ:

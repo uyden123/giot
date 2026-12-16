@@ -86,7 +86,7 @@ pub fn reachable_pairs() -> Vec<(CharacterId, Ctx)> {
         for line in code.lines().filter(|l| !l.trim_start().starts_with("//")) {
             for (at, _) in line.match_indices("Ctx::") {
                 let name: String = line[at + 5..].chars().take_while(|c| c.is_alphanumeric()).collect();
-                let Some(ctx) = Ctx::ALL.into_iter().find(|c| format!("{c:?}") == name) else { continue };
+                let Some(ctx) = Ctx::ALL.into_iter().chain(Ctx::NEW3).find(|c| format!("{c:?}") == name) else { continue };
                 pairs.push((speaker_before(&line[..at]), ctx));
             }
         }
@@ -97,7 +97,7 @@ pub fn reachable_pairs() -> Vec<(CharacterId, Ctx)> {
 fn speaker_before(prefix: &str) -> CharacterId {
     let tail = prefix.rsplit("CharacterId::").next().filter(|_| prefix.contains("CharacterId::")).unwrap_or("Giot");
     let name: String = tail.chars().take_while(|c| c.is_alphanumeric()).collect();
-    [CharacterId::Giot, CharacterId::TraSua, CharacterId::CucDa, CharacterId::MayMe, CharacterId::Visitor].into_iter().find(|c| format!("{c:?}") == name).unwrap_or(CharacterId::Giot)
+    CharacterId::ALL.into_iter().find(|c| format!("{c:?}") == name).unwrap_or(CharacterId::Giot)
 }
 
 fn collect_sources(dir: &Path, out: &mut Vec<std::path::PathBuf>) {

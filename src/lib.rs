@@ -10,13 +10,19 @@ pub mod geom;
 pub mod tuning;
 
 // Pure core.
+pub mod achievement;
 pub mod activity;
+pub mod alive;
 pub mod ambient;
+pub mod easter;
 pub mod emotion;
+pub mod events;
 pub mod garden;
+pub mod garden_play;
 pub mod hide_seek;
 pub mod interaction;
 pub mod lan;
+pub mod minigame;
 pub mod physics;
 pub mod platform;
 pub mod quiz;
@@ -26,6 +32,29 @@ pub mod scheduler;
 pub mod seasonal;
 pub mod story;
 pub mod time;
+
+// 0.2.0 pure core: progress, economy, home, performances, facts, machine, LAN diagnostics, panel, update.
+pub mod unlock;
+pub mod stickers;
+pub mod quests;
+pub mod wardrobe;
+pub mod house;
+pub mod diary;
+pub mod performance;
+pub mod pomodoro;
+pub mod machine;
+pub mod facts;
+pub mod petmode;
+pub mod lan_diag;
+pub mod smooth;
+pub mod economy;
+pub mod shop;
+pub mod skins;
+pub mod pots;
+pub mod settings;
+pub mod config_edit;
+pub mod update;
+pub mod panel;
 
 // Data, persistence, text.
 pub mod config;

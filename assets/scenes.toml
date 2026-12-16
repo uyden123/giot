@@ -1207,3 +1207,1755 @@ choices = [
     { label = "Uống rồi!", effect = "drink", next = "end" },
     { label = "Lát nữa", effect = "later", next = "end" },
 ]
+
+# Cảnh 0.2.0: lời mời chơi game và một cảnh ngắn cho mỗi bí mật (egg_<tên>), do Giọt dẫn, không quà.
+
+[[scene]]
+id = "game_invite"
+cast = ["giot"]
+
+[[scene.step]]
+id = "invite"
+speaker = "giot"
+action = "jump"
+ctx = "game_invite"
+expr = "elated"
+choices = [
+    { label = "Chơi!", effect = "play_game", next = "yes" },
+    { label = "Để sau", next = "no" },
+]
+
+[[scene.step]]
+id = "yes"
+speaker = "giot"
+ctx = "game_invite_yes"
+expr = "happy"
+next = "end"
+
+[[scene.step]]
+id = "no"
+speaker = "giot"
+ctx = "game_invite_no"
+expr = "happy"
+
+[[scene]]
+id = "egg_heart_drawn"
+cast = ["giot"]
+
+[[scene.step]]
+id = "s1"
+speaker = "giot"
+action = "blush"
+expr = "shy"
+text = "Ơ... {ten} vẽ trái tim cho tui hả?"
+
+[[scene.step]]
+id = "s2"
+speaker = "giot"
+action = "sparkle"
+expr = "blissful"
+text = "Tui cất vô tim luôn nha! Hihi"
+
+[[scene]]
+id = "egg_circle_around"
+cast = ["giot"]
+
+[[scene.step]]
+id = "s1"
+speaker = "giot"
+action = "spin"
+expr = "dizzy"
+text = "Vòng vòng vòng... tui chóng mặt rồi nè!"
+
+[[scene.step]]
+id = "s2"
+speaker = "giot"
+action = "giggle"
+expr = "laughing"
+text = "Hihi, tui là tâm bão hả?"
+
+[[scene]]
+id = "egg_figure_eight"
+cast = ["giot"]
+
+[[scene.step]]
+id = "s1"
+speaker = "giot"
+action = "look_around"
+expr = "curious"
+text = "Số tám hả? Bò qua bò lại nè"
+
+[[scene.step]]
+id = "s2"
+speaker = "giot"
+action = "dance"
+expr = "happy"
+text = "Tui trượt hình số 8 cho coi nè~"
+
+[[scene]]
+id = "egg_wheel_50"
+cast = ["giot"]
+
+[[scene.step]]
+id = "s1"
+speaker = "giot"
+expr = "startled"
+text = "Lăn chuột nhiều quá, tui tròn như quả bóng rồi!"
+
+[[scene.step]]
+id = "s2"
+speaker = "giot"
+action = "giggle"
+expr = "laughing"
+text = "Hihi, thả ra kẻo tui bay mất á!"
+
+[[scene]]
+id = "egg_poke_100"
+cast = ["giot"]
+
+[[scene.step]]
+id = "s1"
+speaker = "giot"
+action = "tremble"
+expr = "dizzy"
+text = "Chọc tui đủ một trăm lần rồi đó!"
+
+[[scene.step]]
+id = "s2"
+speaker = "giot"
+action = "spin"
+expr = "elated"
+text = "Tui tặng {ten} danh hiệu kiên nhẫn nha!"
+
+[[scene.step]]
+id = "s3"
+speaker = "giot"
+action = "sparkle"
+expr = "happy"
+text = "Chọc nữa cũng được, tui thích mà~"
+
+[[scene]]
+id = "egg_trash_throw"
+cast = ["giot"]
+
+[[scene.step]]
+id = "s1"
+speaker = "giot"
+action = "tremble"
+expr = "panicked"
+text = "Á á, tui bay vô góc đáng sợ đó rồi!"
+
+[[scene.step]]
+id = "s2"
+speaker = "giot"
+expr = "moved"
+text = "Hú hồn! {ten} đừng ném tui tới đó nữa nha"
+
+[[scene]]
+id = "egg_drop_on_pot"
+cast = ["giot"]
+
+[[scene.step]]
+id = "s1"
+speaker = "giot"
+action = "jump"
+expr = "elated"
+text = "Tõm! Tui rơi trúng chậu cây rồi nè"
+
+[[scene.step]]
+id = "s2"
+speaker = "giot"
+action = "sit"
+expr = "blissful"
+text = "Đất mát ghê, cây cũng chào tui nè~"
+
+[[scene]]
+id = "egg_double_throw"
+cast = ["giot"]
+
+[[scene.step]]
+id = "s1"
+speaker = "giot"
+action = "spin"
+expr = "dizzy"
+text = "Ném hai lần liền... tui quay như chong chóng!"
+
+[[scene.step]]
+id = "s2"
+speaker = "giot"
+action = "giggle"
+expr = "laughing"
+text = "Vui ghê... mà chóng mặt xíu nha"
+
+[[scene]]
+id = "egg_still_ten"
+cast = ["giot"]
+
+[[scene.step]]
+id = "s1"
+speaker = "giot"
+action = "sit"
+expr = "sleepy"
+text = "Ngồi im mười giây... tui nín thở luôn á"
+
+[[scene.step]]
+id = "s2"
+speaker = "giot"
+action = "stretch"
+expr = "happy"
+text = "Yên tĩnh dễ chịu ghê, cảm ơn {ten} nha"
+
+[[scene]]
+id = "egg_world_water_day"
+cast = ["giot"]
+
+[[scene.step]]
+id = "s1"
+speaker = "giot"
+action = "jump"
+expr = "elated"
+text = "Hôm nay là Ngày Nước Thế Giới đó {ten}!"
+
+[[scene.step]]
+id = "s2"
+speaker = "giot"
+action = "sparkle"
+expr = "blissful"
+text = "Ngày của tui luôn, hihi"
+
+[[scene.step]]
+id = "s3"
+speaker = "giot"
+action = "dance"
+expr = "happy"
+text = "Mình ăn mừng chút xíu hen!"
+
+[[scene]]
+id = "egg_april_fools"
+cast = ["giot", "tra_sua"]
+
+[[scene.step]]
+id = "s1"
+speaker = "giot"
+action = "tremble"
+expr = "startled"
+text = "Á! Ly nước trước mặt tui... nói chuyện kìa?"
+
+[[scene.step]]
+id = "s2"
+speaker = "tra_sua"
+action = "enter"
+expr = "smug"
+text = "Cá tháng Tư nè! Tui là Giọt giả đó cưng~"
+
+[[scene.step]]
+id = "s3"
+speaker = "giot"
+action = "giggle"
+expr = "laughing"
+text = "Hihi, lừa được tui rồi, tui chịu thua nè"
+
+[[scene.step]]
+id = "s4"
+speaker = "tra_sua"
+action = "exit"
+hold_ms = 1200
+
+[[scene]]
+id = "egg_valentine"
+cast = ["giot"]
+
+[[scene.step]]
+id = "s1"
+speaker = "giot"
+action = "blush"
+expr = "shy"
+text = "Hôm nay Lễ Tình Nhân hả? Ngại ghê..."
+
+[[scene.step]]
+id = "s2"
+speaker = "giot"
+action = "sparkle"
+expr = "blissful"
+text = "Tặng {ten} một giọt nước hình trái tim nè"
+
+[[scene]]
+id = "egg_women_8_3"
+cast = ["giot"]
+
+[[scene.step]]
+id = "s1"
+speaker = "giot"
+action = "wave"
+expr = "happy"
+text = "Mùng 8 tháng 3! Chúc các bạn nữ ngày thật vui"
+
+[[scene.step]]
+id = "s2"
+speaker = "giot"
+action = "sparkle"
+expr = "elated"
+text = "Gửi bông hoa tưởng tượng cho cả nhà nè~"
+
+[[scene]]
+id = "egg_women_20_10"
+cast = ["giot"]
+
+[[scene.step]]
+id = "s1"
+speaker = "giot"
+action = "wave"
+expr = "happy"
+text = "20/10 rồi! Chúc các bạn nữ thật nhiều niềm vui"
+
+[[scene.step]]
+id = "s2"
+speaker = "giot"
+action = "sparkle"
+expr = "elated"
+text = "Gửi bông hoa tưởng tượng cho cả nhà nè~"
+
+[[scene]]
+id = "egg_children_day"
+cast = ["giot"]
+
+[[scene.step]]
+id = "s1"
+speaker = "giot"
+action = "jump"
+expr = "elated"
+text = "Ngày Thiếu nhi! Ai cũng được làm trẻ con nha"
+
+[[scene.step]]
+id = "s2"
+speaker = "giot"
+action = "dance"
+expr = "happy"
+text = "Tui nhảy lò cò nè, hihi"
+
+[[scene]]
+id = "egg_mid_autumn"
+cast = ["giot"]
+
+[[scene.step]]
+id = "s1"
+speaker = "giot"
+action = "look_around"
+expr = "curious"
+text = "Trăng tròn quá! Trung thu rồi nè"
+
+[[scene.step]]
+id = "s2"
+speaker = "giot"
+action = "dance"
+expr = "happy"
+text = "Tùng tùng, tui rước đèn ngôi sao nè"
+prop = "lantern"
+
+[[scene.step]]
+id = "s3"
+speaker = "giot"
+action = "sparkle"
+expr = "blissful"
+text = "Chúc {ten} một mùa trăng thật ngọt!"
+
+[[scene]]
+id = "egg_halloween"
+cast = ["giot"]
+
+[[scene.step]]
+id = "s1"
+speaker = "giot"
+action = "tremble"
+expr = "startled"
+text = "Bú! Tui là giọt nước ma nè"
+
+[[scene.step]]
+id = "s2"
+speaker = "giot"
+action = "giggle"
+expr = "laughing"
+text = "Hihi, có sợ hông? Tui sợ chính tui luôn"
+
+[[scene]]
+id = "egg_teachers_day"
+cast = ["giot"]
+
+[[scene.step]]
+id = "s1"
+speaker = "giot"
+action = "wave"
+expr = "happy"
+text = "20/11! Gửi lời cảm ơn tới mọi thầy cô nha"
+
+[[scene.step]]
+id = "s2"
+speaker = "giot"
+action = "sparkle"
+expr = "moved"
+text = "Ai dạy mình điều hay đều đáng quý ghê"
+
+[[scene]]
+id = "egg_noel"
+cast = ["giot"]
+
+[[scene.step]]
+id = "s1"
+speaker = "giot"
+action = "jump"
+expr = "elated"
+text = "Giáng sinh vui vẻ nha {ten}!"
+
+[[scene.step]]
+id = "s2"
+speaker = "giot"
+action = "dance"
+expr = "happy"
+text = "Ting ting, tui rung chuông cho {ten} nghe nè"
+prop = "confetti_rain"
+
+[[scene]]
+id = "egg_tet_li_xi"
+cast = ["giot"]
+
+[[scene.step]]
+id = "s1"
+speaker = "giot"
+action = "jump"
+expr = "elated"
+text = "Chúc mừng năm mới {ten}! Vạn sự như ý~"
+
+[[scene.step]]
+id = "s2"
+speaker = "giot"
+action = "sparkle"
+expr = "happy"
+text = "Lì xì nè, nhận lộc đầu năm nha"
+prop = "firework"
+
+[[scene.step]]
+id = "s3"
+speaker = "giot"
+action = "dance"
+expr = "blissful"
+text = "Năm mới sức khỏe dồi dào, cười tươi cả năm nha!"
+
+[[scene]]
+id = "egg_friday_13"
+cast = ["giot"]
+
+[[scene.step]]
+id = "s1"
+speaker = "giot"
+action = "tremble"
+expr = "startled"
+text = "Thứ sáu ngày 13 hả? Tui hơi run nha"
+
+[[scene.step]]
+id = "s2"
+speaker = "giot"
+action = "sparkle"
+expr = "happy"
+text = "Mà tui tin hôm nay là ngày may mắn đó~"
+
+[[scene]]
+id = "egg_birthday"
+cast = ["giot"]
+
+[[scene.step]]
+id = "s1"
+speaker = "giot"
+action = "jump"
+expr = "elated"
+text = "Hôm nay là ngày tụi mình gặp nhau đó {ten}!"
+
+[[scene.step]]
+id = "s2"
+speaker = "giot"
+action = "sparkle"
+expr = "moved"
+text = "Một năm trôi nhanh ghê, tui nhớ hết nè"
+prop = "cake"
+
+[[scene.step]]
+id = "s3"
+speaker = "giot"
+action = "hug"
+expr = "blissful"
+text = "Cảm ơn {ten} đã ở lại với tui nha"
+
+[[scene]]
+id = "egg_wish_1111"
+cast = ["giot"]
+
+[[scene.step]]
+id = "s1"
+speaker = "giot"
+action = "jump"
+expr = "curious"
+text = "11 giờ 11 phút! Mau ước đi {ten}!"
+
+[[scene.step]]
+id = "s2"
+speaker = "giot"
+action = "sparkle"
+expr = "blissful"
+text = "Tui ước xong rồi, hông nói đâu hehe"
+
+[[scene]]
+id = "egg_seq_1234"
+cast = ["giot"]
+
+[[scene.step]]
+id = "s1"
+speaker = "giot"
+action = "look_around"
+expr = "curious"
+text = "Giờ này đẹp ghê, một hai ba bốn luôn nè!"
+
+[[scene.step]]
+id = "s2"
+speaker = "giot"
+action = "dance"
+expr = "happy"
+text = "Tui đếm theo nè, 1, 2, 3, 4~"
+
+[[scene]]
+id = "egg_cup_100"
+cast = ["giot"]
+
+[[scene.step]]
+id = "s1"
+speaker = "giot"
+action = "jump"
+expr = "elated"
+text = "Trăm ly nước rồi! {ten} giỏi ghê luôn!"
+
+[[scene.step]]
+id = "s2"
+speaker = "giot"
+action = "spin"
+expr = "happy"
+text = "Tui xoay ăn mừng nè, wheee!"
+
+[[scene.step]]
+id = "s3"
+speaker = "giot"
+action = "sparkle"
+expr = "blissful"
+text = "Mình cùng đi tiếp tới ly thứ 500 nha"
+
+[[scene]]
+id = "egg_cup_500"
+cast = ["giot"]
+
+[[scene.step]]
+id = "s1"
+speaker = "giot"
+action = "jump"
+expr = "startled"
+text = "Năm trăm ly! Tui hông tin nổi luôn đó"
+
+[[scene.step]]
+id = "s2"
+speaker = "giot"
+action = "dance"
+expr = "elated"
+text = "Nhảy một điệu mừng ly thứ 500 nè!"
+
+[[scene.step]]
+id = "s3"
+speaker = "giot"
+action = "hug"
+expr = "moved"
+text = "Cảm ơn {ten} đã chăm tui bền bỉ vậy"
+
+[[scene]]
+id = "egg_cup_1000"
+cast = ["giot"]
+
+[[scene.step]]
+id = "s1"
+speaker = "giot"
+action = "jump"
+expr = "elated"
+text = "Một ngàn ly rồi! Trời ơi {ten} ơi!"
+
+[[scene.step]]
+id = "s2"
+speaker = "giot"
+action = "cry"
+expr = "moved"
+text = "Tui xúc động quá... hic hic (T_T)"
+
+[[scene.step]]
+id = "s3"
+speaker = "giot"
+action = "sparkle"
+expr = "blissful"
+text = "Ngàn ly nước, ngàn lần vui. Cảm ơn {ten}"
+
+[[scene.step]]
+id = "s4"
+speaker = "giot"
+action = "dance"
+expr = "elated"
+text = "Tiệc mừng nè! Mình nhảy đi~"
+
+[[scene]]
+id = "egg_shiny_day"
+cast = ["giot"]
+
+[[scene.step]]
+id = "s1"
+speaker = "giot"
+action = "sparkle"
+expr = "startled"
+text = "Ủa? Hôm nay tui sáng bóng ghê chưa!"
+
+[[scene.step]]
+id = "s2"
+speaker = "giot"
+action = "sparkle"
+expr = "blissful"
+text = "Hông biết sao nữa, tui lấp lánh cả ngày nè"
+
+[[scene.step]]
+id = "s3"
+speaker = "giot"
+action = "giggle"
+expr = "happy"
+text = "Chắc là ngày may mắn của {ten} rồi đó!"
+
+[[scene]]
+id = "egg_shooting_star"
+cast = ["giot"]
+
+[[scene.step]]
+id = "s1"
+speaker = "giot"
+action = "jump"
+expr = "startled"
+text = "Sao băng kìa! Mau ước đi {ten}!"
+
+[[scene.step]]
+id = "s2"
+speaker = "giot"
+action = "blush"
+expr = "shy"
+text = "Tui ước rồi... mà hông nói được đâu"
+
+[[scene.step]]
+id = "s3"
+speaker = "giot"
+action = "sparkle"
+expr = "blissful"
+text = "Mong điều tốt tới với {ten} nha"
+
+# Cảnh 0.3.0: bốn bạn mới ghé chơi (mỗi bạn hai cảnh, luân phiên).
+
+[[scene]]
+id = "sun_visit_1"
+cast = ["ong_mat_troi", "giot"]
+
+[[scene.step]]
+id = "s1"
+speaker = "ong_mat_troi"
+action = "enter"
+ctx = "sun_arrive"
+expr = "smug"
+prop = "sun_glow"
+
+[[scene.step]]
+id = "s2"
+speaker = "giot"
+action = "tremble"
+ctx = "sun_arrive"
+expr = "startled"
+
+[[scene.step]]
+id = "s3"
+speaker = "ong_mat_troi"
+expr = "smug"
+text = "Sao run vậy Giọt nhỏ? Ta ấm áp mà!"
+
+[[scene.step]]
+id = "s4"
+speaker = "giot"
+action = "pant"
+expr = "withered"
+text = "Ấm gì, tui sắp bốc hơi rồi nè!"
+
+[[scene.step]]
+id = "s5"
+speaker = "giot"
+expr = "determined"
+text = "Tui che ô nè, ông nắng nhẹ nhẹ nha"
+
+[[scene.step]]
+id = "s6"
+speaker = "ong_mat_troi"
+action = "exit"
+ctx = "sun_leave"
+expr = "smug"
+
+[[scene.step]]
+id = "s7"
+speaker = "giot"
+action = "wave"
+expr = "happy"
+
+[[scene]]
+id = "sun_visit_2"
+cast = ["ong_mat_troi", "giot"]
+
+[[scene.step]]
+id = "s1"
+speaker = "ong_mat_troi"
+action = "enter"
+ctx = "sun_arrive"
+expr = "smug"
+prop = "sun_glow"
+
+[[scene.step]]
+id = "s2"
+speaker = "giot"
+action = "tremble"
+ctx = "sun_arrive"
+expr = "startled"
+
+[[scene.step]]
+id = "s3"
+speaker = "ong_mat_troi"
+expr = "elated"
+text = "Hôm nay ta mang nắng vàng tặng Giọt nè!"
+
+[[scene.step]]
+id = "s4"
+speaker = "ong_mat_troi"
+ctx = "sun_idle"
+expr = "smug"
+
+[[scene.step]]
+id = "s5"
+speaker = "giot"
+action = "pant"
+ctx = "sun_idle"
+expr = "withered"
+
+[[scene.step]]
+id = "s6"
+speaker = "ong_mat_troi"
+action = "exit"
+ctx = "sun_leave"
+expr = "smug"
+
+[[scene.step]]
+id = "s7"
+speaker = "giot"
+action = "wave"
+expr = "blissful"
+
+[[scene]]
+id = "cat_visit_1"
+cast = ["meo_muop", "giot"]
+
+[[scene.step]]
+id = "s1"
+speaker = "meo_muop"
+action = "enter"
+ctx = "cat_arrive"
+expr = "curious"
+
+[[scene.step]]
+id = "s2"
+speaker = "giot"
+action = "tremble"
+ctx = "cat_arrive"
+expr = "panicked"
+
+[[scene.step]]
+id = "s3"
+speaker = "meo_muop"
+action = "chase"
+expr = "smug"
+text = "Meo! Đứng lại cho chị liếm một cái nào!"
+
+[[scene.step]]
+id = "s4"
+speaker = "giot"
+action = "pant"
+expr = "panicked"
+text = "Hộc hộc... chị ơi, có bát nước kia kìa!"
+
+[[scene.step]]
+id = "s5"
+speaker = "meo_muop"
+expr = "happy"
+text = "Ồ, nước sạch ngon ghê, meo~"
+prop = "puddle"
+
+[[scene.step]]
+id = "s6"
+speaker = "meo_muop"
+action = "exit"
+ctx = "cat_leave"
+expr = "smug"
+
+[[scene.step]]
+id = "s7"
+speaker = "giot"
+action = "wave"
+expr = "happy"
+
+[[scene]]
+id = "cat_visit_2"
+cast = ["meo_muop", "giot"]
+
+[[scene.step]]
+id = "s1"
+speaker = "meo_muop"
+action = "enter"
+ctx = "cat_arrive"
+expr = "curious"
+
+[[scene.step]]
+id = "s2"
+speaker = "giot"
+action = "tremble"
+ctx = "cat_arrive"
+expr = "startled"
+
+[[scene.step]]
+id = "s3"
+speaker = "meo_muop"
+ctx = "cat_idle"
+expr = "smug"
+
+[[scene.step]]
+id = "s4"
+speaker = "giot"
+ctx = "cat_idle"
+expr = "pleading"
+
+[[scene.step]]
+id = "s5"
+speaker = "meo_muop"
+expr = "smug"
+text = "Meo, chị biết mà, chị chỉ ngửi thử thôi"
+
+[[scene.step]]
+id = "s6"
+speaker = "meo_muop"
+action = "exit"
+ctx = "cat_leave"
+expr = "smug"
+
+[[scene.step]]
+id = "s7"
+speaker = "giot"
+action = "wave"
+expr = "happy"
+
+[[scene]]
+id = "flask_visit_1"
+cast = ["binh_giu_nhiet", "giot"]
+
+[[scene.step]]
+id = "s1"
+speaker = "binh_giu_nhiet"
+action = "enter"
+ctx = "flask_arrive"
+expr = "determined"
+
+[[scene.step]]
+id = "s2"
+speaker = "giot"
+ctx = "flask_arrive"
+expr = "startled"
+
+[[scene.step]]
+id = "s3"
+speaker = "binh_giu_nhiet"
+expr = "determined"
+text = "Binh nhì Giọt, báo cáo nhiệt độ hôm nay!"
+
+[[scene.step]]
+id = "s4"
+speaker = "giot"
+expr = "shy"
+text = "Dạ báo cáo, tui hơi lạnh nhưng vẫn khỏe ạ!"
+
+[[scene.step]]
+id = "s5"
+speaker = "binh_giu_nhiet"
+ctx = "flask_idle"
+expr = "determined"
+
+[[scene.step]]
+id = "s6"
+speaker = "binh_giu_nhiet"
+action = "exit"
+ctx = "flask_leave"
+expr = "determined"
+
+[[scene.step]]
+id = "s7"
+speaker = "giot"
+action = "wave"
+expr = "happy"
+
+[[scene]]
+id = "flask_visit_2"
+cast = ["binh_giu_nhiet", "giot"]
+
+[[scene.step]]
+id = "s1"
+speaker = "binh_giu_nhiet"
+action = "enter"
+ctx = "flask_arrive"
+expr = "determined"
+
+[[scene.step]]
+id = "s2"
+speaker = "giot"
+ctx = "flask_idle"
+expr = "shy"
+
+[[scene.step]]
+id = "s3"
+speaker = "binh_giu_nhiet"
+expr = "determined"
+text = "Mệnh lệnh: tới giờ thì nhấp một ngụm, vui vẻ!"
+
+[[scene.step]]
+id = "s4"
+speaker = "giot"
+action = "jump"
+expr = "happy"
+text = "Dạ rõ, thưa sếp! Tui nhấp liền nè!"
+
+[[scene.step]]
+id = "s5"
+speaker = "binh_giu_nhiet"
+action = "exit"
+ctx = "flask_leave"
+expr = "determined"
+
+[[scene.step]]
+id = "s6"
+speaker = "giot"
+action = "wave"
+expr = "happy"
+
+[[scene]]
+id = "rain_visit_1"
+cast = ["hat_mua", "giot"]
+
+[[scene.step]]
+id = "s1"
+speaker = "hat_mua"
+action = "enter"
+ctx = "rain_arrive"
+expr = "elated"
+prop = "puddle"
+
+[[scene.step]]
+id = "s2"
+speaker = "giot"
+action = "jump"
+ctx = "rain_arrive"
+expr = "elated"
+
+[[scene.step]]
+id = "s3"
+speaker = "hat_mua"
+action = "dance"
+ctx = "rain_idle"
+expr = "happy"
+
+[[scene.step]]
+id = "s4"
+speaker = "giot"
+action = "jump"
+expr = "laughing"
+text = "Chơi liền! Một, hai, ba, bõm!"
+
+[[scene.step]]
+id = "s5"
+speaker = "hat_mua"
+action = "exit"
+ctx = "rain_leave"
+expr = "happy"
+
+[[scene.step]]
+id = "s6"
+speaker = "giot"
+action = "wave"
+expr = "happy"
+
+[[scene]]
+id = "rain_visit_2"
+cast = ["hat_mua", "giot"]
+
+[[scene.step]]
+id = "s1"
+speaker = "hat_mua"
+action = "enter"
+ctx = "rain_arrive"
+expr = "curious"
+
+[[scene.step]]
+id = "s2"
+speaker = "giot"
+expr = "happy"
+text = "Em lại lạc mây hả? Vô đây trú mưa nè"
+
+[[scene.step]]
+id = "s3"
+speaker = "hat_mua"
+expr = "laughing"
+text = "Hihi, em đi tìm chị chứ lạc đâu!"
+
+[[scene.step]]
+id = "s4"
+speaker = "giot"
+action = "dance"
+ctx = "rain_idle"
+expr = "happy"
+
+[[scene.step]]
+id = "s5"
+speaker = "hat_mua"
+ctx = "rain_idle"
+expr = "elated"
+
+[[scene.step]]
+id = "s6"
+speaker = "hat_mua"
+action = "exit"
+ctx = "rain_leave"
+expr = "happy"
+
+[[scene.step]]
+id = "s7"
+speaker = "giot"
+action = "wave"
+expr = "happy"
+
+# Chương mùa 2 "Nhà bên bờ biển" (9 tới 16) và mùa 3 "Vườn khổng lồ" (17 tới 24).
+
+[[scene]]
+id = "story_9"
+cast = ["giot", "ong_mat_troi"]
+advance = "click"
+
+[[scene.step]]
+id = "s1"
+speaker = "giot"
+action = "enter"
+expr = "curious"
+text = "{ten} ơi, áp tai vô vỏ sò nghe thử nè!"
+
+[[scene.step]]
+id = "s2"
+speaker = "giot"
+action = "sit"
+expr = "blissful"
+text = "Rì rào, rì rào... nghe như sóng đang hát vậy"
+
+[[scene.step]]
+id = "s3"
+speaker = "giot"
+action = "jump"
+expr = "determined"
+text = "Tui quyết định rồi, tui sẽ xây một căn nhà nhỏ"
+
+[[scene.step]]
+id = "s4"
+speaker = "ong_mat_troi"
+action = "enter"
+expr = "smug"
+text = "Ha ha! Ta sưởi nắng cho nền nhà khô ráo nè!"
+prop = "sun_glow"
+
+[[scene.step]]
+id = "s5"
+speaker = "giot"
+action = "tremble"
+expr = "startled"
+text = "Ông ơi, nắng vừa vừa thôi, tui là nước đó"
+
+[[scene.step]]
+id = "s6"
+speaker = "ong_mat_troi"
+action = "exit"
+expr = "happy"
+text = "Được rồi, ta dịu bớt! Xây đẹp nha Giọt nhỏ!"
+
+[[scene]]
+id = "story_10"
+cast = ["giot", "hat_mua"]
+advance = "click"
+
+[[scene.step]]
+id = "s1"
+speaker = "giot"
+action = "enter"
+expr = "happy"
+text = "Tui gom được một nắm cát từ chuyến đi nè"
+
+[[scene.step]]
+id = "s2"
+speaker = "hat_mua"
+action = "enter"
+expr = "elated"
+text = "Chị Giọt ơi! Em mang mưa tới giúp chị nè!"
+
+[[scene.step]]
+id = "s3"
+speaker = "giot"
+action = "giggle"
+expr = "laughing"
+text = "Em ơi, cát ướt thì dính lại, xây dễ lắm đó"
+
+[[scene.step]]
+id = "s4"
+speaker = "hat_mua"
+action = "dance"
+expr = "happy"
+text = "Em rắc từng giọt nhỏ, bõm bõm cho mềm cát nha"
+
+[[scene.step]]
+id = "s5"
+speaker = "giot"
+expr = "moved"
+text = "Có em phụ là nhanh hẳn, cảm ơn nhiều nha"
+
+[[scene.step]]
+id = "s6"
+speaker = "hat_mua"
+action = "exit"
+expr = "happy"
+text = "Em đi theo mưa đây, mai em ghé nữa nè!"
+
+[[scene]]
+id = "story_11"
+cast = ["giot", "meo_muop"]
+advance = "click"
+
+[[scene.step]]
+id = "s1"
+speaker = "meo_muop"
+action = "enter"
+expr = "curious"
+text = "Meo~ Nhóc nước xây nhà hả? Cho chị xem với"
+
+[[scene.step]]
+id = "s2"
+speaker = "giot"
+expr = "startled"
+text = "Chị Mướp! Chị đừng liếm tường nhà tui nha"
+
+[[scene.step]]
+id = "s3"
+speaker = "meo_muop"
+expr = "smug"
+text = "Chị chỉ ngửi thử thôi, nhà thơm mùi nắng ghê"
+
+[[scene.step]]
+id = "s4"
+speaker = "meo_muop"
+expr = "pleading"
+text = "Cho chị một góc ngủ trưa, chị hứa hông uống ai"
+
+[[scene.step]]
+id = "s5"
+speaker = "giot"
+action = "giggle"
+expr = "curious"
+text = "Chị hứa nha? Vậy tui trải chiếu mềm cho chị"
+
+[[scene.step]]
+id = "s6"
+speaker = "meo_muop"
+action = "exit"
+expr = "happy"
+text = "Chốt kèo, meo! Chị đi tìm ổ nằm đây"
+
+[[scene]]
+id = "story_12"
+cast = ["giot", "ong_mat_troi", "tra_sua"]
+advance = "click"
+
+[[scene.step]]
+id = "s1"
+speaker = "giot"
+action = "enter"
+expr = "determined"
+text = "Tui dựng ngọn hải đăng bằng ống hút nè"
+
+[[scene.step]]
+id = "s2"
+speaker = "ong_mat_troi"
+action = "enter"
+expr = "smug"
+text = "Để ta thắp đèn cho! Sáng nhất vùng luôn!"
+prop = "sun_glow"
+
+[[scene.step]]
+id = "s3"
+speaker = "tra_sua"
+action = "enter"
+expr = "smug"
+text = "Ê cưng~ có trà mang tới mừng đèn mới nè"
+
+[[scene.step]]
+id = "s4"
+speaker = "giot"
+action = "gift"
+expr = "elated"
+text = "Cả hội tặng quà nè, tui đội thử liền nha!"
+
+[[scene.step]]
+id = "s5"
+speaker = "giot"
+action = "spin"
+expr = "happy"
+text = "Ngọn đèn nhà mình sáng nhất đó, hen {ten}"
+
+[[scene]]
+id = "story_13"
+cast = ["giot", "binh_giu_nhiet"]
+advance = "click"
+
+[[scene.step]]
+id = "s1"
+speaker = "giot"
+action = "enter"
+expr = "happy"
+text = "Tui gấp thuyền giấy từ tờ nháp của {ten} nè"
+
+[[scene.step]]
+id = "s2"
+speaker = "binh_giu_nhiet"
+action = "enter"
+expr = "determined"
+text = "Nghiêm! Thuyền này có đạt tiêu chuẩn chưa?"
+
+[[scene.step]]
+id = "s3"
+speaker = "giot"
+expr = "shy"
+text = "Dạ báo cáo, thuyền hơi nghiêng một xíu ạ"
+
+[[scene.step]]
+id = "s4"
+speaker = "binh_giu_nhiet"
+expr = "determined"
+text = "Chỉnh lại mũi thuyền! Giữ thăng bằng, binh nhì!"
+
+[[scene.step]]
+id = "s5"
+speaker = "giot"
+action = "high_five"
+expr = "elated"
+text = "Bép! Con Trỏ đẩy phát là thuyền đi luôn rồi"
+
+[[scene.step]]
+id = "s6"
+speaker = "binh_giu_nhiet"
+action = "exit"
+expr = "happy"
+text = "Tốt lắm! Thuyền ra khơi, giải tán!"
+
+[[scene]]
+id = "story_14"
+cast = ["giot", "binh_giu_nhiet", "cuc_da"]
+advance = "click"
+
+[[scene.step]]
+id = "s1"
+speaker = "giot"
+action = "enter"
+expr = "panicked"
+text = "Gió nổi lên rồi, cây trong chậu run run kìa"
+
+[[scene.step]]
+id = "s2"
+speaker = "binh_giu_nhiet"
+action = "enter"
+expr = "determined"
+text = "Tập hợp! Tôi giữ ấm, ai cũng vào trong!"
+
+[[scene.step]]
+id = "s3"
+speaker = "cuc_da"
+action = "enter"
+expr = "startled"
+text = "Lạnh."
+
+[[scene.step]]
+id = "s4"
+speaker = "giot"
+expr = "determined"
+text = "Đừng sợ nha, tụi mình cùng chắn gió cho cây"
+
+[[scene.step]]
+id = "s5"
+speaker = "giot"
+action = "jump"
+expr = "elated"
+text = "Mưa tạnh rồi! Cây còn nguyên nè, hoan hô!"
+prop = "puddle"
+
+[[scene.step]]
+id = "s6"
+speaker = "binh_giu_nhiet"
+action = "exit"
+expr = "happy"
+text = "Nhiệm vụ hoàn thành! Giải tán, nghỉ ngơi!"
+
+[[scene]]
+id = "story_15"
+cast = ["giot", "hat_mua", "may_me"]
+advance = "click"
+
+[[scene.step]]
+id = "s1"
+speaker = "giot"
+action = "enter"
+expr = "curious"
+text = "Có chai thủy tinh trôi tới bờ nè, lạ chưa"
+
+[[scene.step]]
+id = "s2"
+speaker = "hat_mua"
+action = "enter"
+expr = "elated"
+text = "Chị ơi! Thư của tụi mưa ở xa gửi tới đó!"
+prop = "puddle"
+
+[[scene.step]]
+id = "s3"
+speaker = "giot"
+expr = "shy"
+text = "Thư nói: nghe Giọt xây nhà đẹp lắm, cho ghé nha"
+
+[[scene.step]]
+id = "s4"
+speaker = "may_me"
+action = "enter"
+expr = "moved"
+text = "Con xây được một mái nhà ấm rồi... Mẹ tự hào lắm"
+
+[[scene.step]]
+id = "s5"
+speaker = "giot"
+action = "hug"
+expr = "moved"
+text = "Mẹ ơi! Nhà tui lúc nào cũng mở cửa cho mẹ nè"
+
+[[scene.step]]
+id = "s6"
+speaker = "may_me"
+action = "exit"
+expr = "happy"
+text = "Mẹ gửi mưa cho nhà con nhé... Cảm ơn {ten} nhiều"
+
+[[scene]]
+id = "story_16"
+cast = ["giot", "ong_mat_troi"]
+advance = "click"
+
+[[scene.step]]
+id = "s1"
+speaker = "giot"
+action = "enter"
+expr = "elated"
+text = "Xong rồi! Mái nhà nhỏ của tui xong rồi nè!"
+
+[[scene.step]]
+id = "s2"
+speaker = "ong_mat_troi"
+action = "enter"
+expr = "elated"
+text = "Đẹp quá! Ta nhuộm mái nhà thành vàng ruộm luôn!"
+prop = "sun_glow"
+
+[[scene.step]]
+id = "s3"
+speaker = "giot"
+action = "gift"
+expr = "moved"
+text = "Ông tặng quà tân gia hả? Tui đội liền nè!"
+
+[[scene.step]]
+id = "s4"
+speaker = "giot"
+action = "hug"
+expr = "blissful"
+text = "Nhà này có nước, có bạn, có {ten}, đủ hết rồi"
+
+[[scene.step]]
+id = "s5"
+speaker = "giot"
+action = "look_around"
+expr = "curious"
+text = "Ơ, góc vườn có hạt gì mới nảy mầm kìa?"
+
+[[scene.step]]
+id = "s6"
+speaker = "ong_mat_troi"
+action = "exit"
+expr = "happy"
+text = "Ngày mai ta lại rọi nắng cho nó lớn nha!"
+
+[[scene]]
+id = "story_17"
+cast = ["giot", "tra_sua", "binh_giu_nhiet"]
+advance = "click"
+
+[[scene.step]]
+id = "s1"
+speaker = "giot"
+action = "enter"
+expr = "curious"
+text = "Có hạt gì lạ lạ nảy mầm trong cát kìa"
+
+[[scene.step]]
+id = "s2"
+speaker = "tra_sua"
+action = "enter"
+expr = "curious"
+text = "Ê cưng~ cây gì mà thơm mùi trà vậy nè?"
+
+[[scene.step]]
+id = "s3"
+speaker = "binh_giu_nhiet"
+action = "enter"
+expr = "determined"
+text = "Báo cáo: hạt này cần giữ ấm, tôi nhận nhiệm vụ!"
+
+[[scene.step]]
+id = "s4"
+speaker = "giot"
+expr = "determined"
+text = "Tui sẽ tưới mỗi ngày, {ten} giúp tui nha"
+
+[[scene.step]]
+id = "s5"
+speaker = "giot"
+action = "blush"
+expr = "shy"
+text = "Tui đặt tên là Mầm Cát được hông?"
+
+[[scene]]
+id = "story_18"
+cast = ["giot", "cuc_da", "hat_mua"]
+advance = "click"
+
+[[scene.step]]
+id = "s1"
+speaker = "giot"
+action = "enter"
+expr = "startled"
+text = "Ơ, Mầm Cát cao hơn đầu tui rồi nè!"
+
+[[scene.step]]
+id = "s2"
+speaker = "hat_mua"
+action = "enter"
+expr = "elated"
+text = "Em tưới mưa cho cây, cây vươn lên liền!"
+
+[[scene.step]]
+id = "s3"
+speaker = "cuc_da"
+action = "enter"
+expr = "curious"
+text = "Cao."
+
+[[scene.step]]
+id = "s4"
+speaker = "giot"
+action = "jump"
+expr = "elated"
+text = "Tui thử leo lên lá xem trên đó thấy gì nha"
+
+[[scene.step]]
+id = "s5"
+speaker = "giot"
+action = "giggle"
+expr = "laughing"
+text = "Cao ghê! Thấy cả cửa sổ nhà mình luôn"
+
+[[scene.step]]
+id = "s6"
+speaker = "cuc_da"
+action = "exit"
+expr = "happy"
+text = "Mát."
+
+[[scene]]
+id = "story_19"
+cast = ["giot", "meo_muop"]
+advance = "click"
+
+[[scene.step]]
+id = "s1"
+speaker = "giot"
+action = "enter"
+expr = "happy"
+text = "Có tiếng vo ve, ai tới thăm vườn vậy nè?"
+
+[[scene.step]]
+id = "s2"
+speaker = "meo_muop"
+action = "enter"
+expr = "curious"
+text = "Meo~ Chị tới coi con ong làm tổ nè"
+prop = "fish_bone"
+
+[[scene.step]]
+id = "s3"
+speaker = "giot"
+expr = "startled"
+text = "Chị Mướp, đừng vồ tụi ong nha, chúng đang làm việc"
+
+[[scene.step]]
+id = "s4"
+speaker = "meo_muop"
+expr = "smug"
+text = "Chị chỉ ngồi canh thôi, chị hứa làm bảo vệ vườn"
+
+[[scene.step]]
+id = "s5"
+speaker = "giot"
+expr = "blissful"
+text = "Vườn càng đông càng vui, {ten} thấy hông?"
+
+[[scene.step]]
+id = "s6"
+speaker = "meo_muop"
+action = "exit"
+expr = "happy"
+text = "Chị đi ngủ trưa, có gì réo chị nha, meo"
+
+[[scene]]
+id = "story_20"
+cast = ["giot", "binh_giu_nhiet", "ong_mat_troi"]
+advance = "click"
+
+[[scene.step]]
+id = "s1"
+speaker = "giot"
+action = "enter"
+expr = "happy"
+text = "Mầm Cát có tán lá đầu tiên rồi nè!"
+
+[[scene.step]]
+id = "s2"
+speaker = "ong_mat_troi"
+action = "enter"
+expr = "smug"
+text = "Ta chiếu nắng, lá xanh mướt luôn!"
+prop = "sun_glow"
+
+[[scene.step]]
+id = "s3"
+speaker = "binh_giu_nhiet"
+action = "enter"
+expr = "determined"
+text = "Nghỉ dưới tán lá! Đó là mệnh lệnh của tôi!"
+
+[[scene.step]]
+id = "s4"
+speaker = "giot"
+action = "gift"
+expr = "elated"
+text = "Một chiếc lá lấp lánh rơi xuống tặng tui nè!"
+
+[[scene.step]]
+id = "s5"
+speaker = "giot"
+action = "spin"
+expr = "moved"
+text = "Cây thương tui như {ten} thương tui vậy đó"
+
+[[scene]]
+id = "story_21"
+cast = ["giot", "may_me"]
+advance = "click"
+
+[[scene.step]]
+id = "s1"
+speaker = "giot"
+action = "enter"
+expr = "curious"
+text = "Trời tối rồi, mà vườn sáng lấp lánh kìa"
+prop = "lantern"
+
+[[scene.step]]
+id = "s2"
+speaker = "may_me"
+action = "enter"
+expr = "blissful"
+text = "Con ơi... đom đóm bay quanh Mầm Cát đẹp quá"
+
+[[scene.step]]
+id = "s3"
+speaker = "giot"
+action = "sit"
+expr = "shy"
+text = "Mẹ ngồi với con và {ten} ngắm sao nha"
+
+[[scene.step]]
+id = "s4"
+speaker = "may_me"
+expr = "moved"
+text = "Ngày xưa con bé xíu... giờ có cả vườn rồi"
+
+[[scene.step]]
+id = "s5"
+speaker = "giot"
+expr = "moved"
+text = "Nhờ có mẹ và {ten} đó, tui hạnh phúc lắm"
+
+[[scene.step]]
+id = "s6"
+speaker = "may_me"
+action = "exit"
+expr = "blissful"
+text = "Ngủ ngon nhé con... Mẹ ru bằng mưa nhẹ"
+
+[[scene]]
+id = "story_22"
+cast = ["giot", "may_me", "hat_mua", "ong_mat_troi"]
+advance = "click"
+
+[[scene.step]]
+id = "s1"
+speaker = "giot"
+action = "enter"
+expr = "panicked"
+text = "Gió to quá! Ai chui vô dưới tán lá mau lên!"
+
+[[scene.step]]
+id = "s2"
+speaker = "may_me"
+action = "enter"
+expr = "determined"
+text = "Con đừng sợ... Mẹ rải mưa cho gió dịu lại"
+
+[[scene.step]]
+id = "s3"
+speaker = "hat_mua"
+action = "enter"
+expr = "elated"
+text = "Em nhảy vô vũng nước, bõm bõm cho vui nha!"
+prop = "puddle"
+
+[[scene.step]]
+id = "s4"
+speaker = "ong_mat_troi"
+action = "enter"
+expr = "elated"
+text = "Ta ló mặt, cầu vồng hiện ra rồi, nhìn kìa!"
+prop = "sun_glow"
+
+[[scene.step]]
+id = "s5"
+speaker = "giot"
+action = "hug"
+expr = "moved"
+text = "Cả nhà ôm nhau dưới tán lá, ấm ơi là ấm"
+
+[[scene]]
+id = "story_23"
+cast = ["giot", "tra_sua", "cuc_da", "meo_muop", "binh_giu_nhiet"]
+advance = "click"
+
+[[scene.step]]
+id = "s1"
+speaker = "giot"
+action = "enter"
+expr = "elated"
+text = "Hôm nay là ngày hội mùa của vườn nè!"
+prop = "confetti_rain"
+
+[[scene.step]]
+id = "s2"
+speaker = "tra_sua"
+action = "enter"
+expr = "elated"
+text = "Có trà sữa trân châu cho cả hội nha cưng~"
+
+[[scene.step]]
+id = "s3"
+speaker = "cuc_da"
+action = "enter"
+expr = "happy"
+text = "Vui."
+
+[[scene.step]]
+id = "s4"
+speaker = "meo_muop"
+action = "enter"
+expr = "happy"
+text = "Meo~ Chị mang cá khô tới góp tiệc nè"
+
+[[scene.step]]
+id = "s5"
+speaker = "binh_giu_nhiet"
+action = "enter"
+expr = "determined"
+text = "Đứng thành hàng! Nâng ly, nghiêm! Cạn!"
+
+[[scene.step]]
+id = "s6"
+speaker = "giot"
+action = "sparkle"
+expr = "moved"
+text = "Cả vườn cùng chia nhau, ngọt ngào ghê"
+
+[[scene]]
+id = "story_24"
+cast = ["giot", "may_me", "cuc_da"]
+advance = "click"
+
+[[scene.step]]
+id = "s1"
+speaker = "giot"
+action = "enter"
+expr = "blissful"
+text = "Vườn bây giờ to đùng, ai cũng ghé thăm"
+
+[[scene.step]]
+id = "s2"
+speaker = "may_me"
+action = "enter"
+expr = "blissful"
+text = "Con ơi... con đã lớn rồi, Mẹ tự hào lắm"
+
+[[scene.step]]
+id = "s3"
+speaker = "cuc_da"
+action = "enter"
+expr = "happy"
+text = "Mát ghê."
+
+[[scene.step]]
+id = "s4"
+speaker = "giot"
+action = "gift"
+expr = "elated"
+text = "Tặng {ten} món này, cảm ơn vì mọi ngày!"
+prop = "sun_glow"
+
+[[scene.step]]
+id = "s5"
+speaker = "giot"
+action = "hug"
+expr = "blissful"
+text = "Dù đi xa đâu, tui vẫn ở đây với {ten}"

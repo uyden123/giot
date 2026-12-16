@@ -1,9 +1,18 @@
 //! The show's task runner: openings and scenes beat by beat, then what follows an answer (reaction, make-up, high five, leaving, watering, harvest, goodbye, Cục Đá's trip-day watering, activities, summon idle).
 
 use super::*;
+use crate::garden::HarvestCtx;
+use crate::minigame::session::GameEnd;
+use crate::minigame::{GameCue, GameResult};
+use crate::tuning::{EVENT_SAY_CHANCE, GAME_LINE_GAP_MS};
 
 impl Show {
     pub(super) fn run_tasks(&mut self, input: &FrameInput, core: &mut Core) {
+        let leaving_next = matches!(self.tasks.front(), Some(Task::Leave));
+        if self.announce_pending && self.run.is_none() && leaving_next && self.giot.as_ref().is_some_and(|g| !g.gone() && !g.leaving()) {
+            self.announce_pending = false;
+            self.tasks.push_front(Task::Line(Ctx::AchievementNew));
+        }
         for _ in 0..8 {
             if self.run.is_none() {
                 let Some(task) = self.tasks.pop_front() else { return };
@@ -63,13 +72,33 @@ impl Show {
             Task::HideSeek => {
                 if first {
                     self.giot = Some(self.new_giot(core, input, Mover::HideSeek, None));
-                    self.interaction.reset();
+                    self.reset_interaction();
                 }
                 self.giot.as_ref().is_none_or(|g| g.gone())
+            }
+            Task::Event(kind) => {
+                let kind = *kind;
+                self.poll_event(first, kind, &mut run.sub, input, core)
+            }
+            Task::Game(id) => {
+                let id = *id;
+                self.poll_game(&mut run.sub, &mut run.t0, id, input, core)
+            }
+            Task::Line(ctx) => {
+                let ctx = *ctx;
+                self.poll_line(first, ctx, run.t0, core)
             }
             Task::Idle(ctx) => {
                 let ctx = *ctx;
                 self.poll_idle(&mut run.sub, ctx, input, core)
+            }
+            Task::Paper(kind) => {
+                let kind = *kind;
+                self.poll_paper(&mut run.sub, kind, core)
+            }
+            Task::Perform(kind) => {
+                let kind = *kind;
+                self.poll_perform(&mut run.sub, kind, core)
             }
         };
         if !done {
@@ -88,6 +117,15 @@ impl Show {
                 Completion::Chapter(id) => core.chapter_told(id, today),
                 Completion::Anniversary(days) => core.anniversary_done(days, today),
                 Completion::LevelUp(level) => core.level_celebrated(level),
+                Completion::Egg(egg) => self.egg_recorded(egg, core),
+            }
+        }
+        for ctx in std::mem::take(&mut self.lines_after_scene).into_iter().rev() {
+            self.tasks.push_front(Task::Line(ctx));
+        }
+        if std::mem::take(&mut self.play_game) {
+            if let Some(id) = self.invited_game.take() {
+                self.tasks.push_front(Task::Game(id));
             }
         }
         if let Some(o) = self.other.as_ref() {
@@ -96,6 +134,7 @@ impl Show {
             }
         }
         self.trash = None;
+        self.scene_prop = None;
         let reminder = matches!(self.kind, Kind::Reminder | Kind::Demo(DemoMode::Entrance(_) | DemoMode::AllEntrances | DemoMode::Lan));
         if !reminder || role == Role::Other {
             return;
@@ -163,7 +202,7 @@ impl Show {
         let Some(b) = self.beat.as_ref() else { return Talk::new(Who::Actor(CharacterId::Giot), CharacterId::Giot, text, Vec::new(), BubbleStyle::Speech, Wait::Timed) };
         let speaker = match b.beat.who {
             Who::Actor(id) => id,
-            Who::Card => CharacterId::Giot,
+            Who::Card | Who::House => CharacterId::Giot,
         };
         let (choices, wait) = if last && !b.beat.choices.is_empty() {
             (b.beat.choices.iter().map(|(l, _)| l.clone()).collect(), Wait::Choice)
@@ -179,6 +218,9 @@ impl Show {
         let Some(q) = core.quiz.questions.iter().find(|q| q.id == id).cloned() else { return };
         let right = q.is_right(choice);
         if !self.replay {
+            if right {
+                core.quest_event(crate::quests::QuestMetric::QuizRight, 1, self.now.date);
+            }
             core.memory.quiz.record_answer(&q.id, right);
             core.memory.today.quiz_done = core.memory.today.quiz_done.saturating_add(1);
             core.save();
@@ -210,6 +252,7 @@ impl Show {
                 }
             }
             ChoiceEffect::Later => {}
+            ChoiceEffect::PlayGame => self.play_game = self.invited_game.is_some(),
             ChoiceEffect::TeaChosen => {
                 self.feel(core, EmotionEvent::TeaChosen);
                 if cursor.scene_id().is_none() {
@@ -227,6 +270,7 @@ impl Show {
             ChoiceEffect::Feeling(f) => {
                 if !self.replay {
                     core.memory.today.feeling = Some(f);
+                    core.quest_event(crate::quests::QuestMetric::MorningAnswered, 1, self.now.date);
                     core.save();
                 }
             }
@@ -236,7 +280,7 @@ impl Show {
     /// Brings the beat's speaker on stage; true once it can talk.
     pub(super) fn speaker_ready(&mut self, who: Who, core: &mut Core, input: &FrameInput) -> bool {
         match who {
-            Who::Card => {
+            Who::Card | Who::House => {
                 self.show_card(core);
                 true
             }
@@ -261,7 +305,7 @@ impl Show {
         let Some(beat) = self.beat.as_ref().map(|b| b.beat.clone()) else { return };
         let who_id = match beat.who {
             Who::Actor(id) => id,
-            Who::Card => CharacterId::Giot,
+            Who::Card | Who::House => CharacterId::Giot,
         };
         let bubbles: Vec<String> = match &beat.text {
             BeatText::Silent => Vec::new(),
@@ -283,6 +327,13 @@ impl Show {
                 lines
             }
         };
+        self.scene_prop = beat.prop.map(|kind| ScenePropRun { kind, since_ms: self.now_ms });
+        if beat.prop == Some(crate::scene::ScenePropKind::ConfettiRain) {
+            let now = self.now_ms;
+            for g in [self.giot.as_mut(), self.other.as_mut()].into_iter().flatten().filter(|a| !a.gone()) {
+                g.burst(Particle::Confetti, now);
+            }
+        }
         let hold = beat.hold_ms.map_or(action_ms(beat.action), u64::from);
         let block = if blocking(beat.action) { action_ms(beat.action) } else { 0 };
         let now = self.now_ms;
@@ -357,8 +408,17 @@ impl Show {
                             (view.plant, view.growth)
                         });
                         if live {
-                            core.memory.garden.harvest(core.level(), &mut core.rng);
+                            let ctx = HarvestCtx { level: core.level(), tet: seasonal::flags(self.now.date).tet };
+                            let harvest = core.memory.garden.harvest_in(ctx, &mut core.rng);
+                            core.harvest_done(&harvest, self.now.date);
                             core.save();
+                            self.stats_dirty = true;
+                            if harvest.golden {
+                                self.lines_after_scene.push(Ctx::GoldenFruit);
+                            }
+                            if harvest.secret_found {
+                                self.lines_after_scene.push(Ctx::PlantSecret);
+                            }
                         }
                         if let Some(pot) = self.pot.as_mut() {
                             pot.picked = ripe;
@@ -410,7 +470,7 @@ impl Show {
             }
             SceneAction::Explore => {
                 let work = self.monitor.work;
-                let pot_x = self.pot.as_ref().map_or_else(|| pot_base(&self.monitor, core.cfg.garden.corner, self.scale).x, |p| p.base.x);
+                let pot_x = self.pot.as_ref().map_or_else(|| pot_base(&self.monitor, core.cfg.garden.corner, self.pot_px()).x, |p| p.base.x);
                 let pot_right = pot_x > work.center().x;
                 let corner_x = if pot_right { work.left + 70.0 * self.scale } else { work.right - 70.0 * self.scale };
                 self.trash = Some(PointF::new(corner_x, work.bottom));
@@ -442,6 +502,11 @@ impl Show {
             | SceneAction::Sit
             | SceneAction::Sleep
             | SceneAction::Stretch
+            | SceneAction::Spin
+            | SceneAction::Dance
+            | SceneAction::Giggle
+            | SceneAction::Blush
+            | SceneAction::Sparkle
             | SceneAction::Clap => self.overlay(who, action, now, dur, None),
         }
     }
@@ -450,7 +515,7 @@ impl Show {
         let target = match who {
             Who::Actor(CharacterId::Giot) => self.giot.as_mut(),
             Who::Actor(id) => self.other.as_mut().filter(|o| o.id == id),
-            Who::Card => None,
+            Who::Card | Who::House => None,
         };
         if let Some(a) = target {
             a.start_overlay(action, now, dur, held);
@@ -490,7 +555,7 @@ impl Show {
             }
             Driver::Physics(p) if p.rested => Some(feet),
             Driver::Physics(_) | Driver::Done => None,
-            Driver::Motion(_) => Some(feet),
+            Driver::Motion(_) | Driver::Perform(_) => Some(feet),
         };
         if let Some(at) = leave_at {
             self.start_activity(ActivityKind::Leave, core, input, Some(at));
@@ -560,13 +625,14 @@ impl Show {
     pub(super) fn poll_leave(&mut self, first: bool, input: &FrameInput, core: &mut Core) -> bool {
         if first {
             self.card = None;
+            self.paper = None;
             self.main = None;
             self.exit_other();
         }
         let needs_leave = self.giot.as_ref().is_some_and(|g| match &g.driver {
             Driver::Script { e, .. } => matches!(e.phase(), Phase::Enter | Phase::Peek | Phase::Talk),
             Driver::Physics(p) => p.rested,
-            Driver::Motion(_) => true,
+            Driver::Motion(_) | Driver::Perform(_) => true,
             Driver::Done => false,
         });
         if needs_leave {
@@ -757,6 +823,9 @@ impl Show {
                 if let Some(text) = self.line(core, speaker, ctx).into_iter().next() {
                     self.main = Some(Talk::new(Who::Actor(speaker), speaker, text, Vec::new(), BubbleStyle::Speech, Wait::Timed));
                 }
+                if self.kind == Kind::Summon && std::mem::take(&mut core.quest_new_pending) {
+                    core.remark(Ctx::QuestNew, None, None);
+                }
                 *sub = 1;
                 false
             }
@@ -777,4 +846,227 @@ impl Show {
             }
         }
     }
+
+    /// One announcement line (an achievement, an egg found, a golden fruit) from Giọt where she stands, until it is read.
+    pub(super) fn poll_line(&mut self, first: bool, ctx: Ctx, t0: u64, core: &mut Core) -> bool {
+        let now = self.now_ms;
+        if first {
+            if !self.giot.as_ref().is_some_and(|g| !g.gone() && !g.leaving()) {
+                return true;
+            }
+            self.say(core, CharacterId::Giot, ctx, BubbleStyle::Speech);
+            if matches!(ctx, Ctx::AchievementNew | Ctx::EggFound | Ctx::GoldenFruit) {
+                core.sound(crate::frame::SoundId::Ding);
+            }
+        }
+        self.transient.as_ref().is_none_or(|t| t.read_over(now)) || now.saturating_sub(t0) > REACT_WAIT_MAX_MS
+    }
+
+    /// A random event runs like an activity: no Talk, a safety cap, its own line near the end when it speaks nothing itself.
+    pub(super) fn poll_event(&mut self, first: bool, kind: EventKind, sub: &mut u8, input: &FrameInput, core: &mut Core) -> bool {
+        if first {
+            self.extra.event = Some(kind);
+            self.giot = Some(self.new_giot(core, input, Mover::Event(kind), None));
+            self.reset_interaction();
+            return false;
+        }
+        let (phase, event_runs) = match self.giot.as_ref().map(|g| (&g.driver, g.phase())) {
+            Some((Driver::Script { mover: Mover::Event(_), .. }, phase)) => (phase, true),
+            Some((Driver::Done, _)) | None => (None, *sub == 0),
+            Some(_) => (None, false),
+        };
+        if !event_runs {
+            *sub = 1;
+        }
+        if phase == Some(Phase::Exit) && !self.event_say_rolled {
+            self.event_say_rolled = true;
+            if !self.event_said && core.rng.f32() < EVENT_SAY_CHANCE {
+                self.say(core, CharacterId::Giot, Ctx::EventSay, BubbleStyle::Speech);
+            }
+        }
+        let gone = self.giot.as_ref().is_none_or(|g| g.gone());
+        let reading = self.transient.as_ref().is_some_and(|t| !t.read_over(self.now_ms));
+        if !gone || reading {
+            return false;
+        }
+        if *sub == 0 && !self.replay {
+            core.bump(crate::achievement::Counter::EventsSeen, 1, self.now.date);
+            self.stats_dirty = true;
+            if kind == EventKind::ShootingStar {
+                self.egg_found(EasterEgg::ShootingStar, core);
+            }
+            core.save();
+        }
+        true
+    }
+
+    /// The minigame: build the session, stand Giọt beside the area as commentator, run it frame by frame, record its end, let the last line be read.
+    pub(super) fn poll_game(&mut self, sub: &mut u8, t0: &mut u64, id: GameId, input: &FrameInput, core: &mut Core) -> bool {
+        let now = self.now_ms;
+        match *sub {
+            0 => {
+                let level = core.level();
+                let quiz = if id == GameId::QuizRun { self.quiz_questions(core, level) } else { Vec::new() };
+                let best = core.memory.games.best(id);
+                let setup = GameSetup { level, seed: core.rng.u64(..), scale: self.scale, best, quiz };
+                let session = GameSession::start(id, &setup);
+                let rect = game_rect(session.area(), &self.monitor, input.cursor, self.scale);
+                self.extra.game = Some(id);
+                self.extra.game_best = Some(best);
+                self.game = Some(GameRun { session, rect, last_line_ms: 0, last_burst: None });
+                self.place_commentator(rect, core);
+                *sub = 1;
+                false
+            }
+            1 => {
+                if self.game.is_none() || self.game_frame(input, core) {
+                    *sub = 2;
+                    *t0 = now;
+                }
+                false
+            }
+            _ => {
+                let reading = self.transient.as_ref().is_some_and(|t| !t.read_over(now));
+                !reading || now.saturating_sub(*t0) > REACT_WAIT_MAX_MS
+            }
+        }
+    }
+
+    fn quiz_questions(&self, core: &mut Core, level: u8) -> Vec<crate::quiz::Question> {
+        let mut pool: Vec<_> = core.quiz.questions.iter().filter(|q| q.level <= level).cloned().collect();
+        core.rng.shuffle(&mut pool);
+        pool.truncate(5);
+        pool
+    }
+
+    /// Giọt stands on the work-area floor beside the play area, on the side facing the screen interior.
+    fn place_commentator(&mut self, rect: RectF, core: &mut Core) {
+        let work = self.monitor.work;
+        let reach = 90.0 * self.scale;
+        let area_on_right = rect.center().x > work.center().x;
+        let x = if area_on_right { rect.left - reach } else { rect.right + reach };
+        let spot = PointF::new(x.clamp(work.left + reach * 0.5, (work.right - reach * 0.5).max(work.left + reach * 0.5)), work.bottom);
+        if self.giot.as_ref().is_some_and(|g| !g.gone()) {
+            self.giot_walk(spot, 900, Style::Walk);
+            return;
+        }
+        let from = PointF::new(if area_on_right { work.left - reach } else { work.right + reach }, work.bottom);
+        let motion = Motion { from, to: spot, start_ms: self.now_ms, dur_ms: 1_200, style: Style::Walk };
+        let mut giot = Actor::new(CharacterId::Giot, None, Driver::Motion(motion), from, self.now_ms, &mut core.rng);
+        giot.accessories = core.worn(self.now.date);
+        giot.plumpness = core.plumpness(self.now);
+        giot.shiny = core.memory.today.shiny;
+        self.giot = Some(giot);
+        self.reset_interaction();
+    }
+
+    /// One frame of the running session; true when it ended this frame.
+    fn game_frame(&mut self, input: &FrameInput, core: &mut Core) -> bool {
+        let now = self.now_ms;
+        let scale = self.scale;
+        let Some(run) = self.game.as_mut() else { return true };
+        let update = run.session.update(&GameInput::from_frame(input, run.rect, scale));
+        let commentary = run.session.commentary();
+        let rect = run.rect;
+        let burst = commentary.burst.filter(|b| run.last_burst != Some(*b));
+        run.last_burst = commentary.burst;
+        let may_chatter = now.saturating_sub(run.last_line_ms) >= GAME_LINE_GAP_MS && self.transient.is_none();
+        if let Some(end) = update.end {
+            self.extra.game_score = Some(end.score);
+        }
+        let line = update.cues.iter().copied().filter(|c| !matches!(c, GameCue::Cheer | GameCue::Miss) || may_chatter).max_by_key(|c| cue_weight(*c));
+        if let Some(cue) = line {
+            if let Some(run) = self.game.as_mut() {
+                run.last_line_ms = now;
+            }
+            self.say(core, CharacterId::Giot, cue.ctx(), BubbleStyle::Speech);
+        }
+        self.apply_commentary(commentary, burst, rect);
+        match update.end {
+            Some(end) => {
+                self.finish_game(end, core);
+                true
+            }
+            None => false,
+        }
+    }
+
+    fn apply_commentary(&mut self, c: Commentary, burst: Option<Particle>, rect: RectF) {
+        let now = self.now_ms;
+        let Some(g) = self.giot.as_mut().filter(|g| !g.gone()) else { return };
+        if g.ready(now) {
+            g.facing_left = Some(rect.center().x < g.dir.feet.x);
+        }
+        g.pose_until = Some((c.pose, now, now + 150));
+        g.expr_default = c.expr;
+        if let Some(p) = burst {
+            g.burst(p, now);
+        }
+    }
+
+    /// Records the end (a quit counts as played only; only rock-paper-scissors can end `Won`, any other game wins by setting a new best), then clears the layer.
+    fn finish_game(&mut self, end: GameEnd, core: &mut Core) {
+        self.game = None;
+        if let Some(g) = self.giot.as_mut() {
+            g.expr_default = None;
+            g.pose_until = None;
+        }
+        if self.replay {
+            return;
+        }
+        let new_best = end.score > 0 && end.score > core.memory.games.best(end.game);
+        let won = !end.quit && (end.result == GameResult::Won || (end.result == GameResult::Finished && new_best));
+        core.memory.record_game(end.game, end.score, won, end.quit);
+        let today = self.now.date;
+        core.earn(crate::economy::EarnSource::GamePlayed, today);
+        core.quest_event(crate::quests::QuestMetric::GamesPlayed, 1, today);
+        if won {
+            core.earn(crate::economy::EarnSource::GameWon, today);
+            core.quest_event(crate::quests::QuestMetric::GamesWon, 1, today);
+        }
+        if !core.games_today.contains(&end.game) {
+            core.games_today.push(end.game);
+        }
+        core.quest_set(crate::quests::QuestMetric::GamesDistinct, u32::try_from(core.games_today.len()).unwrap_or(u32::MAX), today);
+        core.after_progress(today);
+        core.save();
+        self.stats_dirty = true;
+        if !end.quit && end.result != GameResult::Lost {
+            core.sound(crate::frame::SoundId::Ding);
+        }
+    }
+
+    /// A lock, fullscreen app, away user or pause ends the running game as a quit.
+    pub(crate) fn quit_game(&mut self, core: &mut Core) {
+        let Some(run) = self.game.take() else { return };
+        self.extra.game_score = Some(0);
+        self.say(core, CharacterId::Giot, Ctx::GameQuit, BubbleStyle::Speech);
+        self.finish_game(GameEnd { game: run.session.id(), score: 0, result: GameResult::Lost, quit: true }, core);
+    }
+}
+
+fn cue_weight(cue: GameCue) -> u8 {
+    match cue {
+        GameCue::Best => 6,
+        GameCue::Quit => 5,
+        GameCue::Win | GameCue::Lose => 4,
+        GameCue::Intro => 3,
+        GameCue::Miss | GameCue::Cheer => 1,
+    }
+}
+
+/// The play area on the stage monitor: centered near the cursor inside the work area, or flush with the taskbar side for the edge row.
+pub(super) fn game_rect(area: PlayArea, monitor: &MonitorInfo, cursor: PointF, scale: f32) -> RectF {
+    let work = monitor.work;
+    let (w, h) = ((area.size.0 * scale).ceil().min(work.width()), (area.size.1 * scale).ceil().min(work.height()));
+    let left_near = |x: f32| (x - w * 0.5).clamp(work.left, work.right - w).round();
+    let top_near = |y: f32| (y - h * 0.5).clamp(work.top, work.bottom - h).round();
+    let (left, top) = match (area.placement, monitor.taskbar) {
+        (Placement::Interior, _) => (left_near(cursor.x), top_near(cursor.y)),
+        (Placement::TaskbarEdge, Edge::Bottom) => (left_near(cursor.x), work.bottom - h),
+        (Placement::TaskbarEdge, Edge::Top) => (left_near(cursor.x), work.top),
+        (Placement::TaskbarEdge, Edge::Left) => (work.left, top_near(cursor.y)),
+        (Placement::TaskbarEdge, Edge::Right) => (work.right - w, top_near(cursor.y)),
+    };
+    RectF::from_xywh(left, top, w, h)
 }

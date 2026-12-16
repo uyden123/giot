@@ -74,6 +74,11 @@ pub fn left_button_down() -> bool {
     state < 0
 }
 
+/// The system double-click time in ms (`GetDoubleClickTime`), read once per frame; `FrameInput::double_click_ms`.
+pub fn double_click_ms() -> u32 {
+    unsafe { windows::Win32::UI::Input::KeyboardAndMouse::GetDoubleClickTime() }
+}
+
 /// What `EnumDisplayMonitors` + `GetMonitorInfoW` + `GetDpiForMonitor` report for one monitor.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct MonitorPart {

@@ -12,7 +12,7 @@ use crate::emotion::Mood;
 use crate::garden::{GardenStage, PlantKind};
 use crate::relationship::MAX_LEVEL;
 use crate::render::text::nfc;
-use crate::tuning::{LAN_MAX_NEIGHBORS, LAN_MAX_PACKET_BYTES, LAN_MIN_GAP_PER_SOURCE_S, LAN_NEIGHBOR_TTL_S, NICK_MAX_CHARS};
+use crate::tuning::{LAN_MAX_NEIGHBORS, LAN_MAX_PACKET_BYTES, LAN_MIN_GAP_PER_SOURCE_S, LAN_NEIGHBOR_TTL_S, LAN_PEERS_MAX, LAN_RECENT_REJECTS, NICK_MAX_CHARS};
 use std::cmp::Ordering;
 use std::io::ErrorKind;
 use std::net::{IpAddr, Ipv4Addr, SocketAddrV4, UdpSocket};
@@ -69,9 +69,111 @@ pub enum Reject {
     BadNick,
     BadNumber,
     BadEnum,
+    /// Our own datagram: the source is one of our adapter addresses.
     OwnPacket,
     RateLimited,
     TableFull,
+    /// A well-formed packet from another machine that carries our nickname (0.2.0 splits this from `OwnPacket`).
+    SameNick,
+}
+
+impl Reject {
+    pub const ALL: [Reject; 14] = [
+        Reject::TooLong,
+        Reject::BadUtf8,
+        Reject::BadMagic,
+        Reject::BadVersion,
+        Reject::FieldCount,
+        Reject::WrongRoom,
+        Reject::PublicSource,
+        Reject::BadNick,
+        Reject::BadNumber,
+        Reject::BadEnum,
+        Reject::OwnPacket,
+        Reject::RateLimited,
+        Reject::TableFull,
+        Reject::SameNick,
+    ];
+
+    pub const COUNT: usize = Reject::ALL.len();
+
+    pub fn index(self) -> usize {
+        Reject::ALL.iter().position(|r| *r == self).unwrap_or(0)
+    }
+
+    /// Short English label for the diagnostics view and the close log line (`wrong_room`, `same_nick`, `non_lan`, `rate`, ...).
+    pub fn label(self) -> &'static str {
+        match self {
+            Reject::TooLong => "too_long",
+            Reject::BadUtf8 => "bad_utf8",
+            Reject::BadMagic => "bad_magic",
+            Reject::BadVersion => "bad_version",
+            Reject::FieldCount => "field_count",
+            Reject::WrongRoom => "wrong_room",
+            Reject::PublicSource => "non_lan",
+            Reject::BadNick => "bad_nick",
+            Reject::BadNumber => "bad_number",
+            Reject::BadEnum => "bad_enum",
+            Reject::OwnPacket => "own",
+            Reject::RateLimited => "rate",
+            Reject::TableFull => "table_full",
+            Reject::SameNick => "same_nick",
+        }
+    }
+}
+
+/// One usable IPv4 adapter (`win::adapters::enumerate`): up, not loopback or tunnel, prefix at most 30.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Adapter {
+    /// Friendly name as Windows shows it, for the diagnostics view and the open log line.
+    pub name: String,
+    pub if_index: u32,
+    pub ip: Ipv4Addr,
+    pub prefix: u8,
+    /// `ip | !mask`, the directed broadcast of this adapter's subnet.
+    pub broadcast: Ipv4Addr,
+}
+
+impl Adapter {
+    pub fn new(name: String, if_index: u32, ip: Ipv4Addr, prefix: u8) -> Adapter {
+        let prefix = prefix.min(32);
+        let mask = if prefix == 0 { 0 } else { u32::MAX << (32 - u32::from(prefix)) };
+        Adapter { name, if_index, ip, prefix, broadcast: Ipv4Addr::from(u32::from(ip) | !mask) }
+    }
+
+    /// `(ip, prefix)` as `SelfId::nets` / `LanInbox::nets` carry it.
+    pub fn net(&self) -> (Ipv4Addr, u8) {
+        (self.ip, self.prefix)
+    }
+}
+
+/// Result of one send attempt to one target, for the per-adapter counters and the once-per-open error log.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SendReport {
+    /// Adapter name, or `peer` for an owner-typed unicast target.
+    pub target: String,
+    /// `None` = sent; `Some(code)` = the Winsock error code (10051 unreachable, 10013 denied, ...).
+    pub error: Option<i32>,
+}
+
+/// One rejected datagram kept in RAM for the diagnostics view (never logged, cleared on `LanClose`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RecentReject {
+    pub src: IpAddr,
+    pub reason: Reject,
+    pub count: u32,
+}
+
+/// Verdict counters owned by `Neighbors` (the one place that sees every datagram). Counts only; no nicknames, rooms or addresses of others except `recent`, which lives in RAM.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct LanStats {
+    pub datagrams: u32,
+    pub accepted: u32,
+    pub rejects: [u32; Reject::COUNT],
+    /// Newest last, at most `tuning::LAN_RECENT_REJECTS`.
+    pub recent: Vec<RecentReject>,
+    /// Most neighbors known at once since the open.
+    pub neighbors_max: u32,
 }
 
 /// One line, no trailing newline; `room` is already `sanitize_text`ed by config.
@@ -85,7 +187,7 @@ pub fn encode(p: &Packet) -> String {
         p.cups.min(WIRE_CUPS_MAX),
         p.goal.clamp(WIRE_GOAL_MIN, WIRE_GOAL_MAX),
         p.mood.as_str(),
-        p.accessory.map_or(NO_ACCESSORY, AccessoryKind::as_str),
+        p.accessory.filter(|a| !AccessoryKind::NEW3.contains(a)).map_or(NO_ACCESSORY, AccessoryKind::as_str),
         p.plant.as_str(),
         p.stage.as_str(),
     )
@@ -177,6 +279,42 @@ pub fn is_private_source(ip: IpAddr) -> bool {
     }
 }
 
+/// 0.2.0 acceptance: RFC1918, 100.64.0.0/10, 169.254.0.0/16, or inside the subnet of one of our own adapters (`nets`). Loopback, unspecified, multicast, broadcast and IPv6 never pass.
+pub fn is_lan_source(ip: IpAddr, nets: &[(Ipv4Addr, u8)]) -> bool {
+    let IpAddr::V4(v4) = ip else { return false };
+    if v4.is_loopback() || v4.is_unspecified() || v4.is_multicast() || v4.is_broadcast() {
+        return false;
+    }
+    v4.is_private() || is_shared_address_space(v4) || v4.is_link_local() || nets.iter().any(|(net, prefix)| in_subnet(v4, *net, *prefix))
+}
+
+/// 100.64.0.0/10 (carrier-grade NAT space, used inside some company networks and VPN overlays).
+fn is_shared_address_space(ip: Ipv4Addr) -> bool {
+    let [a, b, ..] = ip.octets();
+    a == 100 && (b & 0b1100_0000) == 0b0100_0000
+}
+
+fn in_subnet(ip: Ipv4Addr, net: Ipv4Addr, prefix: u8) -> bool {
+    if prefix == 0 || prefix > 32 {
+        return false;
+    }
+    let mask = u32::MAX << (32 - u32::from(prefix));
+    u32::from(ip) & mask == u32::from(net) & mask
+}
+
+/// Owner-typed `[lan] peers`: valid private or on-link IPv4 literals, deduplicated, at most `tuning::LAN_PEERS_MAX`; anything else is dropped.
+pub fn parse_peers(raw: &[String]) -> Vec<Ipv4Addr> {
+    let mut peers: Vec<Ipv4Addr> = Vec::new();
+    for entry in raw {
+        let Ok(ip) = entry.trim().parse::<Ipv4Addr>() else { continue };
+        if is_lan_source(IpAddr::V4(ip), &[]) && !peers.contains(&ip) {
+            peers.push(ip);
+        }
+    }
+    peers.truncate(LAN_PEERS_MAX);
+    peers
+}
+
 /// Send-side cleanup: drop `|` and control chars, NFC, trim, truncate to `max_chars` chars; `None` if empty.
 pub fn sanitize_text(raw: &str, max_chars: usize) -> Option<String> {
     let clean: String = nfc(raw).chars().filter(|c| *c != '|' && !c.is_control()).collect();
@@ -194,10 +332,11 @@ pub struct Neighbor {
     pub drank_at_ms: Option<u64>,
 }
 
-/// In-RAM neighbor table (<= `LAN_MAX_NEIGHBORS`, expiry `LAN_NEIGHBOR_TTL_S`, per-source rate limit).
+/// In-RAM neighbor table (<= `LAN_MAX_NEIGHBORS`, expiry `LAN_NEIGHBOR_TTL_S`, per-neighbor rate limit).
 #[derive(Clone, Debug, Default)]
 pub struct Neighbors {
     list: Vec<Neighbor>,
+    stats: LanStats,
 }
 
 /// Who we are, to ignore our own broadcasts.
@@ -205,12 +344,45 @@ pub struct Neighbors {
 pub struct SelfId {
     pub nick: String,
     pub ips: Vec<IpAddr>,
+    /// Subnets of our own adapters (`Adapter::net`): sources inside them count as LAN (`is_lan_source`).
+    pub nets: Vec<(Ipv4Addr, u8)>,
+}
+
+impl LanStats {
+    /// Counts one verdict. Own packets and rate-limited repeats are counted but never listed: they are healthy noise that would push the useful sources out of the ring.
+    fn record(&mut self, src: IpAddr, verdict: Result<(), Reject>) {
+        self.datagrams = self.datagrams.saturating_add(1);
+        let Err(reason) = verdict else {
+            self.accepted = self.accepted.saturating_add(1);
+            return;
+        };
+        let slot = &mut self.rejects[reason.index()];
+        *slot = slot.saturating_add(1);
+        if matches!(reason, Reject::OwnPacket | Reject::RateLimited) {
+            return;
+        }
+        let count = match self.recent.iter().position(|r| r.src == src && r.reason == reason) {
+            Some(at) => self.recent.remove(at).count.saturating_add(1),
+            None => 1,
+        };
+        self.recent.push(RecentReject { src, reason, count });
+        if self.recent.len() > LAN_RECENT_REJECTS {
+            self.recent.remove(0);
+        }
+    }
 }
 
 impl Neighbors {
-    /// One machine = one source IP. A source silent past the TTL comes back as a fresh neighbor.
+    /// One neighbor per wire nickname, so a coworker reaching us from two adapters is one entry. A neighbor silent past the TTL comes back as a fresh one.
     pub fn accept(&mut self, src: IpAddr, bytes: &[u8], room: &str, me: &SelfId, now_ms: u64) -> Result<(), Reject> {
-        if !is_private_source(src) {
+        let verdict = self.judge(src, bytes, room, me, now_ms);
+        self.stats.record(src, verdict);
+        self.stats.neighbors_max = self.stats.neighbors_max.max(u32::try_from(self.list.len()).unwrap_or(u32::MAX));
+        verdict
+    }
+
+    fn judge(&mut self, src: IpAddr, bytes: &[u8], room: &str, me: &SelfId, now_ms: u64) -> Result<(), Reject> {
+        if !is_lan_source(src, &me.nets) {
             return Err(Reject::PublicSource);
         }
         if me.ips.contains(&src) {
@@ -218,10 +390,10 @@ impl Neighbors {
         }
         let packet = decode(bytes, room)?;
         if packet.nick == wire_nick(&me.nick) {
-            return Err(Reject::OwnPacket);
+            return Err(Reject::SameNick);
         }
         let fresh = Neighbor { ip: src, packet, last_seen_ms: now_ms, drank_at_ms: None };
-        match self.list.iter_mut().find(|n| n.ip == src) {
+        match self.list.iter_mut().find(|n| n.packet.nick == fresh.packet.nick) {
             Some(known) if is_expired(known, now_ms) => *known = fresh,
             Some(known) => {
                 if now_ms.saturating_sub(known.last_seen_ms) < MIN_GAP_PER_SOURCE_MS {
@@ -231,6 +403,7 @@ impl Neighbors {
                     known.drank_at_ms = Some(now_ms);
                 }
                 known.packet = fresh.packet;
+                known.ip = src;
                 known.last_seen_ms = now_ms;
             }
             None => {
@@ -244,6 +417,10 @@ impl Neighbors {
             }
         }
         Ok(())
+    }
+
+    pub fn stats(&self) -> &LanStats {
+        &self.stats
     }
 
     pub fn expire(&mut self, now_ms: u64) {
@@ -282,8 +459,15 @@ impl Neighbors {
         self.list.is_empty()
     }
 
+    /// Forgets every neighbor and the rejected sources; the counters stay until `take_stats`.
     pub fn clear(&mut self) {
         self.list.clear();
+        self.stats.recent.clear();
+    }
+
+    /// The counters since the last take, reset to zero (the close log line reads them).
+    pub fn take_stats(&mut self) -> LanStats {
+        std::mem::take(&mut self.stats)
     }
 }
 
@@ -326,37 +510,35 @@ impl LanLink {
             .map_err(|e| format!("LAN send: {e}"))
     }
 
+    /// 0.2.0 send: one directed-broadcast datagram per adapter from this one socket (no limited broadcast while any adapter is eligible), then one unicast per peer; each target's result is reported.
+    /// With no adapters it falls back to `send` (the limited broadcast).
+    pub fn send_all(&self, line: &str, adapters: &[Adapter], peers: &[Ipv4Addr]) -> Vec<SendReport> {
+        let mut reports = Vec::with_capacity(adapters.len().max(1) + peers.len());
+        if adapters.is_empty() {
+            reports.push(self.send_one(LIMITED_BROADCAST_TARGET, Ipv4Addr::BROADCAST, line));
+        }
+        reports.extend(adapters.iter().map(|a| self.send_one(&a.name, a.broadcast, line)));
+        reports.extend(peers.iter().map(|ip| self.send_one(PEER_TARGET, *ip, line)));
+        reports
+    }
+
+    fn send_one(&self, target: &str, to: Ipv4Addr, line: &str) -> SendReport {
+        let error = self.socket.send_to(line.as_bytes(), SocketAddrV4::new(to, self.port)).err().map(|e| e.raw_os_error().unwrap_or(UNKNOWN_SEND_ERROR));
+        SendReport { target: target.to_string(), error }
+    }
+
     /// Reads every pending datagram (up to 64), each truncated to `LAN_MAX_PACKET_BYTES + 1` bytes.
     pub fn drain(&self) -> Vec<(IpAddr, Vec<u8>)> {
         drain_socket(&self.socket)
     }
-
-    /// Own LAN address via the UDP `connect` trick (sends nothing).
-    pub fn local_ips(&self) -> Vec<IpAddr> {
-        let mut ips = Vec::new();
-        for target in ROUTE_PROBE_TARGETS {
-            let source = route_source(Ipv4Addr::UNSPECIFIED, SocketAddrV4::new(target, self.port));
-            if let Some(ip) = source.filter(|ip| !ips.contains(ip)) {
-                ips.push(ip);
-            }
-        }
-        ips
-    }
 }
 
-/// Our broadcasts loop back from whichever interface carries them, so probe the broadcast route and the three private ranges.
-const ROUTE_PROBE_TARGETS: [Ipv4Addr; 4] =
-    [Ipv4Addr::BROADCAST, Ipv4Addr::new(10, 255, 255, 254), Ipv4Addr::new(172, 31, 255, 254), Ipv4Addr::new(192, 168, 255, 254)];
-
-/// The local address the stack picks to reach `target`; `connect` on UDP only selects a route.
-fn route_source(bind: Ipv4Addr, target: SocketAddrV4) -> Option<IpAddr> {
-    let probe = UdpSocket::bind(SocketAddrV4::new(bind, 0)).ok()?;
-    // Winsock refuses `connect` to a broadcast address without SO_BROADCAST (WSAEACCES).
-    probe.set_broadcast(true).ok()?;
-    probe.connect(target).ok()?;
-    let ip = probe.local_addr().ok()?.ip();
-    (!ip.is_unspecified()).then_some(ip)
-}
+/// `SendReport::target` when no adapter list exists and the limited broadcast is used.
+pub const LIMITED_BROADCAST_TARGET: &str = "broadcast";
+/// `SendReport::target` of an owner-typed unicast peer.
+pub const PEER_TARGET: &str = "peer";
+/// `SendReport::error` when the OS gave no code.
+const UNKNOWN_SEND_ERROR: i32 = -1;
 
 fn drain_socket(socket: &UdpSocket) -> Vec<(IpAddr, Vec<u8>)> {
     let mut buf = vec![0u8; RECV_BUF_BYTES];
@@ -428,7 +610,7 @@ pub fn demo_neighbors(now_ms: u64) -> Neighbors {
             None,
         ),
     ];
-    Neighbors { list }
+    Neighbors { list, stats: LanStats::default() }
 }
 
 #[cfg(test)]
@@ -475,7 +657,11 @@ mod tests {
     }
 
     fn me() -> SelfId {
-        SelfId { nick: "Tui".to_string(), ips: vec![lan_ip(200)] }
+        SelfId { nick: "Tui".to_string(), ips: vec![lan_ip(200)], ..SelfId::default() }
+    }
+
+    fn rejects_of(table: &Neighbors, reason: Reject) -> u32 {
+        table.stats().rejects[reason.index()]
     }
 
     fn line_with(field: usize, value: &str) -> Vec<u8> {
@@ -617,8 +803,8 @@ mod tests {
     #[test]
     fn own_packet_is_recognized_by_a_nick_with_bidi_controls() {
         let mut table = Neighbors::default();
-        let bidi_me = SelfId { nick: "\u{202E}Tui".to_string(), ips: Vec::new() };
-        assert_eq!(table.accept(lan_ip(7), &with_nick(&bidi_me.nick, 1), ROOM, &bidi_me, 0), Err(Reject::OwnPacket));
+        let bidi_me = SelfId { nick: "\u{202E}Tui".to_string(), ips: Vec::new(), ..SelfId::default() };
+        assert_eq!(table.accept(lan_ip(7), &with_nick(&bidi_me.nick, 1), ROOM, &bidi_me, 0), Err(Reject::SameNick));
         assert!(table.is_empty());
     }
 
@@ -634,7 +820,7 @@ mod tests {
 
     #[test]
     fn rejects_unknown_names() {
-        let cases = [(7, "angry"), (7, "Happy"), (8, "hat"), (8, ""), (9, "apple"), (10, "tree"), (10, "sprout\n")];
+        let cases = [(7, "angry"), (7, "Happy"), (8, "hat"), (8, ""), (9, "durian"), (10, "tree"), (10, "sprout\n")];
         for (field, value) in cases {
             assert_eq!(decode(&line_with(field, value), ROOM), Err(Reject::BadEnum), "field {field} = {value:?}");
         }
@@ -665,13 +851,13 @@ mod tests {
     }
 
     #[test]
-    fn accept_ignores_own_packets_by_nick_and_by_ip() {
+    fn accept_ignores_own_packets_by_ip_and_same_nicknames_from_other_machines() {
         let mut table = Neighbors::default();
-        assert_eq!(table.accept(lan_ip(5), &with_nick("Tui", 1), ROOM, &me(), 0), Err(Reject::OwnPacket));
+        assert_eq!(table.accept(lan_ip(5), &with_nick("Tui", 1), ROOM, &me(), 0), Err(Reject::SameNick));
         assert_eq!(table.accept(lan_ip(200), &with_nick("Khác", 1), ROOM, &me(), 0), Err(Reject::OwnPacket));
-        let decomposed_me = SelfId { nick: "Thảo".to_string(), ips: Vec::new() };
+        let decomposed_me = SelfId { nick: "Thảo".to_string(), ips: Vec::new(), ..SelfId::default() };
         let decomposed_line = line_with(3, &"Thảo".nfd().collect::<String>());
-        assert_eq!(table.accept(lan_ip(6), &decomposed_line, ROOM, &decomposed_me, 0), Err(Reject::OwnPacket));
+        assert_eq!(table.accept(lan_ip(6), &decomposed_line, ROOM, &decomposed_me, 0), Err(Reject::SameNick));
         assert!(table.is_empty());
         assert_eq!(table.accept(lan_ip(5), &with_nick("An", 1), ROOM, &me(), 0), Ok(()));
         assert_eq!(table.len(), 1);
@@ -873,11 +1059,123 @@ mod tests {
     }
 
     #[test]
-    fn route_probe_reports_the_source_address_without_sending() {
-        let (receiver, _sender, to) = loopback_pair();
-        let target = SocketAddrV4::new(Ipv4Addr::LOCALHOST, to.port());
-        assert_eq!(route_source(Ipv4Addr::LOCALHOST, target), Some(IpAddr::V4(Ipv4Addr::LOCALHOST)));
-        receiver.set_nonblocking(true).expect("non-blocking");
-        assert!(drain_socket(&receiver).is_empty(), "connect must not send a datagram");
+    fn labels_are_unique_and_the_split_between_own_and_same_nick_is_counted() {
+        let mut labels: Vec<&str> = Reject::ALL.iter().map(|r| r.label()).collect();
+        labels.sort_unstable();
+        labels.dedup();
+        assert_eq!(labels.len(), Reject::COUNT);
+        assert_eq!((Reject::PublicSource.label(), Reject::SameNick.label(), Reject::RateLimited.label()), ("non_lan", "same_nick", "rate"));
+    }
+
+    #[test]
+    fn every_verdict_is_counted_and_rejected_sources_are_listed() {
+        let mut table = Neighbors::default();
+        let public: IpAddr = "8.8.8.8".parse().expect("literal");
+        let cases = [
+            (lan_ip(5), with_nick("An", 1), ROOM, Ok(())),
+            (lan_ip(5), with_nick("An", 2), ROOM, Err(Reject::RateLimited)),
+            (lan_ip(6), with_nick("Bình", 1), "khác", Err(Reject::WrongRoom)),
+            (lan_ip(7), with_nick("Tui", 1), ROOM, Err(Reject::SameNick)),
+            (lan_ip(200), with_nick("Gì đó", 1), ROOM, Err(Reject::OwnPacket)),
+            (public, with_nick("Ai", 1), ROOM, Err(Reject::PublicSource)),
+            (lan_ip(8), b"GIOT|9".to_vec(), ROOM, Err(Reject::BadVersion)),
+            (lan_ip(9), b"hello".to_vec(), ROOM, Err(Reject::BadMagic)),
+        ];
+        for (src, bytes, room, expected) in &cases {
+            assert_eq!(table.accept(*src, bytes, room, &me(), 0), *expected);
+        }
+        let stats = table.stats();
+        assert_eq!((stats.datagrams, stats.accepted), (8, 1));
+        for reason in [Reject::RateLimited, Reject::WrongRoom, Reject::SameNick, Reject::OwnPacket, Reject::PublicSource, Reject::BadVersion, Reject::BadMagic] {
+            assert_eq!(rejects_of(&table, reason), 1, "{reason:?}");
+        }
+        assert_eq!(stats.rejects.iter().sum::<u32>(), 7);
+        let listed: Vec<Reject> = stats.recent.iter().map(|r| r.reason).collect();
+        assert_eq!(listed, [Reject::WrongRoom, Reject::SameNick, Reject::PublicSource, Reject::BadVersion, Reject::BadMagic], "own packets and rate limits are counted, not listed");
+        assert_eq!(stats.neighbors_max, 1);
+    }
+
+    #[test]
+    fn the_recent_ring_keeps_eight_and_merges_repeats() {
+        let mut table = Neighbors::default();
+        for i in 0..12u8 {
+            table.accept(lan_ip(i + 20), b"nope", ROOM, &me(), 0).expect_err("bad magic");
+        }
+        table.accept(lan_ip(31), b"nope", ROOM, &me(), 0).expect_err("bad magic");
+        let recent = &table.stats().recent;
+        assert_eq!((recent.len(), recent.last().map(|r| (r.src, r.count))), (LAN_RECENT_REJECTS, Some((lan_ip(31), 2))));
+        table.clear();
+        assert!(table.stats().recent.is_empty() && table.stats().datagrams == 13);
+        assert_eq!(table.take_stats().datagrams, 13);
+        assert_eq!(table.stats().datagrams, 0);
+    }
+
+    #[test]
+    fn carrier_grade_and_link_local_sources_pass_and_public_ones_do_not() {
+        for ip in ["100.64.0.1", "100.127.255.254", "169.254.12.7", "10.1.2.3", "192.168.0.9"] {
+            assert!(is_lan_source(ip.parse().expect("literal"), &[]), "{ip}");
+        }
+        for ip in ["100.63.255.255", "100.128.0.1", "8.8.8.8", "127.0.0.1", "0.0.0.0", "224.0.0.1", "255.255.255.255", "169.253.1.1"] {
+            assert!(!is_lan_source(ip.parse().expect("literal"), &[]), "{ip}");
+        }
+        assert!(!is_lan_source(IpAddr::V6(Ipv6Addr::LOCALHOST), &[]));
+        let nets = [(Ipv4Addr::new(203, 0, 113, 7), 24)];
+        assert!(is_lan_source("203.0.113.200".parse().expect("literal"), &nets), "inside an own adapter subnet");
+        assert!(!is_lan_source("203.0.114.1".parse().expect("literal"), &nets));
+        assert!(!is_lan_source("203.0.113.255".parse().expect("literal"), &[(Ipv4Addr::new(203, 0, 113, 7), 0)]), "a /0 net never widens acceptance");
+        let mut table = Neighbors::default();
+        let cgnat = SelfId { nets: vec![(Ipv4Addr::new(203, 0, 113, 7), 24)], ..me() };
+        assert_eq!(table.accept("100.64.1.9".parse().expect("literal"), &with_nick("An", 1), ROOM, &me(), 0), Ok(()));
+        assert_eq!(table.accept("203.0.113.9".parse().expect("literal"), &with_nick("Bình", 1), ROOM, &cgnat, 0), Ok(()));
+    }
+
+    #[test]
+    fn two_sources_with_one_nickname_are_one_neighbor() {
+        let mut table = Neighbors::default();
+        table.accept(lan_ip(5), &with_nick("An", 3), ROOM, &me(), 0).expect("valid");
+        assert_eq!(table.accept(lan_ip(6), &with_nick("An", 3), ROOM, &me(), 5_000), Err(Reject::RateLimited), "the same coworker on a second adapter");
+        table.accept(lan_ip(6), &with_nick("An", 4), ROOM, &me(), 60_000).expect("valid");
+        assert_eq!((table.len(), table.room_total(0), table.sorted_by_nick()[0].ip), (1, 4, lan_ip(6)));
+    }
+
+    #[test]
+    fn peers_are_valid_lan_literals_deduplicated_and_capped() {
+        let raw: Vec<String> = ["10.0.0.5", " 10.0.0.5 ", "192.168.1.7", "8.8.8.8", "not an ip", "::1", "127.0.0.1", "100.64.0.2", "169.254.1.1"].map(String::from).to_vec();
+        assert_eq!(parse_peers(&raw), ["10.0.0.5", "192.168.1.7", "100.64.0.2", "169.254.1.1"].map(|s| s.parse::<Ipv4Addr>().expect("literal")));
+        let many: Vec<String> = (1..=20).map(|i| format!("10.0.0.{i}")).collect();
+        assert_eq!(parse_peers(&many).len(), LAN_PEERS_MAX);
+        assert!(parse_peers(&[]).is_empty());
+    }
+
+    #[test]
+    fn the_directed_broadcast_of_an_adapter_follows_its_prefix() {
+        let net = |ip: [u8; 4], prefix| Adapter::new("x".into(), 1, Ipv4Addr::from(ip), prefix);
+        assert_eq!(net([10, 20, 3, 15], 24).broadcast, Ipv4Addr::new(10, 20, 3, 255));
+        assert_eq!(net([172, 28, 80, 1], 20).broadcast, Ipv4Addr::new(172, 28, 95, 255));
+        assert_eq!(net([10, 0, 0, 5], 30).broadcast, Ipv4Addr::new(10, 0, 0, 7));
+        assert_eq!(net([192, 168, 1, 9], 16).broadcast, Ipv4Addr::new(192, 168, 255, 255));
+        assert_eq!(net([192, 168, 1, 9], 0).broadcast, Ipv4Addr::BROADCAST);
+        assert_eq!(net([192, 168, 1, 9], 24).net(), (Ipv4Addr::new(192, 168, 1, 9), 24));
+    }
+
+    #[test]
+    fn send_all_reaches_the_adapter_broadcast_and_each_peer_and_reports_each() {
+        let first = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).expect("bind first receiver");
+        let port = first.local_addr().expect("address").port();
+        let Ok(second) = UdpSocket::bind((Ipv4Addr::new(127, 0, 0, 2), port)) else { return };
+        for receiver in [&first, &second] {
+            receiver.set_read_timeout(Some(Duration::from_millis(500))).expect("read timeout");
+        }
+        let link = LanLink { socket: UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).expect("bind sender"), port };
+        let adapters = [Adapter::new("loop".into(), 1, Ipv4Addr::LOCALHOST, 32)];
+        let reports = link.send_all("GIOT|test", &adapters, &[Ipv4Addr::new(127, 0, 0, 2)]);
+        assert_eq!(reports, [SendReport { target: "loop".into(), error: None }, SendReport { target: PEER_TARGET.into(), error: None }]);
+        for receiver in [&first, &second] {
+            let mut buf = [0u8; 64];
+            let (len, _) = receiver.recv_from(&mut buf).expect("datagram arrives");
+            assert_eq!(&buf[..len], b"GIOT|test");
+        }
+        let fallback = link.send_all("GIOT|test", &[], &[]);
+        assert_eq!(fallback.iter().map(|r| r.target.as_str()).collect::<Vec<_>>(), [LIMITED_BROADCAST_TARGET]);
     }
 }

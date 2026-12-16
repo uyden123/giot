@@ -5,7 +5,8 @@ mod common;
 
 use giot::character::CharacterId;
 use giot::dialogue::Ctx;
-use giot::scene::{Advance, Scene, SceneAction};
+use giot::easter::EasterEgg;
+use giot::scene::{Advance, ChoiceEffect, Scene, SceneAction, GAME_INVITE_SCENE};
 use giot::tuning::{ANNIVERSARIES, MAY_ME_FIRST_CHAPTER};
 
 #[test]
@@ -30,6 +31,34 @@ fn quiz_is_structurally_valid() {
 fn every_started_scene_exists() {
     let missing = common::scenes().missing_required(&common::story());
     assert!(missing.is_empty(), "missing scenes: {missing:?}");
+}
+
+/// The 0.2.0 scenes: the game invitation and one scene per easter egg.
+#[test]
+fn every_new_scene_exists_and_is_short() {
+    let scenes = common::scenes();
+    let missing = scenes.missing_new();
+    assert!(missing.is_empty(), "missing scenes: {missing:?}");
+    let mut errs = Vec::new();
+    for egg in EasterEgg::ALL {
+        let Some(sc) = scenes.get(&egg.scene_id()) else { continue };
+        if !(1..=4).contains(&bubbles(sc)) {
+            errs.push(format!("{}: {} bubbles, eggs have 1-4", sc.id, bubbles(sc)));
+        }
+        if sc.advance != Advance::Timed {
+            errs.push(format!("{}: eggs advance on a timer", sc.id));
+        }
+        if gifts(sc) != 0 || sc.cast.contains(&CharacterId::MayMe) {
+            errs.push(format!("{}: no gift and no Mây Mẹ in an egg", sc.id));
+        }
+    }
+    if let Some(sc) = scenes.get(GAME_INVITE_SCENE) {
+        let labels: Vec<(&str, Option<&ChoiceEffect>)> = sc.steps.iter().flat_map(|st| st.choices.iter().map(|c| (c.label.as_str(), c.effect.as_ref()))).collect();
+        if !labels.contains(&("Chơi!", Some(&ChoiceEffect::PlayGame))) || !labels.iter().any(|(l, _)| *l == "Để sau") {
+            errs.push(format!("{GAME_INVITE_SCENE}: needs [Chơi!] with the play_game effect and [Để sau]: {labels:?}"));
+        }
+    }
+    assert!(errs.is_empty(), "{}", errs.join("\n"));
 }
 
 /// Every ctx-drawn step has at least one line for its speaker (any level, any filters).
@@ -86,6 +115,7 @@ fn chapters_and_gifts_follow_the_data() {
     for sc in scenes.scenes.iter().filter(|sc| gifts(sc) > 0 && !gift_owners.contains(&sc.id.as_str())) {
         errs.push(format!("{}: only chapter and anniversary scenes give gifts", sc.id));
     }
+    errs.extend(story.validate_cast(&scenes));
     assert!(errs.is_empty(), "{}", errs.join("\n"));
 }
 
@@ -114,6 +144,13 @@ fn scenes_and_quiz_do_not_name_story_facts() {
 fn quiz_has_enough_questions() {
     let n = common::quiz().questions.len();
     assert!(n >= 15, "{n} questions < 15");
+}
+
+/// `QuizRun` plays five questions per game and the reminder quiz keeps drawing from the same pool.
+#[test]
+fn quiz_has_the_extra_questions() {
+    let n = common::quiz().questions.len();
+    assert!(n >= 30, "{n} questions < 30");
 }
 
 #[test]
@@ -156,12 +193,14 @@ fn every_anniversary_has_a_solo_scene_without_may_me() {
     assert!(errs.is_empty(), "{}", errs.join("\n"));
 }
 
-/// Every scene that can put Mây Mẹ on screen: her chapter and the anniversaries with her; nothing else casts her.
+/// Every scene that can put Mây Mẹ on screen: her chapter, the later chapters that bring her back and the anniversaries with her; nothing else casts her.
+const MAY_ME_CHAPTERS: [u8; 4] = [15, 21, 22, 24];
+
 #[test]
-fn may_me_is_cast_only_in_her_chapter_and_the_anniversaries_with_her() {
+fn may_me_is_cast_only_in_her_chapters_and_the_anniversaries_with_her() {
     let story = common::story();
-    let her_chapter = story.chapter(MAY_ME_FIRST_CHAPTER).expect("the chapter that introduces her").scene.as_str();
-    let allowed: Vec<&str> = std::iter::once(her_chapter).chain(ANNIVERSARIES.iter().map(|a| a.scene)).collect();
+    let chapter_scene = |id: u8| story.chapter(id).expect("a chapter that casts her").scene.as_str();
+    let allowed: Vec<&str> = std::iter::once(chapter_scene(MAY_ME_FIRST_CHAPTER)).chain(MAY_ME_CHAPTERS.map(chapter_scene)).chain(ANNIVERSARIES.iter().map(|a| a.scene)).collect();
     let scenes = common::scenes();
     let mut casting: Vec<&str> = scenes.scenes.iter().filter(|sc| sc.cast.contains(&CharacterId::MayMe)).map(|sc| sc.id.as_str()).collect();
     casting.sort_unstable();

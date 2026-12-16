@@ -1,33 +1,42 @@
 //! Shell-side application: startup sequence, the thread-local `APP` + event queue with the reentrancy-safe drain, effect execution, the deferred modal list, the shell-owned LAN socket, and the message loop.
 //! Reentrancy contract: docs/arch/architecture.md § Reentrancy rules (APP, QUEUE, DEFERRED, IN_MODAL).
 
+mod handle;
+mod lan_state;
+
 use crate::autostart;
-use crate::character::{self, giot::GiotCharacter};
 use crate::config::Config;
 use crate::demo::{self, DemoMode};
 use crate::dialogue;
 use crate::event::{AppEvent, MenuCmd, TimerId};
 use crate::frame::{Effect, FrameInput, LanInbox, LayerId, MonitorInfo, MouseEvent, SoundId, TrackedWindow};
-use crate::geom::RectI;
-use crate::lan::LanLink;
+use crate::geom::{PointF, RectI};
+use crate::lan::{self, LanLink};
+use crate::lan_diag::{self, ClosedWhy};
+use handle::Handle;
+use lan_state::{os_error_code, LanState};
 use crate::log;
 use crate::memory::{LoadOutcome, Memory};
 use crate::overlay::LayerWindow;
 use crate::paths::Paths;
 use crate::render::text::Fonts;
 use crate::scheduler::{self, TickInput, TimerPlan};
+use crate::settings::SettingValue;
+use crate::smooth::DtSmoother;
 use crate::sound;
 use crate::stage::{LayerHost, LayerStack, LayerSurface};
 use crate::time::{Clock, LocalDateTime};
 use crate::tray::{self, MenuModel, Tray};
-use crate::tuning::{ANIM_INTERVAL_MS, FRAME_DT_MAX_S, TICK_INTERVAL_MS};
+use crate::tuning::{anim_interval_ms, FRAME_DT_MAX_S, TICK_INTERVAL_MS};
 use crate::win::app_window::{self, AppWindow, TRAY_CALLBACK};
-use crate::win::{self, single_instance, sysinfo, SystemClock};
+use crate::update::{self, Version};
+use crate::win::{self, adapters, firewall, http, install, power, single_instance, sysinfo, SystemClock};
 use crate::world::World;
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use windows::Win32::Foundation::HWND;
+use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONINFORMATION, MB_OK, MB_SETFOREGROUND};
 
 /// Longest one-shot Wake (§ Timers); the world re-plans when it fires.
 const WAKE_MAX_MS: u64 = 6 * 60 * 60 * 1000;
@@ -46,11 +55,20 @@ const MSG_SAVE_FAILED: &str = "Tui hông lưu được trí nhớ, lát nữa tu
 const MSG_LAN_FAILED: &str = "Tui hông mở được kết nối LAN, hôm nay tui chơi một mình nha.";
 const MSG_AUTOSTART_FAILED: &str = "Tui hông đổi được chế độ khởi động cùng Windows.";
 const MSG_OPEN_CONFIG_FAILED: &str = "Tui hông mở được file cấu hình.";
+const MSG_SETTINGS_FAILED: &str = "Tui hông lưu được cài đặt vào file cấu hình, bản cũ vẫn nguyên nha.";
+const LAN_DIAG_TITLE: &str = "Giọt: kiểm tra LAN";
+/// The fullscreen probe is read at most this often.
+const FULLSCREEN_POLL_MS: u64 = 1_000;
+/// A restarted exe waits this long, in steps, for the old one to give up the single-instance mutex.
+const UPDATED_WAIT_STEPS: u32 = 50;
+const UPDATED_WAIT_STEP_MS: u64 = 100;
 
 /// Modal work that may pump messages, run only with no APP borrow held (§ Reentrancy rules 6).
 enum Deferred {
     TrayMenu { model: MenuModel, x: i32, y: i32 },
     OpenConfig(PathBuf),
+    /// The LAN diagnostics text, shown in a message box (Ctrl+C copies it).
+    LanDiag(String),
 }
 
 thread_local! {
@@ -66,14 +84,16 @@ pub fn run() {
     win::mono_ms();
     win::init_dpi_awareness();
     win::init_com();
-    let args: Vec<String> = std::env::args_os().skip(1).map(|a| a.to_string_lossy().into_owned()).collect();
+    let mut args: Vec<String> = std::env::args_os().skip(1).map(|a| a.to_string_lossy().into_owned()).collect();
+    let updated = args.iter().any(|a| a == update::UPDATED_FLAG);
+    args.retain(|a| a != update::UPDATED_FLAG);
     let (demo, usage) = match demo::parse_args(&args) {
         Ok(mode) => (mode, None),
         Err(message) => (demo::fallback(&args), Some(message)),
     };
     let _instance = match demo {
         Some(_) => None,
-        None => match single_instance::acquire() {
+        None => match acquire_instance(updated) {
             Some(guard) => Some(guard),
             None => {
                 app_window::summon_running_instance();
@@ -81,7 +101,12 @@ pub fn run() {
             }
         },
     };
-    let Some(app) = start(demo, usage) else { return };
+    if demo.is_none() {
+        if let Some(dir) = win::exe_path().and_then(|exe| exe.parent().map(Path::to_path_buf)) {
+            install::clean_old(&dir);
+        }
+    }
+    let Some(app) = start(demo, usage, updated) else { return };
     APP.with(|cell| cell.replace(Some(app)));
     pump();
     with_app(App::finish_startup);
@@ -92,10 +117,24 @@ pub fn run() {
     drop(app);
 }
 
+/// The single-instance mutex; the exe an update just started waits a few seconds for the old one to let go of it (there is no message loop yet to block).
+fn acquire_instance(updated: bool) -> Option<single_instance::InstanceGuard> {
+    for _ in 0..if updated { UPDATED_WAIT_STEPS } else { 1 } {
+        if let Some(guard) = single_instance::acquire() {
+            return Some(guard);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(UPDATED_WAIT_STEP_MS));
+    }
+    None
+}
+
 /// Everything up to the installed `App`; `None` only when the app window cannot be created.
-fn start(demo: Option<DemoMode>, usage: Option<String>) -> Option<App> {
+fn start(demo: Option<DemoMode>, usage: Option<String>, updated: bool) -> Option<App> {
     let is_demo = demo.is_some();
     let mut notices: Vec<String> = usage.iter().cloned().collect();
+    if updated {
+        notices.push(format!("Giọt vừa cập nhật lên phiên bản {} rồi nha.", env!("CARGO_PKG_VERSION")));
+    }
     let paths = match Paths::resolve() {
         Some(p) if is_demo => p.dir.is_dir().then_some(p),
         Some(p) => match p.ensure_dir() {
@@ -153,6 +192,7 @@ fn start(demo: Option<DemoMode>, usage: Option<String>) -> Option<App> {
         demo: is_demo,
         locked: false,
         armed: Armed::default(),
+        anim_period_ms: 0,
         last_frame_ms: 0,
         mouse: Vec::new(),
         lan: None,
@@ -163,6 +203,11 @@ fn start(demo: Option<DemoMode>, usage: Option<String>) -> Option<App> {
         last_layer_error: None,
         skin_ready: false,
         notices,
+        dt: DtSmoother::default(),
+        handle: Handle::default(),
+        panel_focus_pending: false,
+        fullscreen: (0, false),
+        lan_state: LanState::default(),
     })
 }
 
@@ -240,6 +285,11 @@ fn run_modal(item: Deferred) -> Option<MenuCmd> {
                 log::error(&e);
                 with_app(|app| app.tray.balloon(BALLOON_TITLE, MSG_OPEN_CONFIG_FAILED));
             }
+            None
+        }
+        Deferred::LanDiag(text) => {
+            let (title, body) = (win::wide(LAN_DIAG_TITLE), win::wide(&text));
+            unsafe { MessageBoxW(app_hwnd(), windows::core::PCWSTR(body.as_ptr()), windows::core::PCWSTR(title.as_ptr()), MB_OK | MB_ICONINFORMATION | MB_SETFOREGROUND) };
             None
         }
     }
@@ -337,6 +387,11 @@ trait Shell {
     fn lan_open(&mut self, port: u16);
     fn lan_close(&mut self);
     fn lan_send(&mut self, line: &str);
+    fn defer_lan_diag(&mut self);
+    fn panel_focus(&mut self, on: bool);
+    fn save_settings(&mut self, edits: Vec<(usize, SettingValue)>);
+    fn update_check(&mut self);
+    fn update_install(&mut self);
     fn quit(&mut self);
 }
 
@@ -362,6 +417,14 @@ fn execute(effects: Vec<Effect>, policy: Policy, shell: &mut impl Shell) {
             Effect::LanClose => shell.lan_close(),
             Effect::LanSend(line) if !policy.demo => shell.lan_send(&line),
             Effect::LanSend(_) => {}
+            Effect::ShowLanDiag if !policy.in_modal => shell.defer_lan_diag(),
+            Effect::ShowLanDiag => {}
+            Effect::PanelFocus(on) => shell.panel_focus(on),
+            Effect::SaveSettings(edits) if !policy.demo => shell.save_settings(edits),
+            Effect::SaveSettings(_) => {}
+            Effect::UpdateCheck if !policy.demo => shell.update_check(),
+            Effect::UpdateInstall if !policy.demo => shell.update_install(),
+            Effect::UpdateCheck | Effect::UpdateInstall => {}
             Effect::Quit => shell.quit(),
         }
     }
@@ -434,6 +497,8 @@ struct App {
     can_save: bool,
     locked: bool,
     armed: Armed,
+    /// Period the Anim timer runs at.
+    anim_period_ms: u32,
     last_frame_ms: u64,
     mouse: Vec<MouseEvent>,
     /// The open socket and its port.
@@ -448,6 +513,15 @@ struct App {
     skin_ready: bool,
     /// Startup problems, shown once the tray exists.
     notices: Vec<String>,
+    /// Frame `dt` with the timer's jitter smoothed out (§ Smooth motion).
+    dt: DtSmoother,
+    /// The docked panel handle; the one window kept while everything else is released.
+    handle: Handle,
+    /// The panel opened and its window is not up yet: it gets the foreground right after its first present.
+    panel_focus_pending: bool,
+    /// `(mono ms, value)` of the last fullscreen probe, read at most once a second.
+    fullscreen: (u64, bool),
+    lan_state: LanState,
 }
 
 impl App {
@@ -458,6 +532,7 @@ impl App {
         }
         self.clock_jump();
         self.sync_frames();
+        self.sync_handle();
         win::trim_working_set();
     }
 
@@ -468,6 +543,7 @@ impl App {
         self.now = SystemClock.now();
         match ev {
             AppEvent::Timer(id) => self.on_timer(id),
+            AppEvent::Mouse(m) if m.layer == LayerId::Panel && !self.world.panel_open() => self.handle_mouse(m),
             AppEvent::Mouse(m) => self.buffer_mouse(m),
             AppEvent::Tray(t) => {
                 let fx = self.world.on_tray(t, self.now, win::mono_ms());
@@ -495,11 +571,76 @@ impl App {
             AppEvent::DisplayChanged => {
                 self.monitors = sysinfo::monitors();
                 self.update_tray();
+                self.handle.drop_window();
             }
             AppEvent::EndSession { ending: true } => self.end_session(),
             AppEvent::EndSession { ending: false } => {}
+            AppEvent::Key(key) => self.world.on_key(key),
+            AppEvent::PanelFocusLost => self.world.on_panel_focus_lost(),
+            AppEvent::UpdateStep => self.on_update_steps(),
         }
         self.sync_frames();
+        self.sync_handle();
+    }
+
+    /// The update thread left steps in its mailbox: each becomes the status the panel and tray show.
+    fn on_update_steps(&mut self) {
+        for step in http::take_steps() {
+            let fx = self.world.on_update_step(http::status_after(&step), self.now);
+            self.run(fx);
+        }
+    }
+
+    /// The primary monitor: the one that holds the screen origin, else the first.
+    fn primary_monitor(&self) -> Option<MonitorInfo> {
+        self.monitors.iter().find(|m| m.rect.contains(PointF::default())).or(self.monitors.first()).copied()
+    }
+
+    /// Fullscreen or presenting app, read at most once a second.
+    fn fullscreen_now(&mut self) -> bool {
+        let now = win::mono_ms();
+        if now.saturating_sub(self.fullscreen.0) >= FULLSCREEN_POLL_MS || self.fullscreen.0 == 0 {
+            self.fullscreen = (now.max(1), sysinfo::notifications_busy());
+        }
+        self.fullscreen.1
+    }
+
+    /// Shows, moves or hides the docked handle: on with `[ui] handle`, off while the panel is open, an app is fullscreen or the config says no.
+    fn sync_handle(&mut self) {
+        if !self.world.config().ui.handle || self.demo {
+            self.handle.drop_window();
+            return;
+        }
+        let wanted = match self.primary_monitor() {
+            Some(m) if !self.world.panel_open() && !self.fullscreen_now() => {
+                let scale = m.scale(1.0);
+                Some((crate::panel::handle_rect(m.work, m.taskbar, scale), scale))
+            }
+            _ => None,
+        };
+        self.handle.sync(wanted);
+    }
+
+    /// A mouse event on the handle (the panel is closed): hover repaints it, a click opens the panel.
+    fn handle_mouse(&mut self, m: MouseEvent) {
+        use crate::frame::MouseKind;
+        match m.kind {
+            MouseKind::Move => {
+                if self.handle.set_hover(true) {
+                    self.sync_handle();
+                }
+            }
+            MouseKind::Leave => {
+                if self.handle.set_hover(false) {
+                    self.sync_handle();
+                }
+            }
+            MouseKind::LeftDown => {
+                let fx = self.world.on_menu(MenuCmd::OpenPanel(0), self.now, win::mono_ms());
+                self.run(fx);
+            }
+            _ => {}
+        }
     }
 
     fn on_timer(&mut self, id: TimerId) {
@@ -524,7 +665,12 @@ impl App {
             self.lan_open(port);
         }
         let inbox = match &self.lan {
-            Some((_, link)) => LanInbox { datagrams: link.drain(), own_ips: link.local_ips() },
+            Some((_, link)) => {
+                self.lan_state.refresh(adapters::enumerate());
+                let datagrams = link.drain();
+                self.lan_state.heard(&datagrams);
+                LanInbox { datagrams, own_ips: self.lan_state.own_ips(), nets: self.lan_state.nets() }
+            }
             None => LanInbox::default(),
         };
         let input = TickInput {
@@ -533,9 +679,27 @@ impl App {
             locked: self.locked,
             busy: sysinfo::notifications_busy(),
             showing: self.world.wants_frames(),
+            machine: power::probe(self.monitors.len()),
         };
         let fx = self.world.on_tick(&input, win::mono_ms(), &inbox);
         self.run(fx);
+        self.lan_silence();
+        self.sync_handle();
+    }
+
+    /// The silence rules of the open socket: a log line, and at most the balloons they allow.
+    fn lan_silence(&mut self) {
+        if !self.lan_state.is_open() {
+            return;
+        }
+        let (neighbors, _) = self.world.lan_snapshot();
+        let (log_line, balloon) = self.lan_state.silence(win::mono_ms(), self.now.date, neighbors);
+        if let Some(line) = log_line {
+            log::info(&line);
+        }
+        if let Some(balloon) = balloon {
+            self.tray.balloon(BALLOON_TITLE, balloon.text);
+        }
     }
 
     /// § Frame contract steps 1-4.
@@ -548,8 +712,9 @@ impl App {
         let input = FrameInput {
             now: self.now,
             mono_ms,
-            dt: frame_dt(self.last_frame_ms, mono_ms),
+            dt: self.dt.step(frame_dt(self.last_frame_ms, mono_ms)),
             cursor: sysinfo::cursor_pos(),
+            double_click_ms: sysinfo::double_click_ms(),
             left_down: sysinfo::left_button_down(),
             mouse: std::mem::take(&mut self.mouse),
             monitors: self.monitors.clone(),
@@ -557,12 +722,16 @@ impl App {
             windows: request.windows.then(sysinfo::enum_windows),
             tracked: request.track.map(|key| TrackedWindow { key, info: sysinfo::window_info(key) }),
             app: request.app.then(|| sysinfo::foreground_exe_name().and_then(|exe| dialogue::app_category(&exe))).flatten(),
+            fullscreen: self.fullscreen_now(),
         };
         self.last_frame_ms = mono_ms;
         let out = self.world.on_frame(&input, &mut self.fonts);
         let errors = self.layers.present(&mut self.host, &out.layers, |id, pm| self.world.render(id, pm, &mut self.fonts));
         for e in errors {
             self.log_layer_error(e);
+        }
+        if self.panel_focus_pending && self.layers.focus(LayerId::Panel) {
+            self.panel_focus_pending = false;
         }
         self.run(out.effects);
     }
@@ -573,10 +742,17 @@ impl App {
             return;
         }
         let wants = self.world.wants_frames();
+        let period = anim_interval_ms(self.world.anim_fps());
         if wants && !self.armed.anim {
-            if self.arm(TimerId::Anim, ANIM_INTERVAL_MS) {
+            if self.arm(TimerId::Anim, period) {
                 win::begin_fine_timer();
                 self.last_frame_ms = win::mono_ms();
+                self.anim_period_ms = period;
+            }
+        } else if wants && self.anim_period_ms != period {
+            // A config reload changed `fps`: SetTimer with the same id replaces the running timer.
+            if self.arm(TimerId::Anim, period) {
+                self.anim_period_ms = period;
             }
         } else if !wants && self.armed.anim {
             self.disarm(TimerId::Anim);
@@ -590,7 +766,7 @@ impl App {
     /// `character::load` reads files, so the shell calls it: before the first frame of a show and after a config reload.
     fn load_skin(&mut self) {
         let skins = self.paths.as_ref().map(|p| p.skins.as_path());
-        let giot = character::load(&self.world.config().character.skin, skins);
+        let giot = self.world.load_character(skins);
         self.world.set_character(giot);
         self.skin_ready = true;
     }
@@ -652,7 +828,8 @@ impl App {
 
     fn release_layers(&mut self) {
         if self.skin_ready {
-            self.world.set_character(Box::new(GiotCharacter::new()));
+            let art = self.world.code_drawn_character();
+            self.world.set_character(art);
             self.skin_ready = false;
         }
         self.layers.release_all(&mut self.host, &mut self.fonts);
@@ -707,7 +884,9 @@ impl Shell for App {
     }
 
     fn trim_memory(&mut self) {
-        self.release_layers();
+        if !self.world.wants_frames() {
+            self.release_layers();
+        }
     }
 
     fn defer_open_config(&mut self) {
@@ -726,6 +905,8 @@ impl Shell for App {
         self.skin_ready = false;
         self.run(fx);
         self.reschedule();
+        self.handle.drop_window();
+        self.sync_handle();
     }
 
     fn set_autostart(&mut self, on: bool) {
@@ -748,11 +929,17 @@ impl Shell for App {
         self.lan = None;
         match LanLink::open(port) {
             Ok(link) => {
+                self.lan_state.refresh(adapters::enumerate());
+                let verdict = win::exe_path().map_or(lan_diag::FirewallVerdict::Unknown(0), |exe| firewall::verdict(&exe, port));
+                let line = self.lan_state.opened(self.now.time, win::mono_ms(), port, verdict.clone());
+                log::info(&line);
+                log::info(&format!("LAN firewall verdict={verdict:?}"));
                 self.lan = Some((port, link));
                 self.lan_retry.cancel();
             }
             Err(e) => {
                 log::error(&e);
+                self.lan_state.bind_failed(port, os_error_code(&e));
                 if self.lan_retry.failed(port, win::mono_ms()) {
                     self.tray.balloon(BALLOON_TITLE, MSG_LAN_FAILED);
                 }
@@ -761,14 +948,77 @@ impl Shell for App {
     }
 
     fn lan_close(&mut self) {
-        self.lan = None;
+        if self.lan.take().is_some() {
+            let sent = self.lan_state.closed();
+            if let Some(stats) = self.world.take_lan_closed() {
+                log::info(&lan_diag::log_close(sent, &stats));
+            }
+        }
         self.lan_retry.cancel();
     }
 
     fn lan_send(&mut self, line: &str) {
-        if let Some((_, link)) = &self.lan {
-            if let Err(e) = link.send(line) {
-                log::error(&e);
+        let Some((_, link)) = &self.lan else { return };
+        let peers = lan::parse_peers(&self.world.config().lan.peers);
+        let reports = link.send_all(line, &self.lan_state.adapters(), &peers);
+        for message in self.lan_state.sent(&reports, self.now.time) {
+            log::error(&message);
+        }
+    }
+
+    fn defer_lan_diag(&mut self) {
+        let Some(exe) = win::exe_path() else { return };
+        let c = self.world.config();
+        let why_closed = if !c.lan.enabled {
+            ClosedWhy::Disabled
+        } else if c.lan.nickname.trim().is_empty() {
+            ClosedWhy::NoNickname
+        } else {
+            ClosedWhy::OutsideShift
+        };
+        let (port, peers) = (c.lan.port, lan::parse_peers(&c.lan.peers).len());
+        self.lan_state.refresh(adapters::enumerate());
+        self.lan_state.set_firewall(firewall::verdict(&exe, port));
+        let (neighbors, stats) = self.world.lan_snapshot();
+        let diag = self.lan_state.snapshot(why_closed, self.now.time, stats, neighbors, peers, exe.display().to_string());
+        DEFERRED.with(|d| d.borrow_mut().push_back(Deferred::LanDiag(lan_diag::render(&diag))));
+    }
+
+    fn panel_focus(&mut self, on: bool) {
+        self.panel_focus_pending = on;
+    }
+
+    /// The panel's edits go into config.toml in place (comments and order kept), then the file is read back like "Tải lại cấu hình".
+    fn save_settings(&mut self, edits: Vec<(usize, SettingValue)>) {
+        let Some(path) = self.paths.as_ref().map(|p| p.config.clone()) else { return };
+        let written = std::fs::read_to_string(&path).map_err(|e| e.to_string()).and_then(|text| crate::config_edit::apply(&text, &edits)).and_then(|text| {
+            let tmp = crate::paths::with_suffix(&path, ".tmp");
+            std::fs::write(&tmp, text).and_then(|()| std::fs::rename(&tmp, &path)).map_err(|e| e.to_string())
+        });
+        match written {
+            Ok(()) => self.reload_config(),
+            Err(e) => {
+                log::error(&format!("save settings: {e}"));
+                self.tray.balloon(BALLOON_TITLE, MSG_SETTINGS_FAILED);
+            }
+        }
+    }
+
+    fn update_check(&mut self) {
+        if let Some(current) = Version::parse(env!("CARGO_PKG_VERSION")) {
+            http::start(current, true);
+        }
+    }
+
+    /// The user confirmed in the panel: swap the exe and let the new one take over; a failure leaves everything as it was and says why.
+    fn update_install(&mut self) {
+        let Some(dir) = win::exe_path().and_then(|exe| exe.parent().map(Path::to_path_buf)) else { return };
+        match install::swap_and_restart(&dir) {
+            Ok(()) => self.end_session(),
+            Err(why) => {
+                log::error(&format!("update install: {why}"));
+                self.world.on_update_failed(why.clone());
+                self.tray.balloon(BALLOON_TITLE, &why);
             }
         }
     }
@@ -783,8 +1033,8 @@ impl Shell for App {
             self.disarm(id);
         }
         win::end_fine_timer();
-        self.lan = None;
-        self.lan_retry.cancel();
+        self.lan_close();
+        self.handle.drop_window();
         self.tray.remove();
         self.release_layers();
         app_window::post_quit();
@@ -924,6 +1174,11 @@ mod tests {
         LanOpen(u16),
         LanClose,
         LanSend(String),
+        LanDiag,
+        PanelFocus(bool),
+        SaveSettings(usize),
+        UpdateCheck,
+        UpdateInstall,
         Quit,
     }
 
@@ -970,6 +1225,21 @@ mod tests {
         fn lan_send(&mut self, line: &str) {
             self.0.push(Op::LanSend(line.to_string()));
         }
+        fn defer_lan_diag(&mut self) {
+            self.0.push(Op::LanDiag);
+        }
+        fn panel_focus(&mut self, on: bool) {
+            self.0.push(Op::PanelFocus(on));
+        }
+        fn save_settings(&mut self, edits: Vec<(usize, SettingValue)>) {
+            self.0.push(Op::SaveSettings(edits.len()));
+        }
+        fn update_check(&mut self) {
+            self.0.push(Op::UpdateCheck);
+        }
+        fn update_install(&mut self) {
+            self.0.push(Op::UpdateInstall);
+        }
         fn quit(&mut self) {
             self.0.push(Op::Quit);
         }
@@ -990,6 +1260,11 @@ mod tests {
             Effect::LanOpen { port: 47231 },
             Effect::LanSend("GIOT|1".into()),
             Effect::LanClose,
+            Effect::ShowLanDiag,
+            Effect::PanelFocus(true),
+            Effect::SaveSettings(vec![(0, SettingValue::Bool(true))]),
+            Effect::UpdateCheck,
+            Effect::UpdateInstall,
             Effect::Quit,
         ]
     }
@@ -1020,6 +1295,11 @@ mod tests {
                 Op::LanOpen(47231),
                 Op::LanSend("GIOT|1".into()),
                 Op::LanClose,
+                Op::LanDiag,
+                Op::PanelFocus(true),
+                Op::SaveSettings(1),
+                Op::UpdateCheck,
+                Op::UpdateInstall,
                 Op::Quit,
             ]
         );
@@ -1028,7 +1308,7 @@ mod tests {
     #[test]
     fn demo_never_saves_toggles_autostart_or_touches_the_network() {
         let ops = run_with(Policy { demo: true, ..LIVE });
-        for banned in [Op::Save, Op::Autostart(true), Op::LanOpen(47231), Op::LanSend("GIOT|1".into())] {
+        for banned in [Op::Save, Op::Autostart(true), Op::LanOpen(47231), Op::LanSend("GIOT|1".into()), Op::SaveSettings(1), Op::UpdateCheck, Op::UpdateInstall] {
             assert!(!ops.contains(&banned), "{banned:?} in demo");
         }
         assert!(ops.contains(&Op::Menu(-200, 5)) && ops.contains(&Op::Quit));
@@ -1044,7 +1324,7 @@ mod tests {
     #[test]
     fn a_menu_asked_for_inside_a_modal_loop_is_dropped() {
         let ops = run_with(Policy { in_modal: true, ..LIVE });
-        assert!(!ops.iter().any(|op| matches!(op, Op::Menu(..))));
+        assert!(!ops.iter().any(|op| matches!(op, Op::Menu(..) | Op::LanDiag)));
         assert!(ops.contains(&Op::OpenConfig), "open-config is deferred, never dropped");
     }
 }

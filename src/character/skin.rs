@@ -476,6 +476,7 @@ mod tests {
             scale: 1.0,
             talking: false,
             leaving: false,
+            alive: crate::alive::AliveFrame::NEUTRAL,
         }
     }
 

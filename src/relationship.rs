@@ -3,7 +3,8 @@
 
 use crate::time::Date;
 use crate::tuning::{
-    AFFECTION_CUP, AFFECTION_GOAL_DAY, AFFECTION_HIDE_WIN, AFFECTION_PET, AFFECTION_PET_DAILY_CAP, ANNIVERSARIES, LEVEL_THRESHOLDS,
+    AFFECTION_CUP, AFFECTION_GAME, AFFECTION_GAME_DAILY_CAP, AFFECTION_GOAL_DAY, AFFECTION_HIDE_WIN, AFFECTION_PET, AFFECTION_PET_DAILY_CAP, ANNIVERSARIES,
+    LEVEL_THRESHOLDS,
 };
 
 pub const MAX_LEVEL: u8 = 4;
@@ -24,16 +25,19 @@ pub enum AffectionSource {
     GoalDay,
     Pet,
     HideWin,
+    /// A finished minigame (not a quit); capped per day by `AFFECTION_GAME_DAILY_CAP`.
+    Game,
     /// Days since first meeting (7, 30, 100, 365).
     Anniversary(u32),
 }
 
-/// Points for one source; pets are capped per day (`pet_awarded_today` = pet points already given today).
-pub fn award(src: AffectionSource, pet_awarded_today: u32) -> u32 {
+/// Points for one source; pets and games are capped per day (`awarded_today` = points of that capped source already given today).
+pub fn award(src: AffectionSource, awarded_today: u32) -> u32 {
     match src {
         AffectionSource::Cup => AFFECTION_CUP,
         AffectionSource::GoalDay => AFFECTION_GOAL_DAY,
-        AffectionSource::Pet => AFFECTION_PET.min(AFFECTION_PET_DAILY_CAP.saturating_sub(pet_awarded_today)),
+        AffectionSource::Pet => AFFECTION_PET.min(AFFECTION_PET_DAILY_CAP.saturating_sub(awarded_today)),
+        AffectionSource::Game => AFFECTION_GAME.min(AFFECTION_GAME_DAILY_CAP.saturating_sub(awarded_today)),
         AffectionSource::HideWin => AFFECTION_HIDE_WIN,
         AffectionSource::Anniversary(days) => ANNIVERSARIES.iter().find(|a| a.days == days).map_or(0, |a| a.affection_bonus),
     }
@@ -100,6 +104,12 @@ mod tests {
         assert_eq!(level_for(u32::MAX), MAX_LEVEL);
         assert_eq!(next_threshold(0), Some(LEVEL_THRESHOLDS[1]));
         assert_eq!(next_threshold(LEVEL_THRESHOLDS[3]), None);
+    }
+
+    #[test]
+    fn game_award_is_capped_per_day() {
+        assert_eq!(award(AffectionSource::Game, 0), AFFECTION_GAME);
+        assert_eq!(award(AffectionSource::Game, AFFECTION_GAME_DAILY_CAP), 0);
     }
 
     #[test]

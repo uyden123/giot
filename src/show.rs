@@ -1,10 +1,17 @@
 //! A running show: actors, bubbles, scene runner, garden pot and postcard frame by frame; every domain change goes through `world::Core` (rules: architecture.md § Show/director/scene contract).
 
 mod actor;
+mod companion;
 mod flow;
+mod home;
 mod input;
+mod paper;
+mod perform;
 mod talk;
 
+pub(crate) use companion::Companion;
+
+use crate::achievement;
 use crate::activity::{self, ActivityKind};
 use crate::ambient::AmbientKind;
 use crate::bubble::BubbleStyle;
@@ -16,14 +23,21 @@ use crate::character::{visitor_tint, Character, CharacterId, Region};
 use crate::config::GardenCorner;
 use crate::demo::DemoMode;
 use crate::dialogue::{AppCategory, Ctx};
-use crate::director::{cast_scene, Opening, ReminderPlan, ShowRequest};
+use crate::easter::{Easter, EasterEgg};
+use crate::director::{cast_scene, side_index, CardKind, Opening, ReminderPlan, ShowRequest};
+use crate::machine::MachineEvent;
+use crate::performance::TrickKind;
 use crate::emotion::EmotionEvent;
 use crate::entrance::{self, Availability, EntranceEvent, EntranceId, GardenSpot, Phase, Reaction};
+use crate::events::{self, EventGate, EventKind};
 use crate::frame::{self, Edge, FrameInput, FrameOutput, FrameRequest, LayerId, LayerSpec, MonitorInfo, MouseKind, WindowInfo};
 use crate::garden;
+use crate::garden_play::{GardenEvent, GardenInput, GardenPlay};
 use crate::geom::{PointF, RectF};
 use crate::hide_seek::{self, HideOutcome, HideSeek, Peek};
 use crate::interaction::{Gesture, Interaction};
+use crate::minigame::session::GameSession;
+use crate::minigame::{Commentary, GameId, GameInput, GameSetup, Placement, PlayArea};
 use crate::physics::PhysicsEvent;
 use crate::platform;
 use crate::relationship::{unlocked, Feature};
@@ -36,7 +50,7 @@ use crate::scheduler::{self, RemindInfo};
 use crate::seasonal;
 use crate::story::DayMode;
 use crate::time::LocalDateTime;
-use crate::tuning::{ANNIVERSARIES, GARDEN_WATER_SHOW_MS, HIDE_SEEK_TIMEOUT_MS, SUMMON_IDLE_HIDE_MS};
+use crate::tuning::{ANNIVERSARIES, EVENT_MAX_MS, GARDEN_WATER_SHOW_MS, HIDE_SEEK_TIMEOUT_MS, SUMMON_IDLE_HIDE_MS};
 use crate::world::{Core, DrinkResult, LineExtra};
 use actor::{plain_params, Actor, Driver, Env, Motion, Mover, Style};
 use std::collections::VecDeque;
@@ -74,6 +88,13 @@ enum Kind {
     Scene,
     Water,
     Celebrate,
+    Game,
+    Invite,
+    Egg,
+    Card,
+    Perform,
+    Remark,
+    Machine,
     Demo(DemoMode),
 }
 
@@ -99,7 +120,15 @@ enum Task {
     Ice,
     Activity(ActivityKind),
     HideSeek,
+    Event(EventKind),
+    Game(GameId),
+    /// Giọt says one line (an announcement) and waits until it is read.
+    Line(Ctx),
     Idle(Ctx),
+    /// A paper card with its buttons (quests, sticker book, diary, a fun fact).
+    Paper(CardKind),
+    /// One trick from its first beat to the bow.
+    Perform(TrickKind),
 }
 
 struct Running {
@@ -130,6 +159,30 @@ struct Pot {
     replanted: bool,
     /// The ripe plant and growth stay drawn from the pick until the next `plant_seed`, though the garden was already harvested.
     picked: Option<(garden::PlantKind, f32)>,
+}
+
+/// A minigame on `LayerId::Game` while its session runs.
+struct GameRun {
+    session: GameSession,
+    rect: RectF,
+    last_line_ms: u64,
+    last_burst: Option<Particle>,
+}
+
+/// The balloon Giọt becomes under the mouse wheel.
+struct Puff {
+    amount: f32,
+    /// Notches of the current burst, popped at `WHEEL_POP_NOTCHES`.
+    burst: i32,
+    last_ms: u64,
+    said: bool,
+}
+
+/// A scene prop on the prop layer: which one and when its step began.
+#[derive(Clone, Copy, Debug)]
+struct ScenePropRun {
+    kind: crate::scene::ScenePropKind,
+    since_ms: u64,
 }
 
 struct Card {
@@ -164,9 +217,31 @@ pub struct Show {
     transient: Option<Talk>,
     pot: Option<Pot>,
     pot_view: Option<PotView>,
+    /// `[garden] scale`: the pot and plant are drawn at `scale * garden_mult`.
+    garden_mult: f32,
+    garden_play: GardenPlay,
+    easter: Easter,
+    puff: Option<Puff>,
+    game: Option<GameRun>,
+    /// The game an accepted invitation starts once its last line is read.
+    invited_game: Option<GameId>,
+    play_game: bool,
+    /// Lines announced after the running scene (golden fruit, a secret plant), before the show leaves.
+    lines_after_scene: Vec<Ctx>,
+    stats_dirty: bool,
+    announce_pending: bool,
+    event_say_rolled: bool,
+    event_said: bool,
     /// Bubbles of the stretch line still to show after the current one.
     stretch_rest: VecDeque<String>,
     card: Option<Card>,
+    paper: Option<paper::Paper>,
+    /// `GardenState::giant_position` as of the last frame: the pot's layer rect and hit tests grow with it.
+    giant_pos: f32,
+    /// Giọt's house beside the pot, and who is at home.
+    home: Option<home::Home>,
+    /// The prop a scene step raised (`ScenePropKind`), until the next step starts.
+    scene_prop: Option<ScenePropRun>,
     trash: Option<PointF>,
     answer: Option<Answer>,
     result: DrinkResult,
@@ -219,7 +294,9 @@ fn action_ms(action: SceneAction) -> u64 {
         SceneAction::Melt | SceneAction::Explore => 3_000,
         SceneAction::Rain | SceneAction::Harvest => 2_500,
         SceneAction::ShowGarden | SceneAction::HideGarden | SceneAction::ShowPostcard | SceneAction::HidePostcard => 500,
-        SceneAction::Water | SceneAction::Gift | SceneAction::Stretch => 2_000,
+        SceneAction::Water | SceneAction::Gift | SceneAction::Stretch | SceneAction::Dance => 2_000,
+        SceneAction::Spin | SceneAction::Sparkle => 1_000,
+        SceneAction::Giggle | SceneAction::Blush => 1_500,
     }
 }
 
@@ -254,8 +331,24 @@ impl Show {
             transient: None,
             pot: None,
             pot_view: None,
+            garden_mult: 1.0,
+            garden_play: GardenPlay::new(u64::from(input.mono_ms as u32) ^ 0x6A09_E667),
+            easter: Easter::new(),
+            puff: None,
+            game: None,
+            invited_game: None,
+            play_game: false,
+            lines_after_scene: Vec::new(),
+            stats_dirty: false,
+            announce_pending: false,
+            event_say_rolled: false,
+            event_said: false,
             stretch_rest: VecDeque::new(),
             card: None,
+            paper: None,
+            giant_pos: 0.0,
+            home: None,
+            scene_prop: None,
             trash: None,
             answer: None,
             result: DrinkResult::default(),
@@ -293,8 +386,17 @@ impl Show {
             ShowRequest::WaterAfterDrink => Kind::Water,
             ShowRequest::Celebrate { .. } => Kind::Celebrate,
             ShowRequest::Demo(mode) => Kind::Demo(*mode),
+            ShowRequest::Minigame(_) => Kind::Game,
+            ShowRequest::GameInvite => Kind::Invite,
+            ShowRequest::Egg(_) => Kind::Egg,
+            ShowRequest::PomodoroBreak { .. } => Kind::Reminder,
+            ShowRequest::Card(_) => Kind::Card,
+            ShowRequest::Perform(_) => Kind::Perform,
+            ShowRequest::Remark => Kind::Remark,
+            ShowRequest::Machine(_) => Kind::Machine,
         };
         let mut show = Show::blank(kind, replay, monitor, scale, input);
+        show.garden_mult = core.cfg.garden.scale;
         let (gw, gh) = core.giot.logical_size();
         let actor = (gw * scale, gh * scale);
         show.platform = platform::choose_platform(&show.windows, monitor.work, actor);
@@ -311,12 +413,17 @@ impl Show {
             core.memory.emotion.begin_show();
             core.save();
         }
-        let sound = core.cfg.behavior.sound && matches!(request, ShowRequest::Reminder(_) | ShowRequest::Summon);
+        let sound = core.cfg.behavior.sound && matches!(request, ShowRequest::Reminder(_) | ShowRequest::PomodoroBreak { .. } | ShowRequest::Summon);
         if sound {
             core.effects.push(crate::frame::Effect::PlaySound(crate::frame::SoundId::Bloop));
         }
         match request {
             ShowRequest::Reminder(info) => show.start_reminder(info, core),
+            ShowRequest::PomodoroBreak { long_break } => {
+                let info = RemindInfo { nag: 0, welcome_back: false, last_of_shift: false };
+                let plan = ReminderPlan { opening: Opening::Pomodoro { long_break }, recall: None, team: None, joke_button: false };
+                show.begin_reminder(info, plan, core);
+            }
             ShowRequest::Summon | ShowRequest::GardenView => {
                 let trip = core.is_trip_day(today);
                 show.trip = trip;
@@ -333,7 +440,12 @@ impl Show {
                 } else {
                     Ctx::GardenView
                 };
-                show.tasks.extend([Task::Idle(ctx), Task::Leave]);
+                show.tasks.push_back(Task::Idle(ctx));
+                let tell_fact = live && kind == Kind::Summon && !trip && core.cfg.facts.enabled && u32::from(core.memory.today.facts_told) < core.cfg.facts.per_day && core.director.chance(SUMMON_FACT_CHANCE);
+                if tell_fact {
+                    show.tasks.push_back(Task::Paper(CardKind::Fact));
+                }
+                show.tasks.push_back(Task::Leave);
             }
             ShowRequest::SittingAlert => show.tasks.push_back(Task::Activity(ActivityKind::Stretch)),
             ShowRequest::Ambient(kind) => {
@@ -343,10 +455,12 @@ impl Show {
                         core.memory.today.hide_done = true;
                     }
                 }
-                show.tasks.push_back(match kind {
+                let task = match kind {
                     AmbientKind::HideSeek => Task::HideSeek,
                     AmbientKind::Activity(k) => Task::Activity(k),
-                });
+                    AmbientKind::Event(k) => show.checked_event(k, core),
+                };
+                show.tasks.push_back(task);
             }
             ShowRequest::Story { chapter, replay } => {
                 show.trip = core.story.chapter(chapter).is_some_and(|c| c.day_mode == Some(DayMode::Trip));
@@ -357,9 +471,16 @@ impl Show {
                 show.tasks.push_back(Task::Leave);
             }
             ShowRequest::Scene(id) => {
-                if id == cast_scene(CharacterId::CucDa) && live {
+                if id == cast_scene(CharacterId::CucDa, 0) && live {
                     core.memory.cast.cuc_da_last = Some(today);
                     core.memory.today.ambient_done = core.memory.today.ambient_done.saturating_add(1);
+                }
+                if let Some(who) = CharacterId::NEW_CAST.into_iter().find(|who| crate::cast::rules::scene_ids(*who).is_some_and(|ids| ids.contains(&id.as_str()))) {
+                    if live {
+                        core.note_side_visit(who, today);
+                        core.memory.today.ambient_done = core.memory.today.ambient_done.saturating_add(1);
+                    }
+                    core.memory.meet(who);
                 }
                 if id == "visit" {
                     show.pick_visitor(core);
@@ -371,6 +492,7 @@ impl Show {
             ShowRequest::WaterAfterDrink => show.tasks.push_back(Task::Water { goodbye: false }),
             ShowRequest::Celebrate { goal_reached, made_up } => {
                 show.celebrate_line = if goal_reached { Ctx::GoalReached } else { Ctx::Drank };
+                show.stats_dirty = true;
                 let in_shift = matches!(scheduler::work_phase(&core.cfg.schedule, now), scheduler::WorkPhase::Working | scheduler::WorkPhase::Lunch);
                 let goodbye = live && in_shift && scheduler::is_last_of_shift(&core.cfg.schedule, now) && !core.memory.today.end_of_day_done;
                 if made_up {
@@ -380,18 +502,101 @@ impl Show {
                 show.queue_after_drink(core, goodbye, core.cfg.garden.enabled && core.memory.garden.ready_to_harvest());
             }
             ShowRequest::Demo(mode) => show.start_demo(mode, core),
+            ShowRequest::Minigame(id) => {
+                show.extra.game = Some(id);
+                show.tasks.extend([Task::Game(id), Task::Leave]);
+            }
+            ShowRequest::GameInvite => {
+                let level = core.level();
+                let playable: Vec<GameId> = GameId::ALL.into_iter().filter(|g| g.min_level() <= level).collect();
+                show.invited_game = core.rng.choice(playable);
+                show.extra.game = show.invited_game;
+                if live {
+                    core.memory.today.game_invites = core.memory.today.game_invites.saturating_add(1);
+                    core.memory.today.ambient_done = core.memory.today.ambient_done.saturating_add(1);
+                    core.save();
+                }
+                show.push_scene("game_invite", Completion::None, Role::Other, core);
+                show.tasks.push_back(Task::Leave);
+            }
+            ShowRequest::Egg(egg) => {
+                show.push_scene(&egg.scene_id(), Completion::Egg(egg), Role::Other, core);
+                show.tasks.push_back(Task::Leave);
+            }
+            ShowRequest::Card(card) => show.start_card(card, core),
+            ShowRequest::Perform(trick) => show.start_perform(trick, core),
+            ShowRequest::Remark => {
+                let first = core.remarks.pop_front();
+                show.celebrate_line = first.as_ref().map_or(Ctx::UpdateFound, |r| r.ctx);
+                show.extra.number = first.as_ref().and_then(|r| r.extra.number);
+                show.extra.number2 = first.as_ref().and_then(|r| r.extra.number2);
+                show.stats_dirty = true;
+                show.tasks.extend([Task::Activity(ActivityKind::Celebrate), Task::Leave]);
+            }
+            ShowRequest::Machine(event) => show.start_machine(event, core),
         }
         show
     }
 
+    /// A machine remark: Giọt pops in, says one `machine_say` line (the number the line wants in `{ly}`) and leaves; a few events add a short pose.
+    fn start_machine(&mut self, event: MachineEvent, core: &mut Core) {
+        let (now, machine) = (self.now, core.machine_state);
+        self.extra.machine = Some(event);
+        self.extra.number = match event {
+            MachineEvent::BatteryLow | MachineEvent::BatteryCritical | MachineEvent::BatteryFull => machine.battery.map(|b| u32::from(b.percent)),
+            MachineEvent::WorkingLate => Some(u32::from(now.time.minutes().saturating_sub(core.cfg.schedule.end.minutes()))),
+            MachineEvent::LongUptime => Some(machine.uptime_hours),
+            MachineEvent::ManyMonitors => Some(u32::from(machine.monitors)),
+            MachineEvent::PluggedIn | MachineEvent::Unplugged | MachineEvent::EarlyStart => None,
+        };
+        let action = match event {
+            MachineEvent::PluggedIn => SceneAction::Sparkle,
+            MachineEvent::Unplugged | MachineEvent::BatteryCritical => SceneAction::Tremble,
+            MachineEvent::WorkingLate => SceneAction::Stretch,
+            _ => SceneAction::None,
+        };
+        let beat = Beat { action, ..Beat::line(CharacterId::Giot, Ctx::MachineSay) };
+        self.push_script(Cursor::beats(vec![beat]), Completion::None, Role::Other);
+        self.tasks.push_back(Task::Leave);
+    }
+
+    /// An ambient event only plays where its table row allows (season, window top, real taskbar); otherwise another allowed one, else a yawn.
+    fn checked_event(&mut self, kind: EventKind, core: &mut Core) -> Task {
+        let picked = if core.demo.is_some() {
+            Some(kind)
+        } else {
+            let gate = EventGate {
+                level: core.level(),
+                date: self.now.date,
+                season: seasonal::flags(self.now.date),
+                has_platform: self.platform.is_some(),
+                has_taskbar: !self.monitor.taskbar_autohide,
+            };
+            if events::available(&gate).contains(&kind) {
+                Some(kind)
+            } else {
+                events::pick(&gate, core.last_event, &mut core.rng)
+            }
+        };
+        let Some(kind) = picked else { return Task::Activity(ActivityKind::Yawn) };
+        core.last_event = Some(kind);
+        self.extra.event = Some(kind);
+        Task::Event(kind)
+    }
+
     fn start_reminder(&mut self, info: RemindInfo, core: &mut Core) {
         let (now, mono) = (self.now, self.now_ms);
-        let today = now.date;
+        let plan = core.plan_reminder(info, now, mono);
+        self.begin_reminder(info, plan, core);
+    }
+
+    /// Marks the reminder shown (the scheduler waits for its answer) and opens it with `plan`.
+    fn begin_reminder(&mut self, info: RemindInfo, plan: ReminderPlan, core: &mut Core) {
+        let today = self.now.date;
         self.flagged_goodbye = info.last_of_shift;
         self.nag = info.nag > 0;
-        let plan = core.plan_reminder(info, now, mono);
         if !self.replay {
-            core.memory.scheduler.on_shown(now);
+            core.memory.scheduler.on_shown(self.now);
             core.save();
             core.effects.push(crate::frame::Effect::UpdateTray);
         }
@@ -449,18 +654,33 @@ impl Show {
                 self.push_scene("morning_ask", Completion::None, Role::Main, core);
             }
             Opening::Cast(who) => {
+                let visits = side_index(who).map_or(0, |i| core.cast_facts(self.now).side_visits[i]);
                 if live {
                     match who {
                         CharacterId::CucDa => core.memory.cast.cuc_da_last = Some(today),
-                        _ => core.memory.cast.tra_sua_last = Some(today),
+                        CharacterId::TraSua => core.memory.cast.tra_sua_last = Some(today),
+                        newer => {
+                            core.note_side_visit(newer, today);
+                            core.memory.meet(newer);
+                        }
                     }
                 }
-                self.push_scene(cast_scene(who), Completion::None, Role::Main, core);
+                self.push_scene(cast_scene(who, visits), Completion::None, Role::Main, core);
+            }
+            Opening::Pomodoro { long_break } => {
+                self.extra.number = Some(core.memory.pomodoro.rounds_today);
+                let mut beats = vec![Beat::line(CharacterId::Giot, Ctx::PomoDone), Beat::line(CharacterId::Giot, Ctx::PomoBreak)];
+                if long_break {
+                    beats.push(Beat { action: SceneAction::Stretch, ..Beat::line(CharacterId::Giot, Ctx::PomoStretch) });
+                }
+                beats.push(question(self, None));
+                self.push_script(Cursor::beats(beats), Completion::None, Role::Fallback);
             }
             Opening::Visit => {
                 if self.pick_visitor(core) {
                     if live {
                         core.memory.today.visits = core.memory.today.visits.saturating_add(1);
+                        core.quest_event(crate::quests::QuestMetric::Visits, 1, today);
                     }
                     self.push_scene("visit", Completion::None, Role::Main, core);
                 } else {
@@ -546,8 +766,10 @@ impl Show {
 
     fn show_pot(&mut self, core: &mut Core) {
         if self.pot.is_none() && core.cfg.garden.enabled {
-            let base = pot_base(&self.monitor, core.cfg.garden.corner, self.scale);
+            let base = pot_base(&self.monitor, core.cfg.garden.corner, self.pot_px());
+            self.garden_play.reset();
             self.pot = Some(Pot { base, t0: self.now_ms, sparkle_at: None, from_growth: None, rain_at: None, butterfly: core.rng.f32() < 0.3, replanted: false, picked: None });
+            self.show_home(core, base);
         }
     }
 
@@ -568,7 +790,25 @@ impl Show {
     fn garden_spot(&self) -> Option<GardenSpot> {
         let pot = self.pot.as_ref()?;
         let left = pot.base.x > self.monitor.work.center().x;
-        Some(GardenSpot { pot: pot_art::bounds(pot.base, self.scale), stand: pot_art::watering_spot_on(pot.base, self.scale, left) })
+        Some(GardenSpot { pot: self.pot_bounds(pot.base, self.giant_pos), stand: pot_art::watering_spot_on(pot.base, self.pot_px(), left) })
+    }
+
+    /// The Garden layer rect: the pot box, taller for a giant plant (capped by the work area's height).
+    fn pot_bounds(&self, base: PointF, giant: f32) -> RectF {
+        pot_art::bounds_giant(base, self.pot_px(), giant, self.monitor.work.height())
+    }
+
+    /// Physical px per logical px of the pot and plant: the stage scale times `[garden] scale`.
+    fn pot_px(&self) -> f32 {
+        self.scale * self.garden_mult
+    }
+
+    /// New appearance of an actor: the gesture recognizers start clean at this stage scale.
+    fn reset_interaction(&mut self) {
+        self.interaction.reset();
+        self.interaction.set_scale(self.scale);
+        self.easter.reset();
+        self.puff = None;
     }
 
     fn env<'a>(&'a self, input: &'a FrameInput, level: u8) -> Env<'a> {
@@ -626,6 +866,7 @@ impl Show {
                 };
                 (e, Some(activity::max_duration_ms(kind)))
             }
+            Mover::Event(kind) => (events::create(kind, &ctx, rng), Some(EVENT_MAX_MS + 2_000)),
             Mover::HideSeek => {
                 let spot = hide_seek::choose_spot(env.windows, env.monitor.work, ctx.actor, rng);
                 let peek = if rng.bool() { Peek::Eye } else { Peek::Hand };
@@ -636,6 +877,7 @@ impl Show {
         let mut a = Actor::new(CharacterId::Giot, None, Driver::Script { e, mover, started_ms: input.mono_ms, limit_ms: limit }, feet, input.mono_ms, &mut core.rng);
         a.accessories = core.worn(self.now.date);
         a.plumpness = plump;
+        a.shiny = core.memory.today.shiny;
         a
     }
 
@@ -643,12 +885,12 @@ impl Show {
         let id = self.entrance.unwrap_or(EntranceId::PeekSide);
         core.last_entrance = Some(id);
         self.giot = Some(self.new_giot(core, input, Mover::Entrance(id), None));
-        self.interaction.reset();
+        self.reset_interaction();
     }
 
     fn start_activity(&mut self, kind: ActivityKind, core: &mut Core, input: &FrameInput, at: Option<PointF>) {
         self.giot = Some(self.new_giot(core, input, Mover::Activity(kind), at));
-        self.interaction.reset();
+        self.reset_interaction();
     }
 
     /// Where a cast member stands: beside Giọt toward the screen interior, or Mây Mẹ floating above.
@@ -737,12 +979,19 @@ impl Show {
         self.now_ms = input.mono_ms;
         self.cursor_pos = input.cursor;
         self.windows = input.windows.clone().unwrap_or_default();
+        self.giant_pos = core.memory.garden.giant_position();
         self.follow_monitor(input, core);
+        self.drain_remarks(core);
         self.bubble_clicks(input);
         self.giot_input(input, core);
+        self.cast_input(input, core);
+        self.garden_step(input, core);
         self.drive(input, core);
         self.run_tasks(input, core);
         self.check_ignore(core);
+        if std::mem::take(&mut self.stats_dirty) {
+            self.check_achievements(core);
+        }
         self.compose(input, core, fonts)
     }
 
@@ -812,6 +1061,7 @@ impl Show {
             }
         }
         self.pot_view = self.pot.as_ref().map(|pot| self.pot_view_of(pot, core));
+        self.place_paper(fonts);
 
         let mut layers = Vec::new();
         let mut push = |id: LayerId, r: RectF| {
@@ -821,10 +1071,16 @@ impl Show {
             }
         };
         if let Some(pot) = &self.pot {
-            push(LayerId::Garden, pot_art::bounds(pot.base, scale));
+            push(LayerId::Garden, self.pot_bounds(pot.base, self.giant_pos));
         }
-        if let Some(at) = self.trash {
-            push(LayerId::Prop, props::bounds(&PropSpec { prop: Prop::TrashBin { lid: 0.0 }, at }, scale));
+        if let Some(r) = self.house_rect() {
+            push(LayerId::House, r);
+        }
+        if let Some(run) = &self.game {
+            push(LayerId::Game, run.rect);
+        }
+        if let Some(r) = self.stage_props().iter().map(|spec| props::bounds(spec, scale)).reduce(|a, b| a.union(&b)) {
+            push(LayerId::Prop, r);
         }
         if let Some(f) = self.other.as_ref().and_then(|o| o.frame.as_ref().map(|f| (o.id, f.rect))) {
             push(if f.0 == CharacterId::Visitor { LayerId::Visitor } else { LayerId::Cast }, f.1);
@@ -834,6 +1090,9 @@ impl Show {
         }
         if let Some(card) = &self.card {
             push(LayerId::Postcard, card.rect);
+        }
+        if let Some(paper) = &self.paper {
+            push(LayerId::Card, paper.rect);
         }
         if let Some(r) = self.transient.as_ref().and_then(|t| t.rect()).or_else(|| self.main.as_ref().and_then(|m| m.rect())) {
             push(LayerId::Bubble, r);
@@ -864,13 +1123,57 @@ impl Show {
             rain: secs(pot.rain_at),
             apricot_branch: seasonal::flags(self.now.date).tet,
             butterfly: pot.butterfly,
+            look: core.memory.garden.look(),
+            fx: self.garden_play.fx(),
+            pot: core.memory.garden.pot,
+            giant: core.memory.garden.giant_position(),
         }
+    }
+
+    /// Lines queued in `core.remarks` (a finished quest, a new sticker, a found update) are said one at a time while Giọt stands on stage with nothing else to say.
+    fn drain_remarks(&mut self, core: &mut Core) {
+        let free = self.giot.as_ref().is_some_and(|g| !g.gone() && !g.leaving() && g.upright());
+        if self.replay || self.game.is_some() || self.transient.is_some() || !free {
+            return;
+        }
+        let Some(remark) = core.remarks.pop_front() else { return };
+        if let Some(text) = core.line(CharacterId::Giot, remark.ctx, self.now, &remark.extra, false).into_iter().next() {
+            self.transient = Some(Talk::new(Who::Actor(CharacterId::Giot), CharacterId::Giot, text, Vec::new(), BubbleStyle::Speech, Wait::Timed));
+        }
+    }
+
+    /// What stands on the prop layer: the Thùng Rác and the prop of the running scene step.
+    fn stage_props(&self) -> Vec<PropSpec> {
+        let mut out: Vec<PropSpec> = self.trash.map(|at| PropSpec { prop: Prop::TrashBin { lid: 0.0 }, at }).into_iter().collect();
+        out.extend(self.scene_prop.and_then(|run| self.scene_prop_spec(run)));
+        out
+    }
+
+    /// The prop of a scene step, next to the subject (or in the middle of the work area when nobody is on stage).
+    fn scene_prop_spec(&self, run: ScenePropRun) -> Option<PropSpec> {
+        use crate::scene::ScenePropKind as K;
+        let work = self.monitor.work;
+        let scale = self.scale;
+        let t = self.now_ms.saturating_sub(run.since_ms) as f32 / 1000.0;
+        let feet = [&self.giot, &self.other].into_iter().flatten().find(|a| !a.gone()).and_then(|a| a.frame.as_ref().map(|f| f.feet)).unwrap_or(PointF::new(work.center().x, work.bottom));
+        let side = if feet.x > work.center().x { -1.0 } else { 1.0 };
+        let (prop, at) = match run.kind {
+            K::Cake => (Prop::Cake { lit: (t / 0.8).min(1.0) }, feet.offset(side * 80.0 * scale, 0.0)),
+            K::CloudBeam => (Prop::CloudBeam { t, fade: (t / 0.6).min(1.0) }, feet),
+            K::Firework => (Prop::Firework { t: t % (props::FIREWORK_DURATION_S + 0.6), seed: run.since_ms as u32 }, PointF::new(feet.x + side * 140.0 * scale, work.top + work.height() * 0.35)),
+            K::Lantern => (Prop::Lantern { t }, feet.offset(side * 70.0 * scale, -150.0 * scale)),
+            K::SunGlow => (Prop::Sun { t }, PointF::new(work.right - 130.0 * scale, work.top + 150.0 * scale)),
+            K::Puddle => (Prop::Puddle { rise: (t / 0.8).min(1.0) }, feet),
+            K::ConfettiRain | K::FishBone => return None,
+        };
+        Some(PropSpec { prop, at })
     }
 
     /// Bubble tail target and speaker box; the question shows only in Talk while the entrance gives an anchor.
     fn anchor(&self, who: Who, main: bool) -> Option<(PointF, RectF)> {
         match who {
-            Who::Card => self.card.as_ref().map(|c| (PointF::new(c.rect.center().x, c.rect.top), c.rect)),
+            Who::Card => self.paper.as_ref().map(|p| p.rect).or_else(|| self.card.as_ref().map(|c| c.rect)).map(|r| (PointF::new(r.center().x, r.top), r)),
+            Who::House => self.home_speaker(),
             Who::Actor(CharacterId::Giot) => {
                 let g = self.giot.as_ref().filter(|g| !g.gone())?;
                 let boxed = g.speaker_box()?;
@@ -878,7 +1181,7 @@ impl Show {
                     match &g.driver {
                         Driver::Script { e, .. } => (e.phase() == Phase::Talk).then_some(())?,
                         Driver::Physics(p) => p.rested.then_some(())?,
-                        Driver::Motion(_) => {}
+                        Driver::Motion(_) | Driver::Perform(_) => {}
                         Driver::Done => return None,
                     }
                     return g.dir.bubble_anchor.or_else(|| g.frame.as_ref().map(|f| f.head_top)).map(|a| (a, boxed));
@@ -895,7 +1198,8 @@ impl Show {
     /// The speaker went off stage (exit, leave): its bubble stays where it was instead of pausing.
     fn speaker_left(&self, who: Who) -> bool {
         match who {
-            Who::Card => self.card.is_none(),
+            Who::Card => self.card.is_none() && self.paper.is_none(),
+            Who::House => self.home.is_none(),
             Who::Actor(CharacterId::Giot) => self.giot.as_ref().is_none_or(|g| g.gone() || g.leaving()),
             Who::Actor(id) => self.other.as_ref().is_none_or(|o| o.id != id || o.gone() || o.leaving()),
         }
@@ -931,6 +1235,11 @@ impl Show {
     pub(crate) fn render(&self, layer: LayerId, pm: &mut PixmapMut<'_>, fonts: &mut Fonts, core: &Core) {
         let giot_art: &dyn Character = &*core.giot;
         match layer {
+            LayerId::Game => {
+                if let Some(run) = &self.game {
+                    run.session.draw(pm, self.scale, fonts);
+                }
+            }
             LayerId::Giot => {
                 if let Some(g) = &self.giot {
                     g.draw(pm, giot_art, fonts);
@@ -949,10 +1258,12 @@ impl Show {
             }
             LayerId::Garden => {
                 if let (Some(pot), Some(view)) = (&self.pot, &self.pot_view) {
-                    let r = pot_art::bounds(pot.base, self.scale).to_rect_i();
-                    pot_art::draw(pm, view, PointF::new(pot.base.x - r.left as f32, pot.base.y - r.top as f32), self.scale);
+                    let r = self.pot_bounds(pot.base, self.giant_pos).to_rect_i();
+                    pot_art::draw(pm, view, PointF::new(pot.base.x - r.left as f32, pot.base.y - r.top as f32), self.pot_px());
                 }
             }
+            LayerId::House => self.draw_house(pm, core),
+            LayerId::Card => self.draw_paper(pm, fonts),
             LayerId::Postcard => {
                 if let Some(card) = &self.card {
                     if let Some(layout) = &card.layout {
@@ -961,11 +1272,14 @@ impl Show {
                     }
                 }
             }
+            LayerId::Companion | LayerId::Panel => {}
             LayerId::Prop => {
-                if let Some(at) = self.trash {
-                    let spec = PropSpec { prop: Prop::TrashBin { lid: 0.0 }, at };
-                    let r = props::bounds(&spec, self.scale).to_rect_i();
-                    props::draw(pm, &spec, PointF::new(r.left as f32, r.top as f32), self.scale);
+                let specs = self.stage_props();
+                if let Some(r) = specs.iter().map(|spec| props::bounds(spec, self.scale)).reduce(|a, b| a.union(&b)) {
+                    let r = r.to_rect_i();
+                    for spec in &specs {
+                        props::draw(pm, spec, PointF::new(r.left as f32, r.top as f32), self.scale);
+                    }
                 }
             }
         }
@@ -979,6 +1293,9 @@ const MAY_ME_FLOAT: f32 = 110.0;
 const DEMO_GARDEN_S_PER_STAGE: f32 = 2.0;
 
 /// A show never outlives this, whatever a hand-written scene or a stuck motion does.
+/// Share of summons whose idle wait ends with a fun fact while today's facts budget lasts.
+const SUMMON_FACT_CHANCE: f32 = 0.35;
+
 const SHOW_MAX_MS: u64 = 5 * 60 * 1000;
 /// The reaction task gives up waiting for a line that never found an anchor.
 const REACT_WAIT_MAX_MS: u64 = 8_000;

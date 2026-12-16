@@ -381,6 +381,7 @@ fn draw_giot(pm: &mut PixmapMut<'_>, photo: &RectF, scene: &Scenery, giot: &dyn 
         scale: scale * photo.height() * GIOT_HEIGHT / art_h,
         talking: false,
         leaving: false,
+        alive: crate::alive::AliveFrame::NEUTRAL,
     };
     giot.draw(pm, feet, &params);
 }

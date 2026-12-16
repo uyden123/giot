@@ -1,18 +1,22 @@
 //! One actor on stage: its driver (entrance/activity, physics, scripted motion), the scene-action overlay, and the draw data that sizes its layer.
 
 use crate::activity::ActivityKind;
+use crate::alive::{Alive, AliveInput, ExprSmoother};
 use crate::anim::{clamp01, ease_in_out, ease_out_back, ease_out_cubic, lerp, lerp_point, progress};
 use crate::character::accessory::AccessoryKind;
-use crate::character::expression::{self, Expression, Particle};
+use crate::character::expression::{self, Expression, ExpressionParams, Particle};
 use crate::character::{BodyAnchors, Character, CharacterId, DrawParams, HeldProp, HitRegions, Pose, Tint};
 use crate::entrance::{ActorDirective, Entrance, EntranceCtx, EntranceEvent, EntranceId, GardenSpot, Phase, Reaction};
+use crate::events::EventKind;
 use crate::frame::{FrameRequest, MonitorInfo, WindowInfo};
 use crate::geom::{PointF, RectF};
 use crate::physics::{self, Body, PhysicsEvent, Support};
 use crate::platform::{self, Ride, RideOutcome};
 use crate::render::props::{self, Prop, PropSpec};
 use crate::render::{self, particles};
+use crate::performance::{PerformFrame, RoutineRun};
 use crate::scene::SceneAction;
+use crate::smooth::LayerFit;
 use crate::time::LocalDateTime;
 use crate::tuning::{BLINK_DURATION_MS, BLINK_MAX_MS, BLINK_MIN_MS, MELT_DISSOLVE};
 use tiny_skia::PixmapMut;
@@ -23,6 +27,7 @@ pub(super) enum Mover {
     Entrance(EntranceId),
     Activity(ActivityKind),
     HideSeek,
+    Event(EventKind),
 }
 
 pub(super) struct Phys {
@@ -78,7 +83,18 @@ pub(super) enum Driver {
     Script { e: Box<dyn Entrance>, mover: Mover, started_ms: u64, limit_ms: Option<u64> },
     Physics(Phys),
     Motion(Motion),
+    /// A trick of `performance::routine` played where Giọt stands.
+    Perform(Box<Perform>),
     Done,
+}
+
+/// A running trick: the routine clock, where it began and which way she faces.
+pub(super) struct Perform {
+    pub from: PointF,
+    pub left: bool,
+    pub run: RoutineRun,
+    pub elapsed_s: f32,
+    pub done: bool,
 }
 
 /// A scene action playing on top of whatever drives the actor.
@@ -97,6 +113,8 @@ pub(super) struct ActorFrame {
     pub feet: PointF,
     pub pose: Pose,
     pub expr: Expression,
+    /// `expr` eased by the actor's `ExprSmoother`; what the art draws.
+    pub expr_params: ExpressionParams,
     pub t: f32,
     pub look: PointF,
     pub blink: f32,
@@ -109,6 +127,8 @@ pub(super) struct ActorFrame {
     pub scale: f32,
     pub talking: bool,
     pub leaving: bool,
+    /// Output of the actor's `alive::Alive`.
+    pub alive: crate::alive::AliveFrame,
     pub accessories: Vec<AccessoryKind>,
     pub tint: Option<Tint>,
     pub props: Vec<PropSpec>,
@@ -126,7 +146,7 @@ impl ActorFrame {
     pub fn params(&self) -> DrawParams<'_> {
         DrawParams {
             pose: self.pose,
-            expr: expression::params(self.expr),
+            expr: self.expr_params,
             t: self.t,
             look: self.look,
             blink: self.blink,
@@ -141,6 +161,7 @@ impl ActorFrame {
             scale: self.scale,
             talking: self.talking,
             leaving: self.leaving,
+            alive: self.alive,
         }
     }
 }
@@ -164,6 +185,7 @@ pub(super) fn plain_params(pose: Pose, scale: f32, plumpness: f32) -> DrawParams
         scale,
         talking: false,
         leaving: false,
+        alive: crate::alive::AliveFrame::NEUTRAL,
     }
 }
 
@@ -199,6 +221,8 @@ pub(super) struct Actor {
     pub extra_props: Vec<(Prop, PointF, u64)>,
     pub dissolve: f32,
     pub plumpness: f32,
+    /// The shiny golden day (`DailyFlags::shiny`), Giọt only.
+    pub shiny: bool,
     pub expr_default: Option<Expression>,
     /// Pose forced from `start` until `until` (both mono ms); a split pose's phase is derived from the window.
     pub pose_until: Option<(Pose, u64, u64)>,
@@ -206,6 +230,11 @@ pub(super) struct Actor {
     pub queued: Option<Motion>,
     /// Mirror the body (face left) regardless of the driver, e.g. Cục Đá turned toward the pot it waters.
     pub facing_left: Option<bool>,
+    /// Springs, fidgets and shimmer; one per actor, so every appearance starts at rest.
+    pub alive: Alive,
+    /// The layer rect, snapped to a grid and shrunk only after a while, so a breathing pose never resizes the window (§ Smooth motion).
+    fit: LayerFit,
+    smoother: ExprSmoother,
     blink_next: u64,
     blink_at: Option<u64>,
     pub frame: Option<ActorFrame>,
@@ -227,10 +256,14 @@ impl Actor {
             extra_props: Vec::new(),
             dissolve: 0.0,
             plumpness: 1.0,
+            shiny: false,
             expr_default: None,
             pose_until: None,
             queued: None,
             facing_left: None,
+            alive: Alive::new(now_ms ^ ((id as u64 + 1) << 40)),
+            fit: LayerFit::default(),
+            smoother: ExprSmoother::new(),
             blink_next: now_ms + rng.u64(BLINK_MIN_MS..=BLINK_MAX_MS),
             blink_at: None,
             frame: None,
@@ -270,7 +303,7 @@ impl Actor {
             Driver::Script { e, .. } => e.phase() == Phase::Talk && self.dir.bubble_anchor.is_some(),
             Driver::Physics(p) => p.rested,
             Driver::Motion(m) => !m.style.is_exit() && m.done(now_ms),
-            Driver::Done => false,
+            Driver::Perform(_) | Driver::Done => false,
         }
     }
 
@@ -308,7 +341,7 @@ impl Actor {
                 self.queued = None;
             }
         }
-        let Actor { art, driver, dir, dissolve, .. } = self;
+        let Actor { art, driver, dir, dissolve, bursts, .. } = self;
         let art: &dyn Character = art.as_deref().unwrap_or(giot);
         let mut next: Option<Driver> = None;
         match driver {
@@ -421,6 +454,24 @@ impl Actor {
                 }
                 *dir = d;
             }
+            Driver::Perform(p) => {
+                let frame = p.run.update(env.dt);
+                p.elapsed_s += env.dt;
+                p.done = frame.done;
+                let sign = if p.left { -1.0 } else { 1.0 };
+                let feet = PointF::new(p.from.x + sign * frame.dx * scale, p.from.y);
+                let mut d = ActorDirective::at(feet);
+                d.pose = frame.pose;
+                d.held = frame.held;
+                d.expr = frame.expr;
+                d.flip_x = p.left;
+                let anchors = art.anchors(feet, &plain_params(frame.pose, scale, plump));
+                d.props.extend(performance_prop(&frame, &anchors, feet, p.elapsed_s, scale, size.1));
+                if let Some(burst) = frame.burst {
+                    bursts.push((burst, env.mono_ms));
+                }
+                *dir = d;
+            }
             Driver::Done => {}
         }
         if let Some(n) = next {
@@ -472,6 +523,20 @@ impl Actor {
             expr = e;
         }
         let blink = self.blink(now, rng);
+        let grounded = !matches!(d.pose, Pose::Fall | Pose::Jump | Pose::Hang | Pose::Held { .. });
+        let idle_in_talk = self.id == CharacterId::Giot && !talking && matches!(&self.driver, Driver::Script { e, .. } if e.phase() == Phase::Talk);
+        let alive = self.alive.update(&AliveInput {
+            dt: env.dt,
+            mono_ms: now,
+            feet: d.feet,
+            cursor: env.cursor,
+            scale,
+            idle_in_talk,
+            grounded,
+            has_accessory: !self.accessories.is_empty(),
+            shiny: self.shiny,
+        });
+        let expr_params = self.smoother.step(expression::params(expr), env.dt);
         self.bursts.retain(|(p, at)| (now.saturating_sub(*at) as f32 / 1000.0) < particles::burst_duration(*p));
         self.extra_props.retain(|(prop, _, at)| props::lifetime(prop).is_none_or(|life| (now.saturating_sub(*at) as f32 / 1000.0) < life));
         for (prop, at, start) in &self.extra_props {
@@ -483,6 +548,7 @@ impl Actor {
             feet: d.feet,
             pose: d.pose,
             expr,
+            expr_params,
             t: now.saturating_sub(self.born_ms) as f32 / 1000.0,
             look: PointF::default(),
             blink,
@@ -495,6 +561,7 @@ impl Actor {
             scale,
             talking,
             leaving: self.leaving(),
+            alive,
             accessories: self.accessories.clone(),
             tint: self.tint,
             props: props_out,
@@ -511,12 +578,14 @@ impl Actor {
         frame.head_top = anchors.head_top;
         frame.look = look_toward(&anchors, env.cursor, h);
         frame.hits = art.hit_regions(frame.feet, &frame.params());
-        if let Some(p) = expression::params(expr).particle {
+        if let Some(p) = frame.expr_params.particle {
             frame.particle = Some((p, anchors.head_top));
         }
         frame.bursts = self.bursts.iter().map(|(p, at)| (*p, anchors.head_top, now.saturating_sub(*at) as f32 / 1000.0, (*at % 9973) as u32)).collect();
         frame.name_tag = name_tag.and_then(|(_, th)| self.nick.clone().map(|n| (n, frame.feet.offset(0.0, -(th * 0.5 + NAME_TAG_LIFT * scale)))));
-        frame.rect = layer_rect(art, &frame, &anchors, name_tag);
+        let wanted = layer_rect(art, &frame, &anchors, name_tag);
+        let snapped = self.fit.fit(wanted, env.dt);
+        frame.rect = RectF::new(snapped.left as f32, snapped.top as f32, snapped.right as f32, snapped.bottom as f32);
         self.frame = Some(frame);
     }
 
@@ -556,6 +625,9 @@ impl Actor {
         for spec in f.props.iter().filter(|s| !matches!(s.prop, Prop::Rope { .. } | Prop::BigBottle { .. } | Prop::Parachute { .. })) {
             props::draw(pm, spec, origin, f.scale);
         }
+        if f.props.iter().any(|spec| matches!(spec.prop, Prop::Skateboard { .. })) {
+            particles::draw_skid(pm, local(f.feet), if f.flip_x { 1.0 } else { -1.0 }, f.t % SKID_PERIOD_S, f.scale, 0);
+        }
         let pscale = f.scale * f.plumpness;
         for (p, at, t, seed) in &f.bursts {
             particles::draw_burst(pm, *p, local(*at), *t, pscale, *seed);
@@ -582,6 +654,22 @@ fn with_time(prop: Prop, t: f32) -> Prop {
         other => other,
     }
 }
+
+/// The scene prop a trick beat raises (`performance::Beat::prop`), placed where its art expects it.
+fn performance_prop(frame: &PerformFrame, a: &BodyAnchors, feet: PointF, t: f32, scale: f32, height: f32) -> Option<PropSpec> {
+    let (prop, at) = match frame.prop? {
+        "flash" => (Prop::Flash { t: t % 0.9 }, a.hand),
+        "juggle_drops" => (Prop::JuggleDrops { t }, feet.offset(0.0, -0.55 * height)),
+        "lantern" => (Prop::Lantern { t }, a.head_top.offset(46.0 * scale, -10.0 * scale)),
+        "splash" => (Prop::Splash { t: t % 0.9 }, feet),
+        "rain_cloud" => (Prop::RainCloud { t, fade: (t / 0.5).min(1.0) }, a.head_top),
+        _ => return None,
+    };
+    Some(PropSpec { prop, at })
+}
+
+/// Dust under a skateboard wheel: a fresh puff every `SKID_PERIOD_S`, rolling out behind the board.
+const SKID_PERIOD_S: f32 = 1.2;
 
 fn look_toward(a: &BodyAnchors, cursor: PointF, h: f32) -> PointF {
     let reach = (h * 2.0).max(1.0);
@@ -615,6 +703,9 @@ fn layer_rect(art: &dyn Character, f: &ActorFrame, a: &BodyAnchors, name_tag: Op
     }
     for spec in &f.props {
         r = r.union(&props::bounds(spec, f.scale));
+        if matches!(spec.prop, Prop::Skateboard { .. }) {
+            r = r.union(&particles::skid_bounds(f.scale).translate(f.feet.x, f.feet.y));
+        }
     }
     if let (Some((tw, th)), Some((_, c))) = (name_tag, &f.name_tag) {
         r = r.union(&RectF::from_xywh(c.x - tw * 0.5, c.y - th * 0.5, tw, th));
@@ -758,6 +849,14 @@ fn apply_overlay(d: &mut ActorDirective, expr: &mut Expression, dissolve: &mut f
         }
         SceneAction::Stretch => d.pose = Pose::Stretch { phase: cycle(2.0) },
         SceneAction::Clap => d.pose = Pose::Clap { phase: cycle(0.3) },
+        SceneAction::Spin => d.pose = Pose::Spin { phase: p },
+        SceneAction::Dance => d.pose = Pose::Dance { phase: cycle(0.8) },
+        SceneAction::Giggle => {
+            d.pose = Pose::Giggle { phase: cycle(0.4) };
+            *expr = Expression::Laughing;
+        }
+        SceneAction::Blush => *expr = Expression::Shy,
+        SceneAction::Sparkle => {}
         SceneAction::Harvest => {
             d.pose = if p > 0.6 { Pose::Jump } else { Pose::Stand };
             let lift = if p > 0.6 { ease_out_back(clamp01((p - 0.6) / 0.4)) * 0.1 * h } else { 0.0 };
@@ -776,9 +875,24 @@ fn apply_overlay(d: &mut ActorDirective, expr: &mut Expression, dissolve: &mut f
     }
 }
 
+/// Poses forced for a while: the one-shot ones run their 0..1 phase over the window, the loops cycle at their own period.
 fn forced_pose(pose: Pose, start: u64, until: u64, now: u64) -> Pose {
+    let elapsed = now.saturating_sub(start) as f32;
+    let over_window = clamp01(elapsed / until.saturating_sub(start).max(1) as f32);
     match pose {
-        Pose::Split { .. } => Pose::Split { phase: clamp01(now.saturating_sub(start) as f32 / until.saturating_sub(start).max(1) as f32) },
+        Pose::Split { .. } => Pose::Split { phase: over_window },
+        Pose::Spin { .. } => Pose::Spin { phase: over_window },
+        Pose::Backflip { .. } => Pose::Backflip { phase: over_window },
+        Pose::Giggle { .. } => Pose::Giggle { phase: (elapsed / 400.0).fract() },
+        Pose::Dizzy { .. } => Pose::Dizzy { phase: (elapsed / 900.0).fract() },
+        Pose::Drink { .. } => Pose::Drink { phase: over_window },
+        Pose::Stretch { .. } => Pose::Stretch { phase: over_window },
+        Pose::Cartwheel { .. } => Pose::Cartwheel { phase: over_window },
+        Pose::Bow { .. } => Pose::Bow { phase: over_window },
+        Pose::Wave { .. } => Pose::Wave { phase: (elapsed / 400.0).fract() },
+        Pose::Cheer { .. } => Pose::Cheer { phase: (elapsed / 900.0).fract() },
+        Pose::Dance { .. } => Pose::Dance { phase: (elapsed / 800.0).fract() },
+        Pose::Focus { .. } => Pose::Focus { phase: (elapsed / 4000.0).fract() },
         other => other,
     }
 }

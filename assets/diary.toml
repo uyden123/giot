@@ -1,0 +1,579 @@
+# Nhật ký tuần của Giọt: câu mẫu để thẻ mỗi tuần đọc một khác.
+# Schema: docs/arch/architecture.md § Diary.
+#   kind = opening cups best_day chart_note goal_days streak pokes tickles games eggs harvests pets quiet_week closing
+#   text = tối đa 60 ký tự; chỗ giữ chỗ: {ten} {tong} {ngay_tot} {ly} {ngay_du} {ngay} {so}
+# Mỗi loại có mười câu, gom thành thẻ qua diary::compose.
+
+# opening
+[[line]]
+kind = "opening"
+text = "Tuần này trôi nhanh như một cơn mưa rào"
+
+[[line]]
+kind = "opening"
+text = "Tuần mới qua rồi, để Giọt kể nghe nha"
+
+[[line]]
+kind = "opening"
+text = "Tuần này vui lắm, tui ghi lại hết nè"
+
+[[line]]
+kind = "opening"
+text = "Thứ Sáu rồi, ngồi lại nhìn một tuần đã qua"
+
+[[line]]
+kind = "opening"
+text = "Tuần này có nhiều chuyện nho nhỏ để kể"
+
+[[line]]
+kind = "opening"
+text = "Bút trong tay, tui viết nhật ký tuần nè"
+
+[[line]]
+kind = "opening"
+text = "Ghi lại một tuần bên cạnh nhau nha"
+
+[[line]]
+kind = "opening"
+text = "Một tuần nữa đã xong, tui đếm lại cho vui"
+
+[[line]]
+kind = "opening"
+text = "Hôm nay tui ngồi viết tuần vừa rồi nha"
+
+[[line]]
+kind = "opening"
+text = "Mở trang mới, kể lại một tuần dễ thương"
+
+# cups
+[[line]]
+kind = "cups"
+text = "Cả tuần mình uống được {tong} ly nè"
+
+[[line]]
+kind = "cups"
+text = "Tổng cộng {tong} ly, nghe như tiếng suối róc rách"
+
+[[line]]
+kind = "cups"
+text = "{tong} ly trong tuần, tui đếm từng ly luôn"
+
+[[line]]
+kind = "cups"
+text = "Tuần này {tong} ly nước, giỏi ghê"
+
+[[line]]
+kind = "cups"
+text = "Cộng lại là {tong} ly, nhiều hơn tui nghĩ"
+
+[[line]]
+kind = "cups"
+text = "{tong} ly, chạy qua một tuần mát lành"
+
+[[line]]
+kind = "cups"
+text = "Đếm đi đếm lại, {tong} ly đó nha"
+
+[[line]]
+kind = "cups"
+text = "Tuần này nước vào được {tong} ly, ngon lành"
+
+[[line]]
+kind = "cups"
+text = "{tong} ly nước, tui vẽ thành hàng giọt nhỏ"
+
+[[line]]
+kind = "cups"
+text = "Cả tuần gom được {tong} ly, vui quá"
+
+# best_day
+[[line]]
+kind = "best_day"
+text = "Ngày đỉnh nhất là {ngay_tot} với {ly} ly"
+
+[[line]]
+kind = "best_day"
+text = "{ngay_tot} là ngày vàng, tới {ly} ly lận"
+
+[[line]]
+kind = "best_day"
+text = "Ngôi sao tuần là {ngay_tot}, {ly} ly luôn"
+
+[[line]]
+kind = "best_day"
+text = "{ngay_tot} làm tui bất ngờ: {ly} ly"
+
+[[line]]
+kind = "best_day"
+text = "Tui khoanh tròn {ngay_tot}, ngày có {ly} ly"
+
+[[line]]
+kind = "best_day"
+text = "Ngày giỏi nhất là {ngay_tot}, tui nhớ hoài"
+
+[[line]]
+kind = "best_day"
+text = "{ngay_tot} rực rỡ nhất, {ly} ly nước"
+
+[[line]]
+kind = "best_day"
+text = "Huy chương về cho {ngay_tot}, {ly} ly nè"
+
+[[line]]
+kind = "best_day"
+text = "Tui vẽ ngôi sao bên {ngay_tot}, uống {ly} ly"
+
+[[line]]
+kind = "best_day"
+text = "{ngay_tot} dẫn đầu tuần với {ly} ly"
+
+# chart_note
+[[line]]
+kind = "chart_note"
+text = "Cột cao nhất là ngày tui thích nhất"
+
+[[line]]
+kind = "chart_note"
+text = "Nhìn biểu đồ giống dãy núi nhỏ ha"
+
+[[line]]
+kind = "chart_note"
+text = "Mỗi cột là một ngày, mỗi ngày một câu chuyện"
+
+[[line]]
+kind = "chart_note"
+text = "Đường kẻ ngang là mục tiêu của mình đó"
+
+[[line]]
+kind = "chart_note"
+text = "Cột nào cao thì tui vỗ tay cột đó"
+
+[[line]]
+kind = "chart_note"
+text = "Biểu đồ tuần này đẹp ghê, tui tô màu rồi"
+
+[[line]]
+kind = "chart_note"
+text = "Tui tô xanh những cột mà mình làm tốt"
+
+[[line]]
+kind = "chart_note"
+text = "Cột ngắn cũng dễ thương, ngày nào cũng có ích"
+
+[[line]]
+kind = "chart_note"
+text = "Nhìn mấy cột là nhớ lại cả tuần"
+
+[[line]]
+kind = "chart_note"
+text = "Biểu đồ vẽ tay, hơi nghiêng nhưng có tâm"
+
+# goal_days
+[[line]]
+kind = "goal_days"
+text = "Có {ngay_du} ngày chạm mục tiêu, tuyệt ghê"
+
+[[line]]
+kind = "goal_days"
+text = "{ngay_du} ngày đủ nước, tui khoanh tròn đỏ"
+
+[[line]]
+kind = "goal_days"
+text = "Mục tiêu xong {ngay_du} ngày trong tuần nè"
+
+[[line]]
+kind = "goal_days"
+text = "Tuần này {ngay_du} ngày đủ ly, hoan hô"
+
+[[line]]
+kind = "goal_days"
+text = "Đủ mục tiêu tới {ngay_du} ngày, tui mừng"
+
+[[line]]
+kind = "goal_days"
+text = "{ngay_du} ngày đạt mục tiêu, tui dán sticker"
+
+[[line]]
+kind = "goal_days"
+text = "Trong tuần có {ngay_du} ngày mình thắng, vui quá"
+
+[[line]]
+kind = "goal_days"
+text = "{ngay_du} ngày chạm vạch, tui nhảy mừng"
+
+[[line]]
+kind = "goal_days"
+text = "Tui đếm được {ngay_du} ngày xong mục tiêu"
+
+[[line]]
+kind = "goal_days"
+text = "Mục tiêu về đích {ngay_du} ngày, ngầu thật"
+
+# streak
+[[line]]
+kind = "streak"
+text = "Chuỗi đủ nước đang là {ngay} ngày nè"
+
+[[line]]
+kind = "streak"
+text = "{ngay} ngày liền rồi, giữ nhịp này nha"
+
+[[line]]
+kind = "streak"
+text = "Đang chạy chuỗi {ngay} ngày, tui hồi hộp"
+
+[[line]]
+kind = "streak"
+text = "Chuỗi {ngay} ngày, tui buộc nơ cho nó luôn"
+
+[[line]]
+kind = "streak"
+text = "{ngay} ngày liên tiếp, nghe thôi đã vui"
+
+[[line]]
+kind = "streak"
+text = "Hiện có chuỗi {ngay} ngày, tui giữ gìn cẩn thận"
+
+[[line]]
+kind = "streak"
+text = "Chuỗi dài {ngay} ngày, đừng để rớt nha"
+
+[[line]]
+kind = "streak"
+text = "{ngay} ngày nối nhau như chuỗi hạt sương"
+
+[[line]]
+kind = "streak"
+text = "Chuỗi {ngay} ngày, tui vẽ thêm đường kẻ vui"
+
+[[line]]
+kind = "streak"
+text = "Giữ {ngay} ngày đều, tui tự hào lắm"
+
+# pokes
+[[line]]
+kind = "pokes"
+text = "Có {so} cú chọc nhột nhột, tui nhớ hết"
+
+[[line]]
+kind = "pokes"
+text = "Bị chọc {so} lần, tui giả vờ giận thôi"
+
+[[line]]
+kind = "pokes"
+text = "{so} lần chọc bụng, tui cười ngặt nghẽo"
+
+[[line]]
+kind = "pokes"
+text = "Tuần này tui bị chọc {so} lần, hihi"
+
+[[line]]
+kind = "pokes"
+text = "Đếm được {so} cú chọc, tui ghi vào sổ"
+
+[[line]]
+kind = "pokes"
+text = "{so} cú chọc nhẹ, tui nhột mà thích"
+
+[[line]]
+kind = "pokes"
+text = "Có {so} lần chọc, tui nảy như bóng"
+
+[[line]]
+kind = "pokes"
+text = "Chọc {so} lần, tui lăn một vòng mới hết nhột"
+
+[[line]]
+kind = "pokes"
+text = "{so} lần chọc tui, tui dỗi một xíu thôi"
+
+[[line]]
+kind = "pokes"
+text = "Tui nhẩm: chọc {so} lần, hông ít đâu nha"
+
+# tickles
+[[line]]
+kind = "tickles"
+text = "Cù {so} lần, tui cười đến chảy cả nước"
+
+[[line]]
+kind = "tickles"
+text = "{so} lần cù, tui cười lăn lóc"
+
+[[line]]
+kind = "tickles"
+text = "Bị cù {so} lần, bụng tui mềm nhũn"
+
+[[line]]
+kind = "tickles"
+text = "Tuần này cù {so} lần, vui như hội"
+
+[[line]]
+kind = "tickles"
+text = "{so} lần cù khiến tui cười không dừng"
+
+[[line]]
+kind = "tickles"
+text = "Đếm được {so} cú cù, hihi nhột nè"
+
+[[line]]
+kind = "tickles"
+text = "Cù {so} lần, tui xin đầu hàng"
+
+[[line]]
+kind = "tickles"
+text = "{so} lần cù, tui cười ra bong bóng luôn"
+
+[[line]]
+kind = "tickles"
+text = "Tui bị cù {so} lần, nước mắt vui nè"
+
+[[line]]
+kind = "tickles"
+text = "{so} cái cù, mà tui cười hoài hông hết"
+
+# games
+[[line]]
+kind = "games"
+text = "Mình chơi {so} ván cùng nhau, vui ghê"
+
+[[line]]
+kind = "games"
+text = "{so} ván trò chơi, tui thắng thua đều vui"
+
+[[line]]
+kind = "games"
+text = "Tuần này chơi {so} ván, tui hơi mê rồi"
+
+[[line]]
+kind = "games"
+text = "Có {so} ván giải trí giữa giờ, thích nè"
+
+[[line]]
+kind = "games"
+text = "{so} ván, ván nào cũng cười như hội"
+
+[[line]]
+kind = "games"
+text = "Tui đếm được {so} ván, nhiều lắm nha"
+
+[[line]]
+kind = "games"
+text = "Chơi {so} ván, đầu óc nhẹ tênh"
+
+[[line]]
+kind = "games"
+text = "{so} ván giải lao, tui vỗ tay hết"
+
+[[line]]
+kind = "games"
+text = "Tuần này {so} ván trò chơi, tui nhớ hoài"
+
+[[line]]
+kind = "games"
+text = "Mình đã đấu {so} ván, hẹn tuần sau nữa"
+
+# eggs
+[[line]]
+kind = "eggs"
+text = "Tui giấu bí mật mà mình tìm được {so} cái"
+
+[[line]]
+kind = "eggs"
+text = "Tuần này tìm ra {so} bí mật nho nhỏ"
+
+[[line]]
+kind = "eggs"
+text = "{so} bí mật được khám phá, tui giật mình"
+
+[[line]]
+kind = "eggs"
+text = "Có {so} điều bí mật đã lộ ra, hihi"
+
+[[line]]
+kind = "eggs"
+text = "Lộ {so} bí mật, tui đỏ mặt xíu"
+
+[[line]]
+kind = "eggs"
+text = "Mình tìm thấy {so} bí mật, thông minh ghê"
+
+[[line]]
+kind = "eggs"
+text = "{so} bí mật tuần này, tui chịu thua luôn"
+
+[[line]]
+kind = "eggs"
+text = "Tui hông ngờ mình tìm ra {so} bí mật"
+
+[[line]]
+kind = "eggs"
+text = "Khám phá {so} điều mới trong tuần, tuyệt"
+
+[[line]]
+kind = "eggs"
+text = "{so} bí mật mở ra, tui vui hết cỡ"
+
+# harvests
+[[line]]
+kind = "harvests"
+text = "Vườn nhỏ cho {so} trái tuần này, ngọt ghê"
+
+[[line]]
+kind = "harvests"
+text = "Hái được {so} trái, mùi thơm cả phòng"
+
+[[line]]
+kind = "harvests"
+text = "Thu hoạch {so} trái, tui ôm mệt mà vui"
+
+[[line]]
+kind = "harvests"
+text = "Tuần này {so} trái chín, tui ăn thử một miếng"
+
+[[line]]
+kind = "harvests"
+text = "{so} trái trong rổ, tui tự hào lắm"
+
+[[line]]
+kind = "harvests"
+text = "Cây tặng mình {so} trái, cảm ơn cây nha"
+
+[[line]]
+kind = "harvests"
+text = "Gom được {so} trái, vườn sai quả ghê"
+
+[[line]]
+kind = "harvests"
+text = "{so} trái ngọt, tui tưới cây cảm ơn"
+
+[[line]]
+kind = "harvests"
+text = "Hái {so} trái, tui muốn mở tiệm trái cây"
+
+[[line]]
+kind = "harvests"
+text = "Tuần này vườn cho {so} trái, nhờ nước đều"
+
+# pets
+[[line]]
+kind = "pets"
+text = "Được vuốt {so} lần, tui ấm cả người"
+
+[[line]]
+kind = "pets"
+text = "{so} lần vuốt ve, tui rừ rừ như mèo"
+
+[[line]]
+kind = "pets"
+text = "Tuần này tui được cưng {so} lần, thích ghê"
+
+[[line]]
+kind = "pets"
+text = "Vuốt {so} lần, tui lim dim muốn ngủ"
+
+[[line]]
+kind = "pets"
+text = "{so} lần xoa đầu, tui vui tận tâm hồn"
+
+[[line]]
+kind = "pets"
+text = "Có {so} cái vuốt nhẹ nhàng, tui nhớ mãi"
+
+[[line]]
+kind = "pets"
+text = "Được vuốt {so} lần, tui nở nụ cười to"
+
+[[line]]
+kind = "pets"
+text = "{so} lần cưng nựng, tui ngoan cả tuần"
+
+[[line]]
+kind = "pets"
+text = "Vuốt tui {so} lần, tui tặng một cái ôm"
+
+[[line]]
+kind = "pets"
+text = "{so} lần vuốt ve, tui thấy mình quan trọng"
+
+# quiet_week
+[[line]]
+kind = "quiet_week"
+text = "Tuần này yên ắng, tui ngồi ngắm mưa thôi"
+
+[[line]]
+kind = "quiet_week"
+text = "Tuần nhẹ nhàng, hông có gì ồn ào hết"
+
+[[line]]
+kind = "quiet_week"
+text = "Tuần êm đềm, mình nghỉ ngơi là chính nha"
+
+[[line]]
+kind = "quiet_week"
+text = "Tuần này ít chuyện, nhưng tui vẫn vui"
+
+[[line]]
+kind = "quiet_week"
+text = "Một tuần lặng lẽ như mặt hồ buổi sáng"
+
+[[line]]
+kind = "quiet_week"
+text = "Tuần yên tĩnh, tui nghe cả tiếng cây lớn"
+
+[[line]]
+kind = "quiet_week"
+text = "Hông có gì nhiều, nhưng hai đứa mình là đủ"
+
+[[line]]
+kind = "quiet_week"
+text = "Tuần này mình thong thả, tui thấy thích"
+
+[[line]]
+kind = "quiet_week"
+text = "Tuần chậm rãi, tui xếp lại góc nhỏ của mình"
+
+[[line]]
+kind = "quiet_week"
+text = "Tuần dịu dàng như chiều mưa nhẹ"
+
+# closing
+[[line]]
+kind = "closing"
+text = "Hẹn tuần sau gặp lại nha {ten}!"
+
+[[line]]
+kind = "closing"
+text = "Cảm ơn {ten} đã cùng tui qua tuần này"
+
+[[line]]
+kind = "closing"
+text = "Chúc {ten} cuối tuần thật thoải mái"
+
+[[line]]
+kind = "closing"
+text = "Tuần sau mình viết tiếp nha {ten}"
+
+[[line]]
+kind = "closing"
+text = "Nghỉ ngơi vui vẻ nha {ten}, tui ở đây"
+
+[[line]]
+kind = "closing"
+text = "{ten} nhớ nghỉ ngơi, tui vẫn nhớ {ten}"
+
+[[line]]
+kind = "closing"
+text = "Ký tên: Giọt, bạn của {ten}"
+
+[[line]]
+kind = "closing"
+text = "Chúc {ten} một cuối tuần dễ chịu"
+
+[[line]]
+kind = "closing"
+text = "Hẹn gặp {ten} đầu tuần sau nha"
+
+[[line]]
+kind = "closing"
+text = "Tạm biệt tuần này, chào đón tuần mới nha {ten}"

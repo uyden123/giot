@@ -6,7 +6,11 @@
 use crate::character::CharacterId;
 use crate::config::ScheduleConfig;
 use crate::emotion::Mood;
+use crate::events::EventKind;
 use crate::garden::PlantKind;
+use crate::machine::MachineEvent;
+use crate::minigame::GameId;
+use crate::performance::TrickKind;
 use crate::seasonal::{Season, SeasonFlags};
 use crate::render::text::nfc;
 use crate::time::{Date, TimeOfDay, Weekday};
@@ -232,6 +236,122 @@ pub enum Ctx {
     RecallHide,
     RecallCast,
     RecallAbsence,
+    /// Double click on Giọt: the spin or backflip.
+    DoubleClick,
+    /// Tickle fit (small fast circles on the body).
+    Tickle,
+    /// The cursor rested on Giọt for a while: shy blush.
+    Linger,
+    /// The cursor circles Giọt: dizzy follow or hearts.
+    Orbit,
+    /// Mouse wheel puffs Giọt up like a balloon.
+    Puff,
+    /// The balloon popped back (too many notches).
+    PuffPop,
+    /// Clicked in the air after a throw: bounced back up.
+    Keepy,
+    /// The pot or its leaves were clicked: rustle and a butterfly.
+    PotRustle,
+    /// A cast member (Trà Sữa, Cục Đá, Mây Mẹ) was clicked.
+    CastPoke,
+    /// The plant's leaves were rubbed.
+    PlantRub,
+    /// A pest (aphid) was flicked away.
+    PestFlick,
+    /// A friend (bee, ladybug, snail) visits the plant.
+    FriendVisit,
+    /// A weed was pulled by dragging.
+    WeedPull,
+    /// A secret plant was found.
+    PlantSecret,
+    /// A golden fruit or rainbow bloom appeared.
+    GoldenFruit,
+    /// The one line of a random event (needs the `event` filter).
+    EventSay,
+    /// Giọt invites to a game at an ambient slot, with [Chơi!] [Để sau].
+    GameInvite,
+    /// The invitation was accepted.
+    GameInviteYes,
+    /// The invitation was declined.
+    GameInviteNo,
+    /// A game starts (needs the `game` filter).
+    GameIntro,
+    /// A point, a combo, a right answer in a game.
+    GameCheer,
+    /// A miss or a wrong answer in a game.
+    GameMiss,
+    /// The game was won or finished (`{ly}` score, `{so_ngay}` best).
+    GameWin,
+    /// The game was lost (`{ly}` score, `{so_ngay}` best).
+    GameLose,
+    /// A new best score (`{ly}` score).
+    GameBest,
+    /// The player quit a game.
+    GameQuit,
+    /// After an easter egg scene: how many secrets are found (`{ly}` found, `{muc_tieu}` in total).
+    EggFound,
+    /// An achievement was earned (the title is shown in the toast, the line is only Giọt's reaction).
+    AchievementNew,
+    // 0.2.0 (`Ctx::NEW3`): gestures, progress and economy, wardrobe and house, diary, performances, Pomodoro, machine, facts, pet mode, the four new side characters, update.
+    TripleClick,
+    HoldSqueeze,
+    Flick,
+    CupLinger,
+    SlowStroke,
+    DoubleRightClick,
+    RightHold,
+    DragCircle,
+    VerticalShake,
+    HeadRest,
+    QuestNew,
+    QuestStep,
+    QuestDone,
+    QuestAllDone,
+    QuestWeekly,
+    StickerNew,
+    StickerBookOpen,
+    ShopBuy,
+    FertilizerUsed,
+    GiantStage,
+    SkinChange,
+    WearChange,
+    OutfitSaved,
+    HouseNewDecor,
+    HousePlace,
+    HouseWave,
+    HouseSleep,
+    DiaryOpen,
+    DiaryClose,
+    PerformIntro,
+    PerformEnd,
+    PerformUnlock,
+    PomoStart,
+    PomoFocus,
+    PomoBreak,
+    PomoStretch,
+    PomoDone,
+    PomoStop,
+    MachineSay,
+    FactIntro,
+    FactLiked,
+    FactMore,
+    FactAllSeen,
+    PetModeOn,
+    PetModeChat,
+    PetModeOff,
+    SunArrive,
+    SunIdle,
+    SunLeave,
+    CatArrive,
+    CatIdle,
+    CatLeave,
+    FlaskArrive,
+    FlaskIdle,
+    FlaskLeave,
+    RainArrive,
+    RainIdle,
+    RainLeave,
+    UpdateFound,
 }
 
 use CharacterId as C;
@@ -242,7 +362,7 @@ const COUNTS: &[Var] = &[V::Ly, V::MucTieu];
 const NONE: &[Var] = &[];
 
 impl Ctx {
-    pub const ALL: [Ctx; 76] = [
+    pub const ALL: [Ctx; 104] = [
         Ctx::Remind, Ctx::RemindNag, Ctx::RecallIgnored, Ctx::Drank, Ctx::GoalReached, Ctx::Later, Ctx::Ignored, Ctx::MakeUp,
         Ctx::WelcomeBack, Ctx::AbsentDays, Ctx::AbsentWorry, Ctx::Monday, Ctx::MorningAsk, Ctx::MorningReply, Ctx::EndOfDay, Ctx::Summon,
         Ctx::Pet, Ctx::PetTooLong, Ctx::Poke, Ctx::PokeSulk, Ctx::PokeSplit, Ctx::Drag, Ctx::DropHigh, Ctx::ThrowScared,
@@ -254,7 +374,14 @@ impl Ctx {
         Ctx::CloudThanks, Ctx::CloudLeave, Ctx::VisitGreet, Ctx::Visit, Ctx::VisitBye, Ctx::Team, Ctx::TeamNudge,
         Ctx::Postcard, Ctx::RecallTotal, Ctx::RecallStreak, Ctx::RecallBest, Ctx::RecallYesterday, Ctx::RecallMet,
         Ctx::RecallFruits, Ctx::RecallHide, Ctx::RecallCast, Ctx::RecallAbsence,
+        Ctx::DoubleClick, Ctx::Tickle, Ctx::Linger, Ctx::Orbit, Ctx::Puff, Ctx::PuffPop, Ctx::Keepy, Ctx::PotRustle, Ctx::CastPoke, Ctx::PlantRub, Ctx::PestFlick, Ctx::FriendVisit, Ctx::WeedPull, Ctx::PlantSecret, Ctx::GoldenFruit, Ctx::EventSay, Ctx::GameInvite, Ctx::GameInviteYes, Ctx::GameInviteNo, Ctx::GameIntro, Ctx::GameCheer, Ctx::GameMiss, Ctx::GameWin, Ctx::GameLose, Ctx::GameBest, Ctx::GameQuit, Ctx::EggFound, Ctx::AchievementNew,
     ];
+
+    /// The first group of contexts added in 0.2.0, in declaration order; `new_ctx_coverage` checks their line counts.
+    /// The second group of contexts added in 0.2.0, in declaration order; `Ctx::ALL` keeps the 104 older ones and `new3_ctx_coverage` checks these.
+    pub const NEW3: [Ctx; 59] = [Ctx::TripleClick, Ctx::HoldSqueeze, Ctx::Flick, Ctx::CupLinger, Ctx::SlowStroke, Ctx::DoubleRightClick, Ctx::RightHold, Ctx::DragCircle, Ctx::VerticalShake, Ctx::HeadRest, Ctx::QuestNew, Ctx::QuestStep, Ctx::QuestDone, Ctx::QuestAllDone, Ctx::QuestWeekly, Ctx::StickerNew, Ctx::StickerBookOpen, Ctx::ShopBuy, Ctx::FertilizerUsed, Ctx::GiantStage, Ctx::SkinChange, Ctx::WearChange, Ctx::OutfitSaved, Ctx::HouseNewDecor, Ctx::HousePlace, Ctx::HouseWave, Ctx::HouseSleep, Ctx::DiaryOpen, Ctx::DiaryClose, Ctx::PerformIntro, Ctx::PerformEnd, Ctx::PerformUnlock, Ctx::PomoStart, Ctx::PomoFocus, Ctx::PomoBreak, Ctx::PomoStretch, Ctx::PomoDone, Ctx::PomoStop, Ctx::MachineSay, Ctx::FactIntro, Ctx::FactLiked, Ctx::FactMore, Ctx::FactAllSeen, Ctx::PetModeOn, Ctx::PetModeChat, Ctx::PetModeOff, Ctx::SunArrive, Ctx::SunIdle, Ctx::SunLeave, Ctx::CatArrive, Ctx::CatIdle, Ctx::CatLeave, Ctx::FlaskArrive, Ctx::FlaskIdle, Ctx::FlaskLeave, Ctx::RainArrive, Ctx::RainIdle, Ctx::RainLeave, Ctx::UpdateFound];
+
+    pub const NEW: [Ctx; 28] = [Ctx::DoubleClick, Ctx::Tickle, Ctx::Linger, Ctx::Orbit, Ctx::Puff, Ctx::PuffPop, Ctx::Keepy, Ctx::PotRustle, Ctx::CastPoke, Ctx::PlantRub, Ctx::PestFlick, Ctx::FriendVisit, Ctx::WeedPull, Ctx::PlantSecret, Ctx::GoldenFruit, Ctx::EventSay, Ctx::GameInvite, Ctx::GameInviteYes, Ctx::GameInviteNo, Ctx::GameIntro, Ctx::GameCheer, Ctx::GameMiss, Ctx::GameWin, Ctx::GameLose, Ctx::GameBest, Ctx::GameQuit, Ctx::EggFound, Ctx::AchievementNew];
 
     /// Speakers that may have lines in this ctx. Content tests require a generic fallback line for every pair listed.
     pub fn speakers(self) -> &'static [CharacterId] {
@@ -266,7 +393,16 @@ impl Ctx {
             Ctx::CloudArrive | Ctx::CloudLeave => &[C::MayMe, C::Giot],
             Ctx::CloudThanks => &[C::MayMe],
             Ctx::Visit => &[C::Visitor],
+            Ctx::CastPoke => &[C::TraSua, C::CucDa, C::MayMe],
             Ctx::VisitBye => &[C::Visitor, C::Giot],
+            Ctx::SunArrive | Ctx::SunIdle => &[C::OngMatTroi, C::Giot],
+            Ctx::SunLeave => &[C::OngMatTroi],
+            Ctx::CatArrive | Ctx::CatIdle => &[C::MeoMuop, C::Giot],
+            Ctx::CatLeave => &[C::MeoMuop],
+            Ctx::FlaskArrive | Ctx::FlaskIdle => &[C::BinhGiuNhiet, C::Giot],
+            Ctx::FlaskLeave => &[C::BinhGiuNhiet],
+            Ctx::RainArrive | Ctx::RainIdle => &[C::HatMua, C::Giot],
+            Ctx::RainLeave => &[C::HatMua],
             _ => GIOT,
         }
     }
@@ -279,6 +415,12 @@ impl Ctx {
             Ctx::AbsentDays | Ctx::RecallStreak | Ctx::RecallMet | Ctx::CloudThanks | Ctx::RecallAbsence => &[V::SoNgay],
             Ctx::HideFound | Ctx::HideTimeout | Ctx::RecallHide | Ctx::RecallBest => &[V::Ly, V::SoNgay],
             Ctx::GardenHarvest | Ctx::Team | Ctx::RecallTotal | Ctx::RecallFruits | Ctx::Later => &[V::Ly],
+            Ctx::GameWin | Ctx::GameLose => &[V::Ly, V::SoNgay],
+            Ctx::GameBest => &[V::Ly],
+            Ctx::EggFound => COUNTS,
+            // 0.2.0: `{ly}` / `{muc_tieu}` are the numbers the show hands over (`LineExtra::number`, `number2`): quest progress and target, the giant stage, rounds today, the battery percent, minutes late, uptime hours or monitor count.
+            Ctx::QuestStep | Ctx::QuestDone => COUNTS,
+            Ctx::GiantStage | Ctx::PomoDone | Ctx::MachineSay | Ctx::QuestAllDone | Ctx::StickerNew => &[V::Ly],
             Ctx::VisitGreet | Ctx::VisitBye | Ctx::TeamNudge => &[V::Nick],
             Ctx::Visit => &[V::Ly, V::MucTieu, V::Nick],
             _ => NONE,
@@ -309,8 +451,24 @@ impl Ctx {
             | Ctx::TeaChased
             | Ctx::IceArrive
             | Ctx::IceIdle
-            | Ctx::IceLeave => 2,
+            | Ctx::IceLeave
+            | Ctx::Orbit
+            | Ctx::GameInvite
+            | Ctx::GameInviteYes
+            | Ctx::GameInviteNo
+            | Ctx::Flick
+            | Ctx::SlowStroke
+            | Ctx::DoubleRightClick
+            | Ctx::RightHold
+            | Ctx::HeadRest
+            | Ctx::SunArrive
+            | Ctx::SunIdle
+            | Ctx::SunLeave
+            | Ctx::CatArrive
+            | Ctx::CatIdle
+            | Ctx::CatLeave => 2,
             Ctx::Monday | Ctx::ThrowFun | Ctx::Ride | Ctx::RideFall | Ctx::RideFling | Ctx::Ambient | Ctx::HideFound | Ctx::HideTimeout | Ctx::RecallHide => 3,
+            Ctx::DragCircle | Ctx::VerticalShake | Ctx::FlaskArrive | Ctx::FlaskIdle | Ctx::FlaskLeave => 3,
             Ctx::IceKeeper | Ctx::Postcard => 4,
             _ => 1,
         }
@@ -324,11 +482,15 @@ impl Ctx {
         }
     }
 
-    /// Lines in these ctxs must set the matching targeting field (`app` / `plant` / `feeling`).
+    /// Lines in these ctxs must set the matching targeting field (`app` / `plant` / `feeling` / `game` / `event`).
     pub fn required_filter(self) -> Option<&'static str> {
         match self {
             Ctx::AppReact => Some("app"),
             Ctx::PlantIntro => Some("plant"),
+            Ctx::GameIntro => Some("game"),
+            Ctx::EventSay => Some("event"),
+            Ctx::PerformIntro => Some("trick"),
+            Ctx::MachineSay => Some("machine"),
             Ctx::MorningReply => Some("feeling"),
             _ => None,
         }
@@ -364,6 +526,18 @@ pub struct Line {
     pub app: Filter<AppCategory>,
     #[serde(default)]
     pub plant: Filter<PlantKind>,
+    /// The minigame this line is about (`game_intro` requires it; the other game ctxs may use it).
+    #[serde(default)]
+    pub game: Filter<GameId>,
+    /// The random event this line is about (`event_say` requires it).
+    #[serde(default)]
+    pub event: Filter<EventKind>,
+    /// The performance this line introduces (`perform_intro` requires it).
+    #[serde(default)]
+    pub trick: Filter<TrickKind>,
+    /// The machine remark this line is about (`machine_say` requires it).
+    #[serde(default)]
+    pub machine: Filter<MachineEvent>,
     /// Eligible only once this story chapter has been told (season 2 lines use 8).
     #[serde(default)]
     pub after_chapter: Option<u8>,
@@ -395,6 +569,14 @@ pub struct Query {
     pub feeling: Option<Feeling>,
     pub app: Option<AppCategory>,
     pub plant: Option<PlantKind>,
+    /// The game being played (game ctxs).
+    pub game: Option<GameId>,
+    /// The event being played (`event_say`).
+    pub event: Option<EventKind>,
+    /// The performance being introduced (`perform_intro`).
+    pub trick: Option<TrickKind>,
+    /// The machine remark being made (`machine_say`).
+    pub machine: Option<MachineEvent>,
     /// Highest chapter told so far.
     pub chapter_told: Option<u8>,
 }
@@ -460,11 +642,15 @@ impl Line {
             && self.feeling.matches_opt(q.feeling.as_ref())
             && self.app.matches_opt(q.app.as_ref())
             && self.plant.matches_opt(q.plant.as_ref())
+            && self.game.matches_opt(q.game.as_ref())
+            && self.event.matches_opt(q.event.as_ref())
+            && self.trick.matches_opt(q.trick.as_ref())
+            && self.machine.matches_opt(q.machine.as_ref())
             && self.after_chapter.is_none_or(|c| q.chapter_told.is_some_and(|told| told >= c))
             && !(self.teasing && q.feeling == Some(Feeling::Tired))
     }
 
-    /// Concrete (non-`any`) targeting filters among mood/time/weekday/season/feeling/app/plant, plus 1 when
+    /// Concrete (non-`any`) targeting filters among mood/time/weekday/season/feeling/app/plant/game/event, plus 1 when
     /// `self.level == level` (the current tier's voice outweighs lower tiers). Weight in `pick` = `1 + 3 * specificity`.
     pub fn specificity(&self, level: u8) -> u32 {
         let concrete = [
@@ -475,6 +661,10 @@ impl Line {
             self.feeling.is_any(),
             self.app.is_any(),
             self.plant.is_any(),
+            self.game.is_any(),
+            self.event.is_any(),
+            self.trick.is_any(),
+            self.machine.is_any(),
         ];
         concrete.iter().filter(|any| !**any).count() as u32 + u32::from(self.level == level)
     }
@@ -528,6 +718,10 @@ impl Dialogue {
                 feeling: Filter::Any,
                 app: Filter::Any,
                 plant: Filter::Any,
+                game: Filter::Any,
+                event: Filter::Any,
+                trick: Filter::Any,
+                machine: Filter::Any,
                 after_chapter: None,
                 text: text.to_string(),
             });
@@ -634,6 +828,8 @@ pub fn validate_lines(lines: &[Line]) -> Vec<String> {
         let missing = match l.ctx.required_filter() {
             Some("app") => l.app.is_any(),
             Some("plant") => l.plant.is_any(),
+            Some("game") => l.game.is_any(),
+            Some("event") => l.event.is_any(),
             Some("feeling") => l.feeling.is_any(),
             _ => false,
         };
@@ -864,7 +1060,7 @@ mod tests {
 
     #[test]
     fn ctx_tables_cover_every_ctx() {
-        for c in Ctx::ALL {
+        for c in Ctx::ALL.into_iter().chain(Ctx::NEW3) {
             assert!(!c.speakers().is_empty());
             assert!((1..=4).contains(&c.min_level()));
         }
@@ -886,6 +1082,10 @@ mod tests {
             feeling: None,
             app: None,
             plant: None,
+            game: None,
+            event: None,
+            trick: None,
+            machine: None,
             chapter_told: None,
         }
     }
