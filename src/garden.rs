@@ -148,7 +148,7 @@ impl PlantKind {
     }
 }
 
-/// Stages at `tuning::STAGE_THRESHOLDS` cups: 0 seed, 8 sprout, 30 sapling, 70 grown, 110 bud, 150 flower, 190 fruit.
+/// Stages at `tuning::STAGE_THRESHOLDS` cups: 0 seed, 3 sprout, 10 sapling, 22 grown, 36 bud, 50 flower, 65 fruit.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum GardenStage {
@@ -308,13 +308,13 @@ impl FertilizerKind {
     /// The table: growth per cup and chance bonuses last `cups` cups of watering, the giant fertilizer is instant.
     pub fn effect(self) -> FertilizerEffect {
         let (extra_growth_per_cup, cups, golden_bonus, rainbow_bonus, giant_steps) = match self {
-            FertilizerKind::Basic => (1, 5, 0.0, 0.0, 0),
-            FertilizerKind::Fast => (2, 10, 0.0, 0.0, 0),
-            FertilizerKind::Super => (4, 12, 0.0, 0.0, 0),
+            FertilizerKind::Basic => (1, 4, 0.0, 0.0, 0),
+            FertilizerKind::Fast => (1, 10, 0.0, 0.0, 0),
+            FertilizerKind::Super => (2, 12, 0.0, 0.0, 0),
             FertilizerKind::GoldenChance => (1, 15, 0.30, 0.0, 0),
             FertilizerKind::Giant => (0, 0, 0.0, 0.0, 2),
             FertilizerKind::Rainbow => (1, 15, 0.0, 0.30, 0),
-            FertilizerKind::Everbloom => (2, 20, 0.05, 0.10, 0),
+            FertilizerKind::Everbloom => (1, 20, 0.05, 0.10, 0),
             FertilizerKind::Lucky => (1, 10, 0.15, 0.15, 0),
         };
         FertilizerEffect { extra_growth_per_cup, cups, golden_bonus, rainbow_bonus, giant_steps }
@@ -562,6 +562,14 @@ impl GardenState {
         self.harvest_with(ctx, rng, true)
     }
 
+    /// Adds `n` fruits of `plant` to the basket without touching the plant in the pot (a shared tree's harvest).
+    pub fn add_to_basket(&mut self, plant: PlantKind, n: u32) {
+        match self.basket.iter_mut().find(|entry| entry.plant == plant) {
+            Some(entry) => entry.count = entry.count.saturating_add(n),
+            None => self.basket.push(BasketEntry { plant, count: n, golden: 0 }),
+        }
+    }
+
     fn harvest_with(&mut self, ctx: HarvestCtx, rng: &mut fastrand::Rng, secrets: bool) -> Harvest {
         let picked = self.plant;
         let golden = self.rare == RareVariant::Golden;
@@ -695,17 +703,13 @@ mod tests {
 
     #[test]
     fn stage_boundaries() {
-        assert_eq!(stage_for(0), GardenStage::Seed);
-        assert_eq!(stage_for(7), GardenStage::Seed);
-        assert_eq!(stage_for(8), GardenStage::Sprout);
-        assert_eq!(stage_for(29), GardenStage::Sprout);
-        assert_eq!(stage_for(30), GardenStage::Sapling);
-        assert_eq!(stage_for(70), GardenStage::Grown);
-        assert_eq!(stage_for(110), GardenStage::Bud);
-        assert_eq!(stage_for(149), GardenStage::Bud);
-        assert_eq!(stage_for(150), GardenStage::Flower);
-        assert_eq!(stage_for(189), GardenStage::Flower);
-        assert_eq!(stage_for(190), GardenStage::Fruit);
+        assert_eq!(STAGE_THRESHOLDS, [0, 3, 10, 22, 36, 50, 65], "about 65 cups from seed to fruit");
+        for (i, &at) in STAGE_THRESHOLDS.iter().enumerate() {
+            assert_eq!(stage_for(at), GardenStage::ALL[i], "{at}");
+            if i > 0 {
+                assert_eq!(stage_for(at - 1), GardenStage::ALL[i - 1], "{at} - 1");
+            }
+        }
         assert_eq!(stage_for(u32::MAX), GardenStage::Fruit);
     }
 
@@ -722,14 +726,15 @@ mod tests {
     #[test]
     fn growth_position_is_smooth_and_matches_stages() {
         assert_eq!(growth_position(0), 0.0);
-        assert_eq!(growth_position(8), 1.0);
-        assert!((growth_position(19) - 1.5).abs() < 1e-6);
-        assert_eq!(growth_position(190), 6.0);
+        for (i, &at) in STAGE_THRESHOLDS.iter().enumerate() {
+            assert_eq!(growth_position(at), i as f32, "{at}");
+        }
         assert_eq!(growth_position(u32::MAX), 6.0);
+        let narrowest = STAGE_THRESHOLDS.windows(2).map(|w| w[1] - w[0]).min().unwrap_or(1) as f32;
         let mut previous = growth_position(0);
-        for cups in 1..=200 {
+        for cups in 1..=FRUIT_GROWTH + 10 {
             let p = growth_position(cups);
-            assert!(p >= previous && p - previous <= 1.0 / 8.0 + 1e-6, "jump at {cups}: {previous} -> {p}");
+            assert!(p >= previous && p - previous <= 1.0 / narrowest + 1e-6, "jump at {cups}: {previous} -> {p}");
             assert_eq!(p.floor() as usize, stage_for(cups) as usize, "cups {cups}");
             previous = p;
         }
@@ -739,26 +744,17 @@ mod tests {
     fn grows_with_cups_until_fruit() {
         let mut g = GardenState::default();
         let mut changes = Vec::new();
-        for cup in 1..=190u32 {
+        for cup in 1..=FRUIT_GROWTH {
             let out = g.water();
-            assert_eq!(out.ready_to_harvest, cup == 190);
+            assert_eq!(out.ready_to_harvest, cup == FRUIT_GROWTH);
             if out.stage_changed {
                 changes.push((cup, g.stage()));
             }
         }
-        assert_eq!(
-            changes,
-            vec![
-                (8, GardenStage::Sprout),
-                (30, GardenStage::Sapling),
-                (70, GardenStage::Grown),
-                (110, GardenStage::Bud),
-                (150, GardenStage::Flower),
-                (190, GardenStage::Fruit)
-            ]
-        );
+        let expected: Vec<(u32, GardenStage)> = STAGE_THRESHOLDS.iter().copied().zip(GardenStage::ALL).skip(1).collect();
+        assert_eq!(changes, expected);
         let out = g.water();
-        assert_eq!(g.growth, 190);
+        assert_eq!(g.growth, FRUIT_GROWTH);
         assert_eq!(out, WaterOutcome { stage_changed: false, ready_to_harvest: true, giant_stage: None });
     }
 
@@ -833,19 +829,19 @@ mod tests {
 
     #[test]
     fn never_dies() {
-        let mut g = GardenState { growth: 75, ..GardenState::default() };
+        let mut g = GardenState { growth: 25, ..GardenState::default() };
         let mut day = d(2027, 1, 4);
         for _ in 0..400 {
             let previous = day;
             day = day.add_days(1);
             g.new_day(day, Some(record(previous, 0, 8)));
             assert!(g.freshness_level() >= DROOP_FRESHNESS);
-            assert_eq!(g.growth, 75);
+            assert_eq!(g.growth, 25);
             assert_eq!(g.plant, PlantKind::Watermelon);
             assert_eq!(g.stage(), GardenStage::Grown);
         }
         g.water();
-        assert_eq!(g.growth, 76);
+        assert_eq!(g.growth, 26);
     }
 
     #[test]
@@ -1012,7 +1008,7 @@ mod tests {
     fn fertilizers_change_growth_as_documented() {
         let plain = |cups: u32| (0..cups).fold(GardenState::default(), |mut g, _| (g.water(), g).1).growth;
         assert_eq!(plain(10), 10);
-        for (kind, per_cup, cups) in [(FertilizerKind::Basic, 2, 5), (FertilizerKind::Fast, 3, 10), (FertilizerKind::Super, 5, 12), (FertilizerKind::Everbloom, 3, 20)] {
+        for (kind, per_cup, cups) in [(FertilizerKind::Basic, 2, 4), (FertilizerKind::Fast, 2, 10), (FertilizerKind::Super, 3, 12), (FertilizerKind::Everbloom, 2, 20)] {
             let mut g = GardenState::default();
             assert!(g.fertilize(kind));
             assert_eq!(g.fertilizer, Some(ActiveFertilizer { kind, cups_left: cups }));
@@ -1078,18 +1074,18 @@ mod tests {
         let mut g = GardenState { growth: FRUIT_GROWTH - 1, ..GardenState::default() };
         g.fertilize(FertilizerKind::Super);
         g.water();
-        assert_eq!((g.growth, g.giant_cups), (FRUIT_GROWTH, 4));
+        assert_eq!((g.growth, g.giant_cups), (FRUIT_GROWTH, 2));
         let mut fast = at_fruit();
         fast.fertilize(FertilizerKind::Super);
         for _ in 0..12 {
             fast.water();
         }
-        assert_eq!((fast.giant, fast.giant_cups), (2, 0), "12 cups of five make two stages of thirty");
+        assert_eq!((fast.giant, fast.giant_cups), (1, 6), "12 cups of three make one stage of thirty and six over");
     }
 
     #[test]
     fn a_giant_fertilizer_needs_the_fruit_stage_and_skips_two_stages() {
-        let mut young = GardenState { growth: 100, ..GardenState::default() };
+        let mut young = GardenState { growth: FRUIT_GROWTH - 10, ..GardenState::default() };
         assert!(!young.fertilize(FertilizerKind::Giant) && young.giant == 0 && young.fertilizer.is_none());
         let mut g = at_fruit();
         g.fertilize(FertilizerKind::Fast);

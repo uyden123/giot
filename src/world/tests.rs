@@ -1475,7 +1475,8 @@ fn a_tease_reaches_the_neighbor_who_can_tease_back() {
     let tease = crate::coworker::encode_social(&cfg.lan.room, &SocialMsg { from: "Minh".into(), to: "Lan".into(), body: SocialBody::Tease(TeaseKind::Tickle) });
     lan_tick(&mut h, &neighbor_inbox("Minh", &cfg, vec![tease]));
     assert_eq!(h.world.memory().coworker.teases_got, 1);
-    assert!(until_ticking(&mut h, 240, |w| w.show.as_ref().and_then(|s| s.test_bubble()).is_some_and(|(t, c)| t.contains("Minh") && c.len() == 2)));
+    assert!(until_ticking(&mut h, 900, |w| w.show.as_ref().and_then(|s| s.test_bubble()).is_some_and(|(t, c)| t.contains("Minh") && c.len() == 2)));
+    lan_tick(&mut h, &neighbor_inbox("Minh", &cfg, Vec::new()));
     h.effects.clear();
     h.answer(0);
     assert!(social_sent(&h.effects).iter().any(|m| m.to == "Minh" && m.body == SocialBody::Tease(TeaseKind::Tickle)), "teased back");
@@ -1516,7 +1517,7 @@ fn an_accepted_invitation_makes_one_tree_both_cups_water() {
     assert_eq!(lan_h.world.memory().coworker.invited, vec!["Minh".to_string()]);
 
     lan_tick(&mut minh, &neighbor_inbox("Lan", &cfg, invite));
-    assert!(until_ticking(&mut minh, 240, |w| w.show.as_ref().and_then(|s| s.test_bubble()).is_some_and(|(t, c)| t.contains("tưới") && c.len() == 2)));
+    assert!(until_ticking(&mut minh, 900, |w| w.show.as_ref().and_then(|s| s.test_bubble()).is_some_and(|(t, c)| t.contains("tưới") && c.len() == 2)));
     minh.effects.clear();
     minh.answer(0);
     assert!(minh.world.memory().coworker.tree.as_ref().is_some_and(|t| t.same(&tree.owner, tree.seed) && t.has("Minh")));
@@ -1546,12 +1547,12 @@ fn a_visit_sends_giot_away_and_brings_it_home() {
     let fx = h.world.coworker(CoworkerAct::Visit { to: "Minh".into() }, h.now(), h.mono());
     assert!(fx.iter().any(|e| matches!(e, Effect::LanSend(l) if l.ends_with("|Lan|Minh|visit"))));
     assert_eq!(h.world.memory().coworker.visits_out, 1);
-    assert!(until_ticking(&mut h, 240, |w| w.show.as_ref().and_then(|s| s.test_bubble()).is_some_and(|(t, _)| t.contains("Minh"))));
+    assert!(until_ticking(&mut h, 900, |w| w.show.as_ref().and_then(|s| s.test_bubble()).is_some_and(|(t, _)| t.contains("Minh"))));
     assert!(h.until(40, |w| w.show.is_none()));
     h.wait(crate::coworker::VISIT_AWAY_MS);
     lan_tick(&mut h, &neighbor_inbox("Minh", &cfg, Vec::new()));
     h.frame();
-    assert!(until_ticking(&mut h, 240, |w| w.show.as_ref().and_then(|s| s.test_bubble()).is_some_and(|(t, _)| t.contains("về rồi"))));
+    assert!(until_ticking(&mut h, 900, |w| w.show.as_ref().and_then(|s| s.test_bubble()).is_some_and(|(t, _)| t.contains("về rồi"))));
 }
 
 #[test]
@@ -1562,8 +1563,81 @@ fn a_neighbor_visit_plays_the_visit_scene_with_that_neighbor() {
     h.clock_jump();
     let visit = crate::coworker::encode_social(&cfg.lan.room, &SocialMsg { from: "Minh".into(), to: "Lan".into(), body: SocialBody::Visit });
     lan_tick(&mut h, &neighbor_inbox("Minh", &cfg, vec![visit]));
-    h.frame();
-    h.frame();
-    assert_eq!(h.show().and_then(|s| s.test_scene()).as_deref(), Some("visit"));
+    assert!(until_ticking(&mut h, 900, |w| w.show.as_ref().and_then(|s| s.test_scene()).as_deref() == Some("visit")), "after the reminder, at least five minutes from it");
     assert!(h.until(20, |w| w.show.as_ref().is_some_and(|s| s.test_other() == Some(CharacterId::Visitor))));
+}
+
+#[test]
+fn the_shared_tree_ripens_pays_everyone_and_sows_the_next_season() {
+    let cfg = lan_config();
+    let mut h = Harness::new(cfg.clone(), settled_memory(MONDAY), at(MONDAY, 10, 0), 5);
+    h.clock_jump();
+    lan_tick(&mut h, &neighbor_inbox("Minh", &cfg, Vec::new()));
+    let mut tree = crate::coworker::SharedTree::new("Lan", 9, crate::garden::PlantKind::Orange);
+    tree.members.push(crate::coworker::TreeMember { nick: "Minh".into(), waterings: crate::coworker::TREE_CYCLE - 1 });
+    h.world.core.memory.coworker.tree = Some(tree);
+    let dew = h.world.memory().wallet.dew;
+    h.world.on_menu(MenuCmd::Drink, h.now(), h.mono());
+    let c = &h.world.memory().coworker;
+    assert_eq!((c.tree_harvested, c.tree_harvests), (1, 1));
+    assert!(h.world.memory().garden.basket.iter().any(|e| e.plant == crate::garden::PlantKind::Orange && e.count >= 1));
+    assert!(h.world.memory().wallet.dew > dew, "paid for the harvest");
+    let t = c.tree.clone().expect("tree");
+    assert_eq!((t.stage(), t.seasons()), (crate::garden::GardenStage::Seed, 1));
+    assert!(h.world.core.cowork.queue.iter().any(|s| matches!(s, crate::coworker::SocialShow::News(l) if l.contains("chín"))));
+    assert!(crate::achievement::earned(h.world.memory(), &cfg.schedule).contains(&crate::achievement::Achievement::SharedHarvest));
+    h.world.on_menu(MenuCmd::Drink, h.now(), h.mono());
+    assert_eq!(h.world.memory().coworker.tree_harvests, 1, "one season pays once");
+}
+
+#[test]
+fn teases_that_pile_up_play_as_one_appearance() {
+    use crate::coworker::{SocialShow, TeaseKind};
+    let mut h = Harness::new(lan_config(), settled_memory(MONDAY), at(MONDAY, 10, 0), 5);
+    for from in ["Minh", "Hoa", "Minh", "Tú"] {
+        h.world.core.queue_social(SocialShow::Teased { from: from.into(), kind: TeaseKind::Pillow, also: Vec::new() });
+    }
+    let q: Vec<_> = h.world.core.cowork.queue.iter().cloned().collect();
+    assert_eq!(q, vec![SocialShow::Teased { from: "Minh".into(), kind: TeaseKind::Pillow, also: vec!["Hoa".into(), "Tú".into()] }]);
+}
+
+#[test]
+fn a_reminder_during_a_visit_brings_giot_home_first() {
+    use crate::coworker::CoworkerAct;
+    let cfg = lan_config();
+    let mut h = Harness::new(cfg.clone(), settled_memory(MONDAY), at(MONDAY, 10, 0), 5);
+    h.clock_jump();
+    lan_tick(&mut h, &neighbor_inbox("Minh", &cfg, Vec::new()));
+    h.world.coworker(CoworkerAct::Visit { to: "Minh".into() }, h.now(), h.mono());
+    assert!(h.until(60, |w| w.show.is_none() && w.pending.is_none()));
+    h.world.core.cowork.queue.clear();
+    h.world.pending = Some(ShowRequest::Reminder(crate::scheduler::RemindInfo { nag: 0, welcome_back: false, last_of_shift: false }));
+    assert!(h.until(30, |w| w.show.as_ref().and_then(|s| s.test_bubble()).is_some_and(|(t, _)| t.contains("chạy từ chỗ Minh về"))));
+    assert!(h.world.core.cowork.away.is_none(), "home again; no separate homecoming later");
+}
+
+#[test]
+fn a_coworker_who_renamed_keeps_watering_the_tree_under_the_new_name() {
+    use crate::coworker::{SharedTree, SocialBody, SocialMsg, TreeMember};
+    let cfg = lan_config();
+    let mut h = Harness::new(cfg.clone(), settled_memory(MONDAY), at(MONDAY, 10, 0), 5);
+    h.clock_jump();
+    let mut mine = SharedTree::new("Lan", 4, crate::garden::PlantKind::Apple);
+    mine.members.push(TreeMember { nick: "Minh".into(), waterings: 7 });
+    h.world.core.memory.coworker.tree = Some(mine.clone());
+    let mut theirs = mine.clone();
+    theirs.members.push(TreeMember { nick: "Minh Anh".into(), waterings: 2 });
+    let gossip = crate::coworker::encode_social(&cfg.lan.room, &SocialMsg { from: "Minh Anh".into(), to: crate::coworker::EVERYONE.into(), body: SocialBody::Tree(theirs) });
+    let stranger = crate::coworker::encode_social(&cfg.lan.room, &SocialMsg { from: "Minh Anh".into(), to: crate::coworker::EVERYONE.into(), body: SocialBody::Tree({
+        let mut t = mine.clone();
+        t.members.push(TreeMember { nick: "Kẻ lạ".into(), waterings: 50 });
+        t
+    }) });
+    lan_tick(&mut h, &neighbor_inbox("Minh Anh", &cfg, vec![gossip]));
+    let t = h.world.memory().coworker.tree.clone().expect("tree");
+    assert!(t.has("Minh Anh") && t.has("Minh"), "{t:?}");
+    assert_eq!(t.total(), 9, "the old name keeps its count, nothing counted twice");
+    h.wait(60_000);
+    lan_tick(&mut h, &neighbor_inbox("Minh Anh", &cfg, vec![stranger]));
+    assert!(!h.world.memory().coworker.tree.as_ref().is_some_and(|t| t.has("Kẻ lạ")), "only the sender itself may join this way");
 }

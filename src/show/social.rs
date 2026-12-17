@@ -30,9 +30,15 @@ impl Show {
     pub(super) fn start_social(&mut self, event: crate::coworker::SocialShow, core: &mut Core, live: bool) {
         let today = self.now.date;
         let beats = match &event {
-            SocialShow::Teased { from, kind } => {
+            SocialShow::Teased { from, kind, also } => {
                 let (action, expr) = reaction(*kind);
-                let mut b = say(&kind.received_vi(from), action, Some(expr));
+                let mut text = kind.received_vi(from);
+                match also.len() {
+                    0 => {}
+                    1 => text.push_str(&format!(" Rồi {} cũng nhào vô!", also[0])),
+                    n => text.push_str(&format!(" Rồi {} và {} người nữa cũng nhào vô!", also[0], n - 1)),
+                }
+                let mut b = say(&text, action, Some(expr));
                 b.choices = vec![("Trêu lại!".to_string(), Some(ChoiceEffect::TeaseBack)), ("Hừ, kệ".to_string(), None)];
                 vec![b]
             }
@@ -59,7 +65,7 @@ impl Show {
                 return;
             }
             SocialShow::TreeInvite { from, tree } => {
-                let mut b = say(&format!("{from} rủ Giọt trồng cây {} chung nè! Mỗi ly nước của ai cũng là một lần tưới.", tree.plant.name_vi()), SceneAction::Jump, Some(Expression::Curious));
+                let mut b = say(&format!("{from} rủ Giọt trồng cây {} chung nè! Mỗi ly nước của ai cũng là một lần tưới.", tree.plant_now().name_vi()), SceneAction::Jump, Some(Expression::Curious));
                 b.choices = vec![("Trồng chung!".to_string(), Some(ChoiceEffect::TreeJoin)), ("Để sau".to_string(), None)];
                 vec![b]
             }
@@ -73,12 +79,12 @@ impl Show {
     /// [Trêu lại!] and [Trồng chung!].
     pub(super) fn social_choice(&mut self, effect: &ChoiceEffect, cursor: &mut Cursor, core: &mut Core) {
         match (effect, self.social.clone()) {
-            (ChoiceEffect::TeaseBack, Some(SocialShow::Teased { from, kind })) if !self.replay => {
+            (ChoiceEffect::TeaseBack, Some(SocialShow::Teased { from, kind, .. })) if !self.replay => {
                 let line = if core.tease(&from, kind, self.now_ms) { kind.sent_vi(&from) } else { format!("Thôi để lát nữa trả đũa {from} sau!") };
                 cursor.insert_next(vec![say(&line, SceneAction::Giggle, Some(Expression::Smug))]);
             }
             (ChoiceEffect::TreeJoin, Some(SocialShow::TreeInvite { from, tree })) if !self.replay => {
-                let plant = tree.plant.name_vi();
+                let plant = tree.plant_now().name_vi();
                 core.join_tree(tree);
                 if let Some(g) = self.giot.as_mut() {
                     g.burst(Particle::Heart, self.now_ms);

@@ -50,6 +50,10 @@ pub enum QuestMetric {
     Performances,
     Pomodoros,
     Visits,
+    /// Teases sent to coworkers (teasing back included).
+    Teases,
+    /// Our Giọt sent over to a coworker.
+    VisitsOut,
     Summons,
     OutfitChanges,
     DecorPlaced,
@@ -66,9 +70,14 @@ impl QuestMetric {
         matches!(self, QuestMetric::GamesPlayed | QuestMetric::GamesWon | QuestMetric::GamesDistinct)
     }
 
+    /// Counted only from coworkers on the LAN.
+    fn needs_lan(self) -> bool {
+        matches!(self, QuestMetric::Visits | QuestMetric::Teases | QuestMetric::VisitsOut)
+    }
+
     /// False when the feature the metric counts is switched off.
     pub fn is_available(self, facts: &DrawFacts) -> bool {
-        (facts.garden || !self.needs_garden()) && (facts.minigames || !self.needs_minigames())
+        (facts.garden || !self.needs_garden()) && (facts.minigames || !self.needs_minigames()) && (facts.lan || !self.needs_lan())
     }
 }
 
@@ -443,6 +452,24 @@ mod tests {
             book.draw_day(&mut log, &f, &mut rng);
             assert!(log.today.iter().all(|q| !matches!(book.get(&q.id).unwrap().metric, QuestMetric::Waterings | QuestMetric::GamesPlayed)));
         }
+    }
+
+    #[test]
+    fn coworker_quests_come_only_with_the_lan_on() {
+        let book = QuestBook::embedded().expect("embedded quests");
+        let lan_metric = |log: &QuestLog| log.today.iter().any(|q| matches!(book.get(&q.id).map(|d| d.metric), Some(QuestMetric::Visits | QuestMetric::Teases | QuestMetric::VisitsOut)));
+        let (mut off, mut on) = (false, false);
+        for day in 0..300 {
+            let mut rng = fastrand::Rng::with_seed(u64::from(day));
+            let mut log = QuestLog::default();
+            book.draw_day(&mut log, &DrawFacts { level: 3, ..facts(day) }, &mut rng);
+            off |= lan_metric(&log);
+            let mut log = QuestLog::default();
+            book.draw_day(&mut log, &DrawFacts { level: 3, lan: true, ..facts(day) }, &mut rng);
+            on |= lan_metric(&log);
+        }
+        assert!(!off, "LAN off: never a quest only coworkers can finish");
+        assert!(on, "LAN on: they come up");
     }
 
     #[test]

@@ -20,8 +20,13 @@ pub const SOCIAL_PREFIX: &[u8] = b"GIOT|2|";
 pub const TREE_MEMBERS_MAX: usize = 6;
 /// Highest per-member watering count on the wire.
 pub const TREE_WATER_MAX: u32 = 99_999;
-/// Total waterings at which the shared tree reaches each `GardenStage` (seed .. fruit).
-pub const TREE_STAGE_AT: [u32; 7] = [0, 4, 10, 20, 34, 52, 75];
+/// Waterings in one season of the shared tree: at this many the tree is picked and the next one sown (0.3.1).
+pub const TREE_CYCLE: u32 = 100;
+/// Waterings into the season at which the shared tree reaches each `GardenStage` (seed .. fruit); fruit hangs until `TREE_CYCLE`.
+pub const TREE_STAGE_AT: [u32; 7] = [0, 6, 15, 30, 50, 70, 85];
+/// What a new shared tree, and each season after it, may grow: plants every level can grow.
+pub const TREE_PLANTS: [PlantKind; 8] =
+    [PlantKind::Orange, PlantKind::Apple, PlantKind::Mango, PlantKind::Sunflower, PlantKind::Tomato, PlantKind::Strawberry, PlantKind::PeachBlossom, PlantKind::Watermelon];
 /// Invitations we remember (nicknames allowed to join our tree).
 pub const INVITED_MAX: usize = 8;
 /// Social datagrams one sender may land on us in `GATE_WINDOW_MS`; the rest are dropped quietly.
@@ -31,6 +36,8 @@ pub const GATE_WINDOW_MS: u64 = 10 * 60 * 1000;
 pub const TEASE_COOLDOWN_MS: u64 = 2 * 60 * 1000;
 /// How long Giọt stays at a neighbor's before coming home.
 pub const VISIT_AWAY_MS: u64 = 10 * 60 * 1000;
+/// Coworker shows keep this many minutes away from a reminder (ambient moments keep `AMBIENT_REMIND_GAP_MIN`).
+pub const SOCIAL_REMIND_GAP_MIN: i64 = 5;
 /// Chance per LAN tick (30 s) that Giọt sneaks off to tease someone on its own; at most once a day.
 pub const AUTO_TEASE_CHANCE: f64 = 1.0 / 240.0;
 
@@ -135,26 +142,51 @@ impl SharedTree {
         self.members.iter().fold(0u32, |sum, m| sum.saturating_add(m.waterings))
     }
 
+    /// Seasons already picked: every member's copy counts the same, so every copy harvests at the same watering.
+    pub fn seasons(&self) -> u32 {
+        self.total() / TREE_CYCLE
+    }
+
+    /// Waterings into the current season.
+    fn within(&self) -> u32 {
+        self.total() % TREE_CYCLE
+    }
+
+    /// The plant of season `n`: the first is the one planted, the next ones follow from the tree's seed, the same on every copy.
+    pub fn plant_of(&self, season: u32) -> PlantKind {
+        if season == 0 {
+            return self.plant;
+        }
+        let h = self.seed.wrapping_mul(0x9E37_79B1).wrapping_add(season.wrapping_mul(0x85EB_CA6B)).rotate_left(13);
+        TREE_PLANTS[h as usize % TREE_PLANTS.len()]
+    }
+
+    /// The plant growing now.
+    pub fn plant_now(&self) -> PlantKind {
+        self.plant_of(self.seasons())
+    }
+
     pub fn stage(&self) -> GardenStage {
-        let total = self.total();
-        let i = TREE_STAGE_AT.iter().rposition(|at| total >= *at).unwrap_or(0);
+        let within = self.within();
+        let i = TREE_STAGE_AT.iter().rposition(|at| within >= *at).unwrap_or(0);
         GardenStage::ALL[i]
     }
 
-    /// (waterings into the current stage, waterings the stage needs); `None` once it bears fruit.
-    pub fn progress(&self) -> Option<(u32, u32)> {
+    /// (waterings into the current stage, waterings it needs); at fruit, toward the harvest.
+    pub fn progress(&self) -> (u32, u32) {
         let i = GardenStage::ALL.iter().position(|s| *s == self.stage()).unwrap_or(0);
-        let next = *TREE_STAGE_AT.get(i + 1)?;
-        Some((self.total() - TREE_STAGE_AT[i], next - TREE_STAGE_AT[i]))
+        let next = TREE_STAGE_AT.get(i + 1).copied().unwrap_or(TREE_CYCLE);
+        (self.within() - TREE_STAGE_AT[i], next - TREE_STAGE_AT[i])
     }
 
     /// The growth value the plant renderer takes (0.0 seed .. 6.0 fruit), smooth between stages.
     pub fn growth(&self) -> f32 {
         let i = GardenStage::ALL.iter().position(|s| *s == self.stage()).unwrap_or(0);
-        match self.progress() {
-            Some((into, need)) => i as f32 + into as f32 / need.max(1) as f32,
-            None => 6.0,
+        if i >= 6 {
+            return 6.0;
         }
+        let (into, need) = self.progress();
+        i as f32 + into as f32 / need.max(1) as f32
     }
 
     /// One watering by `nick` (a member, or a newcomer while there is room); false when it could not count.
@@ -207,6 +239,10 @@ pub struct CoworkerMemory {
     pub visits_out: u32,
     /// The last day Giọt teased someone on its own.
     pub auto_tease_day: Option<Date>,
+    /// Seasons of `tree` this copy has already picked (and paid); local, never on the wire.
+    pub tree_harvested: u32,
+    /// Shared-tree harvests over every tree (achievements).
+    pub tree_harvests: u32,
 }
 
 impl CoworkerMemory {
@@ -361,8 +397,8 @@ pub enum CoworkerAct {
 /// A short appearance a social event asks for (`ShowRequest::Social`).
 #[derive(Clone, Debug, PartialEq)]
 pub enum SocialShow {
-    /// Someone teased us: Giọt reacts, [Trêu lại!] [Hừ, kệ].
-    Teased { from: String, kind: TeaseKind },
+    /// Someone teased us: Giọt reacts, [Trêu lại!] [Hừ, kệ] (back at `from`); `also` = others who teased while this waited.
+    Teased { from: String, kind: TeaseKind, also: Vec<String> },
     /// We teased someone (`auto`: Giọt went on its own).
     TeaseSent { to: String, kind: TeaseKind, auto: bool },
     /// Our Giọt leaves for `to`'s screen.
@@ -465,10 +501,10 @@ mod tests {
     }
 
     #[test]
-    fn the_tree_grows_through_every_stage() {
+    fn the_tree_grows_through_every_stage_and_starts_a_new_season() {
         let mut t = SharedTree::new("Lan", 1, PlantKind::Apple);
-        assert_eq!((t.stage(), t.progress()), (GardenStage::Seed, Some((0, 4))));
-        for _ in 0..10 {
+        assert_eq!((t.stage(), t.progress()), (GardenStage::Seed, (0, 6)));
+        for _ in 0..15 {
             t.water("Lan");
         }
         assert_eq!(t.stage(), GardenStage::Sapling);
@@ -476,7 +512,13 @@ mod tests {
         for _ in 0..70 {
             t.water("Minh");
         }
-        assert_eq!((t.stage(), t.progress(), t.growth()), (GardenStage::Fruit, None, 6.0));
+        assert_eq!((t.stage(), t.progress(), t.growth(), t.seasons()), (GardenStage::Fruit, (0, 15), 6.0, 0));
+        for _ in 0..15 {
+            t.water("Minh");
+        }
+        assert_eq!((t.stage(), t.seasons(), t.plant_of(0)), (GardenStage::Seed, 1, PlantKind::Apple));
+        assert_eq!(t.plant_now(), t.clone().plant_of(1), "every copy agrees on the next plant");
+        assert!(TREE_PLANTS.contains(&t.plant_now()));
         let mut full = SharedTree::new("a", 1, PlantKind::Apple);
         for i in 0..10 {
             full.water(&format!("m{i}"));

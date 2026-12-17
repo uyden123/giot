@@ -3,10 +3,11 @@
 //! rules live in `coworker`; this file only decides and queues `SocialShow`s and `Effect::LanSend`s.
 
 use super::{Core, World};
-use crate::coworker::{self, CoworkerAct, SharedTree, SocialBody, SocialGate, SocialMsg, SocialShow, TeaseKind, EVERYONE, TEASE_COOLDOWN_MS, VISIT_AWAY_MS};
+use crate::coworker::{self, CoworkerAct, SharedTree, SocialBody, SocialGate, SocialMsg, SocialShow, TeaseKind, EVERYONE, TEASE_COOLDOWN_MS, TREE_PLANTS, VISIT_AWAY_MS};
+use crate::economy::EarnSource;
+use crate::quests::QuestMetric;
 use crate::director::ShowRequest;
 use crate::frame::{Effect, LanInbox};
-use crate::garden::PlantKind;
 use crate::lan::SelfId;
 use crate::scheduler::TickInput;
 use crate::time::LocalDateTime;
@@ -25,11 +26,12 @@ pub(crate) struct CoworkRun {
     pub queue: std::collections::VecDeque<SocialShow>,
 }
 
-/// Plants a new shared tree may be: the ones every level can grow.
-const TREE_PLANTS: [PlantKind; 8] =
-    [PlantKind::Orange, PlantKind::Apple, PlantKind::Mango, PlantKind::Sunflower, PlantKind::Tomato, PlantKind::Strawberry, PlantKind::PeachBlossom, PlantKind::Watermelon];
-
 impl Core {
+    /// The day of the last day step.
+    fn today(&self) -> crate::time::Date {
+        self.day.unwrap_or(self.last_drift.date)
+    }
+
     /// What the "Hàng xóm" tab shows besides memory.
     pub fn coworker_view(&self) -> crate::panel::CoworkerView {
         crate::panel::CoworkerView {
@@ -64,6 +66,15 @@ impl Core {
             return;
         }
         let q = &mut self.cowork.queue;
+        // Teases that pile up while Giọt is busy become one appearance: the first teaser, and the others named along.
+        if let SocialShow::Teased { from: newcomer, .. } = &show {
+            if let Some(SocialShow::Teased { from, also, .. }) = q.iter_mut().find(|s| matches!(s, SocialShow::Teased { .. })) {
+                if newcomer != from && !also.contains(newcomer) {
+                    also.push(newcomer.clone());
+                }
+                return;
+            }
+        }
         if q.len() >= SOCIAL_QUEUE_MAX {
             q.pop_front();
         }
@@ -79,6 +90,8 @@ impl Core {
         self.cowork.last_tease.retain(|(n, _)| n != to);
         self.cowork.last_tease.push((to.to_string(), mono_ms));
         self.memory.coworker.teases_sent = self.memory.coworker.teases_sent.saturating_add(1);
+        let today = self.today();
+        self.quest_event(QuestMetric::Teases, 1, today);
         self.save();
         true
     }
@@ -103,11 +116,37 @@ impl Core {
             return;
         }
         let Some(tree) = self.memory.coworker.tree.as_mut() else { return };
-        let before = tree.stage();
-        if tree.water(&me) && tree.stage() != before && self.cfg.lan_active() {
-            let line = format!("Cây {} chung lớn thêm một chút rồi nè!", tree.plant.name_vi());
+        let before = (tree.stage(), tree.seasons());
+        if tree.water(&me) && (tree.stage(), tree.seasons()) != before && tree.seasons() == before.1 && self.cfg.lan_active() {
+            let line = format!("Cây {} chung lớn thêm một chút rồi nè!", tree.plant_now().name_vi());
             self.queue_social(SocialShow::News(line));
         }
+        self.settle_tree_harvests();
+    }
+
+    /// Pays every season of the shared tree that ripened since this copy last looked: dew, a fruit in the basket and a line;
+    /// every member's copy does the same at the same watering, so the room harvests together without telling each other.
+    fn settle_tree_harvests(&mut self) {
+        let Some(tree) = self.memory.coworker.tree.clone() else { return };
+        let c = &mut self.memory.coworker;
+        if tree.seasons() <= c.tree_harvested {
+            return;
+        }
+        let mut picked = Vec::new();
+        while c.tree_harvested < tree.seasons() {
+            picked.push(tree.plant_of(c.tree_harvested));
+            c.tree_harvested += 1;
+            c.tree_harvests = c.tree_harvests.saturating_add(1);
+        }
+        let today = self.today();
+        for plant in &picked {
+            self.memory.garden.add_to_basket(*plant, 1);
+            self.earn(EarnSource::Harvest, today);
+        }
+        let last = picked.last().map_or("cây", |p| p.name_vi());
+        let line = format!("Cây {last} chung chín rồi! Cả nhóm cùng hái, Giọt bỏ một quả vào giỏ. Giờ cả nhóm gieo cây {} mới nha.", tree.plant_now().name_vi());
+        self.queue_social(SocialShow::News(line));
+        self.save();
     }
 
     /// One social datagram that passed `Neighbors::accept_social`.
@@ -118,7 +157,7 @@ impl Core {
             SocialBody::Tease(kind) => {
                 self.memory.coworker.teases_got = self.memory.coworker.teases_got.saturating_add(1);
                 self.save();
-                self.queue_social(SocialShow::Teased { from, kind });
+                self.queue_social(SocialShow::Teased { from, kind, also: Vec::new() });
             }
             SocialBody::Visit => self.queue_social(SocialShow::VisitIn { from }),
             SocialBody::TreeInvite { owner, seed, plant } => match &self.memory.coworker.tree {
@@ -139,8 +178,9 @@ impl Core {
                         let before: Vec<String> = mine.members.iter().map(|m| m.nick.clone()).collect();
                         let invited = c.invited.clone();
                         let owner = mine.owner.clone();
-                        // Newcomers: people we invited, or anyone the tree's owner already let in.
-                        let may = |nick: &str| invited.iter().any(|n| n == nick) || (from == owner && theirs.has(nick));
+                        // Newcomers: people we invited, anyone the tree's owner already let in, or the sender itself (a member who changed nickname keeps
+                        // watering under the new one; the old entry stays with its count, so nothing is counted twice).
+                        let may = |nick: &str| invited.iter().any(|n| n == nick) || (from == owner && theirs.has(nick)) || nick == from;
                         if mine.merge(&theirs, may) {
                             let joined: Vec<String> = mine.members.iter().map(|m| m.nick.clone()).filter(|n| !before.contains(n)).collect();
                             c.invited.retain(|n| !joined.contains(n));
@@ -149,10 +189,12 @@ impl Core {
                                 self.queue_social(SocialShow::News(format!("{nick} đã vào trồng cây {plant} chung với Giọt rồi!")));
                             }
                             self.save();
+                            self.settle_tree_harvests();
                         }
                     }
-                    // We are listed in a tree but lost our copy (another PC, a reset): take it back.
+                    // We are listed in a tree but lost our copy (another PC, a reset): take it back, without paying its past seasons again.
                     None if !me.is_empty() && theirs.has(&me) => {
+                        c.tree_harvested = theirs.seasons();
                         c.tree = Some(theirs);
                         self.save();
                     }
@@ -224,6 +266,8 @@ impl Core {
                 }
                 self.cowork.away = Some((to.clone(), mono_ms + VISIT_AWAY_MS));
                 self.memory.coworker.visits_out = self.memory.coworker.visits_out.saturating_add(1);
+                let today = self.today();
+                self.quest_event(QuestMetric::VisitsOut, 1, today);
                 self.save();
                 self.queue_social(SocialShow::VisitOut { to });
                 None
@@ -243,16 +287,18 @@ impl Core {
                     let plant = TREE_PLANTS[self.rng.usize(..TREE_PLANTS.len())];
                     let seed = self.rng.u32(1..);
                     self.memory.coworker.tree = Some(SharedTree::new(&me, seed, plant));
+                    self.memory.coworker.tree_harvested = 0;
                 }
                 let tree = self.memory.coworker.tree.clone()?;
                 self.memory.coworker.invite(&to);
                 self.save();
                 self.send_social(&to, SocialBody::TreeInvite { owner: tree.owner.clone(), seed: tree.seed, plant: tree.plant });
-                self.queue_social(SocialShow::News(format!("Giọt đã rủ {to} trồng cây {} chung, chờ {to} gật đầu nha!", tree.plant.name_vi())));
+                self.queue_social(SocialShow::News(format!("Giọt đã rủ {to} trồng cây {} chung, chờ {to} gật đầu nha!", tree.plant_now().name_vi())));
                 None
             }
             CoworkerAct::LeaveTree => {
                 self.memory.coworker.tree = None;
+                self.memory.coworker.tree_harvested = 0;
                 self.memory.coworker.invited.clear();
                 self.save();
                 None
@@ -270,6 +316,7 @@ impl Core {
         if let Some(m) = tree.members.iter_mut().find(|m| m.nick == me) {
             m.waterings = 0;
         }
+        self.memory.coworker.tree_harvested = tree.seasons();
         self.memory.coworker.tree = Some(tree);
         self.memory.coworker.invited.clear();
         self.save();
@@ -300,9 +347,13 @@ impl World {
         if self.show.is_some() || self.pending.is_some() || self.core.focusing() || self.core.is_trip_day(self.last_now.date) {
             return;
         }
+        // On a Tick: the scheduler's do-not-disturb rules, and not within `SOCIAL_REMIND_GAP_MIN` of a reminder (shorter than the ambient gap:
+        // a coworker is waiting for the answer).
         if let Some(input) = tick {
             let c = &self.core;
-            if !c.memory.scheduler.can_interrupt(&c.cfg.schedule, &c.cfg.behavior, input) {
+            let sched = &c.memory.scheduler;
+            let near = [sched.last_remind, sched.next_remind].into_iter().flatten().any(|at| input.now.seconds_until(at).abs() < coworker::SOCIAL_REMIND_GAP_MIN * 60);
+            if !sched.can_interrupt(&c.cfg.schedule, &c.cfg.behavior, input) || near {
                 return;
             }
         }

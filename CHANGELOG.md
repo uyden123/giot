@@ -2,6 +2,20 @@
 
 All notable changes to Giọt are recorded here. Versions are bare semver (`0.1.0`, never `v0.1.0`); a version is minted only when a build is released.
 
+## [Unreleased]
+
+### Changed
+- A plant now bears fruit after about 65 cups (about eight work days at the default goal) instead of 190. Fertilizers are rescaled to match, and a harvest pays 20 dew (a golden one 40) instead of 8 (20).
+- The shared tree grows in seasons: at 100 waterings it ripens, every member picks a fruit and gets dew, and the group sows the next plant.
+- Coworker quests (tease a coworker, send Giọt over) and three coworker achievements; their stickers come from the Bạn bè set.
+- Teases that pile up while Giọt is busy show as one appearance naming everyone, and coworker appearances keep five minutes away from a reminder.
+- A reminder that comes while Giọt is visiting a coworker opens with Giọt running home.
+- A coworker who changes nickname keeps watering the shared tree under the new name.
+- The quest "Mở Giọt từ khay hệ thống {n} lần" is now `Chọn "Gọi Giọt ra" {n} lần`, since a left click on the tray icon opens the notebook.
+
+### Fixed
+- Quests that only coworkers can finish ("Đón bạn ghé thăm") were drawn even with the LAN off.
+
 ## [0.3.0] - 2026-12-17
 
 ### Added

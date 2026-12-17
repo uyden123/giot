@@ -225,6 +225,31 @@ min_level = 2
 weekdays = ["Fri"]
 
 [[quest]]
+id = "tease_day"
+title = "Trêu {n} đồng nghiệp một cái"
+metric = "teases"
+group = "social"
+target = [1, 1, 2, 2]
+min_level = 2
+
+[[quest]]
+id = "tease_back"
+title = "Trêu qua trêu lại {n} lần"
+metric = "teases"
+group = "social"
+target = [2, 2, 3, 3]
+min_level = 3
+weekdays = ["Thu"]
+
+[[quest]]
+id = "visit_out_day"
+title = "Cho Giọt sang chơi nhà đồng nghiệp"
+metric = "visits_out"
+group = "social"
+target = [1]
+min_level = 2
+
+[[quest]]
 id = "summon_day"
 title = "Gọi Giọt ra {n} lần"
 metric = "summons"
@@ -233,7 +258,7 @@ target = [1, 2, 2, 3]
 
 [[quest]]
 id = "summon_more"
-title = "Mở Giọt từ khay hệ thống {n} lần"
+title = "Chọn \"Gọi Giọt ra\" {n} lần"
 metric = "summons"
 group = "social"
 target = [2, 3, 3, 4]

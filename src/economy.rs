@@ -59,7 +59,7 @@ pub enum EarnSource {
     Sticker,
 }
 
-/// Dew for one event at relationship `level`; every value is small (1 to 25) so prices of 20 to 600 span days to weeks.
+/// Dew for one event at relationship `level`; every value is small (1 to 40) so prices of 20 to 600 span days to weeks.
 pub fn earn_amount(source: EarnSource, _level: u8) -> u32 {
     match source {
         EarnSource::Cup | EarnSource::GamePlayed | EarnSource::FactLiked | EarnSource::Sticker => 1,
@@ -67,11 +67,12 @@ pub fn earn_amount(source: EarnSource, _level: u8) -> u32 {
         EarnSource::GameWon | EarnSource::Pomodoro => 3,
         EarnSource::Quest => 4,
         EarnSource::GoalDay | EarnSource::AllQuestsDay => 6,
-        EarnSource::Harvest => 8,
+        EarnSource::Harvest => 20,
         EarnSource::EggFound => 10,
         EarnSource::GiantStage => 12,
         EarnSource::Achievement | EarnSource::Chapter => 15,
-        EarnSource::WeeklyQuest | EarnSource::GoldenHarvest => 20,
+        EarnSource::WeeklyQuest => 20,
+        EarnSource::GoldenHarvest => 40,
     }
 }
 

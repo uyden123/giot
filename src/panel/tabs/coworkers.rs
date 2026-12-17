@@ -24,20 +24,18 @@ fn tree_section(f: &mut Flow, view: &PanelView<'_>) {
     f.heading("Cây chung", 0);
     let c = &view.memory.coworker;
     let Some(tree) = &c.tree else {
-        f.note("Chưa có cây chung. Rủ một đồng nghiệp ở dưới: mỗi ly nước của bất kỳ ai trong nhóm là một lần tưới.", Tone::Soft);
+        f.note("Chưa có cây chung. Rủ một đồng nghiệp ở dưới: mỗi ly nước của bất kỳ ai trong nhóm là một lần tưới, đủ 100 lần thì cả nhóm cùng hái rồi gieo cây mới.", Tone::Soft);
         return;
     };
-    f.plant(tree.plant, tree.growth(), tree.seed, PLANT_H);
-    let title = format!("Cây {} của {}", tree.plant.name_vi(), tree.owner);
+    f.plant(tree.plant_now(), tree.growth(), tree.seed.wrapping_add(tree.seasons()), PLANT_H);
+    let title = format!("Cây {} chung, mùa {}", tree.plant_now().name_vi(), tree.seasons() + 1);
     f.line(title, Tone::Ink, true);
     f.text_at(3.0, stage_vi(tree.stage()), Tone::Soft, 12.0, false, 110.0);
-    match tree.progress() {
-        Some((into, need)) => {
-            f.bar(118.0, 220.0, into as f32 / need.max(1) as f32, 1);
-            f.text_at(348.0, format!("{} lần tưới nữa", need - into), Tone::Soft, 12.0, false, CONTENT_W - 348.0);
-        }
-        None => f.text_at(118.0, "Chín rồi, cả nhóm giỏi quá!", Tone::Red, 12.0, true, CONTENT_W - 118.0),
-    }
+    let (into, need) = tree.progress();
+    f.bar(118.0, 220.0, into as f32 / need.max(1) as f32, 1);
+    let left = need - into;
+    let next = if tree.stage() == GardenStage::Fruit { format!("{left} lần nữa là hái") } else { format!("{left} lần tưới nữa") };
+    f.text_at(348.0, next, Tone::Soft, 12.0, false, CONTENT_W - 348.0);
     f.gap(24.0);
     let most = tree.members.iter().map(|m| m.waterings).max().unwrap_or(1).max(1);
     for (i, m) in tree.members.iter().enumerate() {
@@ -46,6 +44,9 @@ fn tree_section(f: &mut Flow, view: &PanelView<'_>) {
         f.bar(130.0, 210.0, m.waterings as f32 / most as f32, i);
         f.text_at(350.0, fraction(m.waterings as usize, tree.total() as usize), Tone::Soft, 12.0, false, CONTENT_W - 350.0);
         f.gap(19.0);
+    }
+    if c.tree_harvests > 0 {
+        f.note(&format!("Cả nhóm đã cùng nhau hái {} mùa.", c.tree_harvests), Tone::Soft);
     }
     if !c.invited.is_empty() {
         f.note(&format!("Đang chờ gật đầu: {}", c.invited.join(", ")), Tone::Soft);

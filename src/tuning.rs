@@ -271,7 +271,8 @@ pub const GOLDEN_FRUIT_CHANCE: f32 = 1.0 / 40.0;
 pub const RAINBOW_BLOOM_CHANCE: f32 = 1.0 / 25.0;
 /// Chance at a harvest that the next sowing is a secret plant whose rule holds.
 pub const SECRET_PLANT_CHANCE: f32 = 0.125;
-pub const STAGE_THRESHOLDS: [u32; 7] = [0, 8, 30, 70, 110, 150, 190];
+/// Cups (growth points) at which a plant reaches each `GardenStage`: about 65 cups, eight work days at the default goal, from seed to fruit (0.3.1; was 190).
+pub const STAGE_THRESHOLDS: [u32; 7] = [0, 3, 10, 22, 36, 50, 65];
 pub const DROOP_FRESHNESS: f32 = 0.4;
 pub const FRESHNESS_PER_CUP: f32 = 0.2;
 

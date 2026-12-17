@@ -68,7 +68,7 @@ Danh sách đầy đủ: [CHANGELOG.md](CHANGELOG.md).
 | Nhóm | Nội dung |
 |---|---|
 | Sổ tay | Bảng "Sổ tay của Giọt" với 9 tab, mở bằng cái tab giọt nước ở góc phải dưới. [Chi tiết](#sổ-tay-của-giọt) |
-| Chơi | 10 trò chơi nhỏ, 24 sự kiện ngẫu nhiên, 24 kiểu xuất hiện, thêm nhiều cử chỉ chuột, 29 bí mật và 26 thành tựu. [Chi tiết](#trò-chơi-sự-kiện-và-bí-mật) |
+| Chơi | 10 trò chơi nhỏ, 24 sự kiện ngẫu nhiên, 24 kiểu xuất hiện, thêm nhiều cử chỉ chuột, 29 bí mật và 26 thành tựu (0.3.1 thêm 3 thành tựu đồng nghiệp). [Chi tiết](#trò-chơi-sự-kiện-và-bí-mật) |
 | Khu vườn | 21 loại cây (có 3 loại bí mật), cây lớn thành khổng lồ, 8 loại phân bón, 30 kiểu chậu. [Chi tiết](#khu-vườn) |
 | Phần thưởng | Giọt sương, cửa hàng, skin, phụ kiện, đồ trang trí, sổ sticker 80 hình, nhiệm vụ mỗi ngày và mỗi tuần. [Chi tiết](#giọt-sương-và-cửa-hàng) |
 | Đời sống | Ngôi nhà nhỏ, 15 màn biểu diễn, chế độ thú cưng, Pomodoro. [Chi tiết](#nhà-thú-cưng-và-tập-trung) |
@@ -279,11 +279,11 @@ Bảng nhỏ kiểu sổ tay học trò ở góc phải dưới màn hình. Mở
 
 **Biểu diễn.** 15 màn biểu diễn (đi bộ trăng, ảo thuật, tung hứng, beatbox, múa ba lê, disco...). Gọi từ "Giọt ▸ Biểu diễn đi!", hoặc thỉnh thoảng Giọt tự biểu diễn (tắt bằng `performances = false`). Màn mở khóa dần theo cấp và tiến độ.
 
-**Bí mật và thành tựu.** Có 29 bí mật ẩn (cử chỉ chuột, ngày lễ, mốc giờ, mốc số ly, khoảnh khắc hiếm) và 26 thành tựu. Không có danh sách trước: hãy tự tìm. Xem tiến độ ("Bí mật đã tìm: n/29", "Thành tựu: m/26") ở menu khay "Bộ sưu tập" và tab "Thành tựu" trong sổ tay. Thành tựu chưa đạt hiện gợi ý. Một số thành tựu tặng phụ kiện.
+**Bí mật và thành tựu.** Có 29 bí mật ẩn (cử chỉ chuột, ngày lễ, mốc giờ, mốc số ly, khoảnh khắc hiếm) và 29 thành tựu. Không có danh sách trước: hãy tự tìm. Xem tiến độ ("Bí mật đã tìm: n/29", "Thành tựu: m/29") ở menu khay "Bộ sưu tập" và tab "Thành tựu" trong sổ tay. Thành tựu chưa đạt hiện gợi ý. Một số thành tựu tặng phụ kiện.
 
 ## Khu vườn
 
-Mỗi ly nước tưới cây một lần. Cây lớn qua 7 giai đoạn, từ hạt đến quả, rồi thu hoạch và gieo cây mới. Hôm trước uống chưa được nửa mục tiêu thì cây ủ rũ, uống lại là tươi. Không có gì làm hại cây.
+Mỗi ly nước tưới cây một lần. Cây lớn qua 7 giai đoạn, từ hạt đến quả (khoảng 65 ly, chừng tám ngày làm việc nếu uống đủ 8 ly), rồi thu hoạch và gieo cây mới. Hôm trước uống chưa được nửa mục tiêu thì cây ủ rũ, uống lại là tươi. Không có gì làm hại cây.
 
 - 21 loại cây, mỗi loại có hình riêng ở mọi giai đoạn. Một số mở khóa theo cấp quan hệ, một số chỉ có theo mùa (như đào ngày Tết). Có 3 loại bí mật, không có trong danh sách ngẫu nhiên: tự tìm cách mở.
 - Mỗi cây là duy nhất: số lá, dáng nghiêng, sắc xanh và vị trí quả khác nhau. Thỉnh thoảng cây ra quả vàng, hoặc hoa bảy màu.
@@ -500,9 +500,10 @@ Từ 0.3.0, khi LAN đang bật và trong giờ làm, tab "Hàng xóm" trong s�
 
 - **Trêu:** ném gối, té nước, cù lét hoặc phi máy bay giấy. Giọt bên máy kia hiện ra phản ứng, người đó có thể bấm "Trêu lại!". Mỗi người một lần trêu mỗi hai phút. Thỉnh thoảng (tối đa mỗi ngày một lần) Giọt tự lén đi trêu ai đó rồi kể bạn nghe; tắt cùng với `ambient_moments`.
 - **Sang chơi:** Giọt của bạn vẫy tay đi sang màn hình đồng nghiệp (mang màu và phụ kiện của bạn), chừng mười phút sau về kể chuyện.
-- **Cây chung:** rủ một đồng nghiệp, người đó bấm "Trồng chung!" là cả hai cùng nuôi một cây (tối đa 6 người). Mỗi ly nước của bất kỳ ai là một lần tưới. Xem cây, giai đoạn và phần tưới của từng người ở tab "Hàng xóm".
+- **Cây chung:** rủ một đồng nghiệp, người đó bấm "Trồng chung!" là cả hai cùng nuôi một cây (tối đa 6 người). Mỗi ly nước của bất kỳ ai là một lần tưới. Đủ 100 lần tưới thì cây chín: mọi người cùng hái, mỗi người được một quả vào giỏ và giọt sương, rồi cả nhóm gieo cây mới. Xem cây, mùa, giai đoạn và phần tưới của từng người ở tab "Hàng xóm". Đổi nickname vẫn tưới tiếp được, phần tưới dưới tên cũ vẫn giữ.
+- **Nhiệm vụ và thành tựu:** khi bật LAN, Giọt có thể giao việc trêu đồng nghiệp hay cho Giọt sang chơi (thưởng sticker bộ Bạn bè), và có thêm 3 thành tựu cho người hay trêu, hay sang chơi và người hái cây chung. Tắt LAN thì không bao giờ nhận những việc cần đồng nghiệp.
 
-Hàng xóm nhận được sau tối đa nửa phút. Gói trêu chọc chỉ chấp nhận từ người đang online cùng phòng, mỗi người tối đa vài gói mỗi mười phút. Đồng nghiệp còn dùng 0.2.0 vẫn thấy bạn như cũ, chỉ không nhận được trêu và cây chung.
+Hàng xóm nhận được sau tối đa nửa phút. Gói trêu chọc chỉ chấp nhận từ người đang online cùng phòng, mỗi người tối đa vài gói mỗi mười phút. Bị nhiều người trêu cùng lúc thì Giọt gộp lại hiện một lần, và không chen vào sát giờ nhắc uống nước. Đang sang chơi mà tới giờ nhắc thì Giọt chạy về nhắc bạn trước. Đồng nghiệp còn dùng 0.2.0 vẫn thấy bạn như cũ, chỉ không nhận được trêu và cây chung.
 
 ### Kiểm tra LAN
 

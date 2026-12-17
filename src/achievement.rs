@@ -65,10 +65,16 @@ pub enum Achievement {
     EggComplete,
     #[serde(rename = "best_friend")]
     BestFriend,
+    #[serde(rename = "prankster")]
+    Prankster,
+    #[serde(rename = "good_neighbor")]
+    GoodNeighbor,
+    #[serde(rename = "shared_harvest")]
+    SharedHarvest,
 }
 
 impl Achievement {
-    pub const ALL: [Achievement; 26] = [Achievement::FirstCup, Achievement::Streak7, Achievement::Streak30, Achievement::GoalDays10, Achievement::FirstHarvest, Achievement::Harvest10, Achievement::AllPlants, Achievement::SecretPlant, Achievement::GoldenFruit, Achievement::PetFan, Achievement::PokeMaster, Achievement::Tickler, Achievement::SpinFan, Achievement::WheelFan, Achievement::Thrower, Achievement::GardenHelper, Achievement::BeeFriend, Achievement::Gamer, Achievement::GameMaster, Achievement::Champion, Achievement::Hider5, Achievement::EventWatcher, Achievement::EggHunter5, Achievement::EggHunter15, Achievement::EggComplete, Achievement::BestFriend];
+    pub const ALL: [Achievement; 29] = [Achievement::FirstCup, Achievement::Streak7, Achievement::Streak30, Achievement::GoalDays10, Achievement::FirstHarvest, Achievement::Harvest10, Achievement::AllPlants, Achievement::SecretPlant, Achievement::GoldenFruit, Achievement::PetFan, Achievement::PokeMaster, Achievement::Tickler, Achievement::SpinFan, Achievement::WheelFan, Achievement::Thrower, Achievement::GardenHelper, Achievement::BeeFriend, Achievement::Gamer, Achievement::GameMaster, Achievement::Champion, Achievement::Hider5, Achievement::EventWatcher, Achievement::EggHunter5, Achievement::EggHunter15, Achievement::EggComplete, Achievement::BestFriend, Achievement::Prankster, Achievement::GoodNeighbor, Achievement::SharedHarvest];
 
     pub fn as_str(self) -> &'static str {
         match self {
@@ -98,6 +104,9 @@ impl Achievement {
             Achievement::EggHunter15 => "egg_hunter_15",
             Achievement::EggComplete => "egg_complete",
             Achievement::BestFriend => "best_friend",
+            Achievement::Prankster => "prankster",
+            Achievement::GoodNeighbor => "good_neighbor",
+            Achievement::SharedHarvest => "shared_harvest",
         }
     }
 
@@ -134,6 +143,9 @@ impl Achievement {
             Achievement::EggHunter15 => "Thợ săn lành nghề",
             Achievement::EggComplete => "Không còn bí mật",
             Achievement::BestFriend => "Tri kỷ",
+            Achievement::Prankster => "Cây hài văn phòng",
+            Achievement::GoodNeighbor => "Hàng xóm thân thiết",
+            Achievement::SharedHarvest => "Vườn chung",
         }
     }
 
@@ -166,6 +178,9 @@ impl Achievement {
             Achievement::EggHunter15 => "Tìm mười lăm bí mật",
             Achievement::EggComplete => "Tìm mọi bí mật",
             Achievement::BestFriend => "Trở thành tri kỷ của Giọt",
+            Achievement::Prankster => "Trêu đồng nghiệp thật nhiều lần",
+            Achievement::GoodNeighbor => "Cho Giọt sang nhà đồng nghiệp chơi vài lần",
+            Achievement::SharedHarvest => "Cùng đồng nghiệp hái một cây chung",
         }
     }
 
@@ -306,6 +321,8 @@ pub const GOAL_DAYS_TARGET: u32 = 10;
 pub const HARVEST_TARGET: u32 = 10;
 pub const EGG_HUNTER_5_EGGS: usize = 5;
 pub const EGG_HUNTER_15_EGGS: usize = 15;
+pub const PRANKSTER_TEASES: u32 = 20;
+pub const GOOD_NEIGHBOR_VISITS: u32 = 5;
 
 /// Every achievement `memory` has earned right now (earned ones included); the caller keeps only the new ones with
 /// `Memory::record_achievement`. Reads `memory.cups.total`, `current_streak`, goal days in `cups.history`, `garden.basket`,
@@ -350,6 +367,9 @@ pub fn earned(memory: &Memory, cfg: &ScheduleConfig) -> Vec<Achievement> {
             Achievement::EggHunter15 => eggs >= EGG_HUNTER_15_EGGS,
             Achievement::EggComplete => EasterEgg::ALL.iter().all(|egg| memory.collection.eggs.contains(egg)),
             Achievement::BestFriend => relationship::level_for(memory.profile.affection) >= relationship::MAX_LEVEL,
+            Achievement::Prankster => memory.coworker.teases_sent >= PRANKSTER_TEASES,
+            Achievement::GoodNeighbor => memory.coworker.visits_out >= GOOD_NEIGHBOR_VISITS,
+            Achievement::SharedHarvest => memory.coworker.tree_harvests >= 1,
         })
         .collect()
 }

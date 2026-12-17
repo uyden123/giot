@@ -542,6 +542,14 @@ impl Show {
             ShowRequest::Machine(event) => show.start_machine(event, core),
             ShowRequest::Social(event) => show.start_social(event, core, live),
         }
+        // A reminder that comes while Giọt is over at a coworker's ends the visit: Giọt runs home first.
+        if show.kind == Kind::Reminder && live {
+            if let Some((host, _)) = core.cowork.away.take() {
+                let line = format!("Giọt vừa chạy từ chỗ {host} về nè, tới giờ uống nước rồi!");
+                let back = social::say(&line, SceneAction::Jump, Some(Expression::Happy));
+                show.tasks.push_front(Task::Script { cursor: Cursor::beats(vec![back]), completion: Completion::None, role: Role::Other });
+            }
+        }
         show
     }
 
