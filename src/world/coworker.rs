@@ -24,7 +24,12 @@ pub(crate) struct CoworkRun {
     /// Our Giọt is at `.0`'s until mono ms `.1`.
     pub away: Option<(String, u64)>,
     pub queue: std::collections::VecDeque<SocialShow>,
+    /// Lines for the tab's "Gần đây", newest last, at most `RECENT_MAX`.
+    recent: std::collections::VecDeque<String>,
 }
+
+/// Lines kept for "Gần đây".
+const RECENT_MAX: usize = 8;
 
 impl Core {
     /// The day of the last day step.
@@ -39,6 +44,17 @@ impl Core {
             ready: self.lan_ready(),
             neighbors: self.neighbors.sorted_by_nick().into_iter().map(|n| (n.packet.nick.clone(), n.packet.cups, n.packet.goal)).collect(),
             away: self.cowork.away.as_ref().map(|(host, _)| host.clone()),
+            recent: self.cowork.recent.iter().rev().cloned().collect(),
+            waiting: self.cowork.queue.len(),
+        }
+    }
+
+    /// One line in "Gần đây", stamped with the time of the last Tick.
+    fn note(&mut self, line: String) {
+        let r = &mut self.cowork.recent;
+        r.push_back(format!("{} {line}", self.last_drift.time));
+        while r.len() > RECENT_MAX {
+            r.pop_front();
         }
     }
 
@@ -87,6 +103,7 @@ impl Core {
         if !fresh || self.neighbors.find(to).is_none() || !self.send_social(to, SocialBody::Tease(kind)) {
             return false;
         }
+        self.note(format!("Bạn → {to}: {}", kind.label_vi()));
         self.cowork.last_tease.retain(|(n, _)| n != to);
         self.cowork.last_tease.push((to.to_string(), mono_ms));
         self.memory.coworker.teases_sent = self.memory.coworker.teases_sent.saturating_add(1);
@@ -155,17 +172,22 @@ impl Core {
         let from = msg.from.clone();
         match msg.body {
             SocialBody::Tease(kind) => {
+                self.note(format!("{from} → bạn: {}", kind.label_vi()));
                 self.memory.coworker.teases_got = self.memory.coworker.teases_got.saturating_add(1);
                 self.save();
                 self.queue_social(SocialShow::Teased { from, kind, also: Vec::new() });
             }
-            SocialBody::Visit => self.queue_social(SocialShow::VisitIn { from }),
+            SocialBody::Visit => {
+                self.note(format!("{from} → bạn: Sang chơi"));
+                self.queue_social(SocialShow::VisitIn { from });
+            }
             SocialBody::TreeInvite { owner, seed, plant } => match &self.memory.coworker.tree {
                 Some(t) if t.same(&owner, seed) => {}
                 Some(_) => {
                     self.send_social(&from, SocialBody::TreeBusy);
                 }
                 None => {
+                    self.note(format!("{from} → bạn: Rủ trồng cây chung"));
                     let tree = SharedTree::new(&owner, seed, plant);
                     self.queue_social(SocialShow::TreeInvite { from, tree });
                 }
@@ -264,6 +286,7 @@ impl Core {
                 if self.neighbors.find(&to).is_none() || !self.send_social(&to, SocialBody::Visit) {
                     return Some(format!("{to} vừa offline mất rồi."));
                 }
+                self.note(format!("Bạn → {to}: Sang chơi"));
                 self.cowork.away = Some((to.clone(), mono_ms + VISIT_AWAY_MS));
                 self.memory.coworker.visits_out = self.memory.coworker.visits_out.saturating_add(1);
                 let today = self.today();
@@ -291,6 +314,7 @@ impl Core {
                 }
                 let tree = self.memory.coworker.tree.clone()?;
                 self.memory.coworker.invite(&to);
+                self.note(format!("Bạn → {to}: Rủ trồng cây chung"));
                 self.save();
                 self.send_social(&to, SocialBody::TreeInvite { owner: tree.owner.clone(), seed: tree.seed, plant: tree.plant });
                 self.queue_social(SocialShow::News(format!("Giọt đã rủ {to} trồng cây {} chung, chờ {to} gật đầu nha!", tree.plant_now().name_vi())));
@@ -347,13 +371,20 @@ impl World {
         if self.show.is_some() || self.pending.is_some() || self.core.focusing() || self.core.is_trip_day(self.last_now.date) {
             return;
         }
-        // On a Tick: the scheduler's do-not-disturb rules, and not within `SOCIAL_REMIND_GAP_MIN` of a reminder (shorter than the ambient gap:
-        // a coworker is waiting for the answer).
+        // On a Tick: not while the screen is locked or nobody is at it, paused, under a fullscreen app, off shift, or within
+        // `SOCIAL_REMIND_GAP_MIN` of a reminder. Unlike reminders, an open notebook, pet mode or the Pomodoro companion on screen
+        // does not hold it back (a coworker is waiting for the answer, often with the "Hàng xóm" tab open).
         if let Some(input) = tick {
             let c = &self.core;
-            let sched = &c.memory.scheduler;
-            let near = [sched.last_remind, sched.next_remind].into_iter().flatten().any(|at| input.now.seconds_until(at).abs() < coworker::SOCIAL_REMIND_GAP_MIN * 60);
-            if !sched.can_interrupt(&c.cfg.schedule, &c.cfg.behavior, input) || near {
+            let (sched, beh) = (&c.memory.scheduler, &c.cfg.behavior);
+            // A reminder just shown, or one due in the next minutes; an overdue one held back (by the open notebook, say) does not count.
+            let gap = coworker::SOCIAL_REMIND_GAP_MIN * 60;
+            let just_shown = sched.last_remind.is_some_and(|at| (0..gap).contains(&at.seconds_until(input.now)));
+            let coming = sched.next_remind.is_some_and(|at| (0..gap).contains(&input.now.seconds_until(at)));
+            let near = just_shown || coming;
+            let on_shift = matches!(crate::scheduler::work_phase(&c.cfg.schedule, input.now), crate::scheduler::WorkPhase::Working | crate::scheduler::WorkPhase::Lunch);
+            let held = crate::scheduler::is_away(beh, input) || sched.is_paused(input.now) || (beh.respect_fullscreen && input.busy) || !on_shift || near;
+            if held {
                 return;
             }
         }

@@ -2,6 +2,14 @@
 
 All notable changes to Giọt are recorded here. Versions are bare semver (`0.1.0`, never `v0.1.0`); a version is minted only when a build is released.
 
+## [Unreleased]
+
+### Fixed
+- A tease, a visit or a tree invitation never appeared on a coworker's screen while their notebook was open (or pet mode or the Pomodoro companion was on): coworker appearances were held back like reminders. They now wait only for a locked or idle screen, a pause, a fullscreen app, the end of the shift, or the five minutes around a reminder; an overdue reminder held back by the open notebook no longer counts.
+
+### Added
+- "Gần đây" in the "Hàng xóm" tab: what was sent and received lately with the time, and how many appearances wait for Giọt to be free.
+
 ## [0.3.1] - 2026-12-17
 
 ### Changed

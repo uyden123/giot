@@ -70,7 +70,8 @@ pub fn page(view: &PanelView<'_>) -> Page {
         return f.finish();
     }
     if cw.neighbors.is_empty() {
-        f.note("Chưa thấy ai cùng mã phòng. Đồng nghiệp cần bật LAN, cùng Mã phòng, và dùng Giọt 0.2.0 trở lên (trêu và cây chung cần 0.3.0).", Tone::Soft);
+        f.note("Chưa thấy ai cùng mã phòng. Đồng nghiệp cần bật LAN, cùng Mã phòng, và dùng Giọt 0.2.0 trở lên (trêu và cây chung cần cả hai bên dùng 0.3.1 trở lên).", Tone::Soft);
+        recent_section(&mut f, cw);
         return f.finish();
     }
     if let Some(host) = &cw.away {
@@ -98,5 +99,20 @@ pub fn page(view: &PanelView<'_>) -> Page {
         ]);
     }
     f.note("Hàng xóm nhận được sau tối đa nửa phút. Mỗi người chỉ bị trêu vài lần mỗi mười phút.", Tone::Soft);
+    recent_section(&mut f, cw);
     f.finish()
+}
+
+/// What was sent and received lately, and what waits for Giọt to be free.
+fn recent_section(f: &mut Flow, cw: &crate::panel::CoworkerView) {
+    if cw.recent.is_empty() && cw.waiting == 0 {
+        return;
+    }
+    f.heading("Gần đây", 2);
+    if cw.waiting > 0 {
+        f.note(&format!("{} việc đang chờ Giọt rảnh để hiện ra (không hiện khi máy khóa, đang tạm dừng, có app toàn màn hình hoặc sát giờ nhắc).", cw.waiting), Tone::Soft);
+    }
+    for line in &cw.recent {
+        f.line(line.clone(), Tone::Ink, false);
+    }
 }

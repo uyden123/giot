@@ -1641,3 +1641,19 @@ fn a_coworker_who_renamed_keeps_watering_the_tree_under_the_new_name() {
     lan_tick(&mut h, &neighbor_inbox("Minh Anh", &cfg, vec![stranger]));
     assert!(!h.world.memory().coworker.tree.as_ref().is_some_and(|t| t.has("Kẻ lạ")), "only the sender itself may join this way");
 }
+
+#[test]
+fn a_tease_shows_even_while_the_receiver_has_the_notebook_open() {
+    use crate::coworker::{SocialBody, SocialMsg, TeaseKind};
+    let cfg = lan_config();
+    let mut h = Harness::new(cfg.clone(), settled_memory(MONDAY), at(MONDAY, 10, 20), 5);
+    h.clock_jump();
+    h.world.on_menu(MenuCmd::OpenPanel(9), h.now(), h.mono());
+    h.frame();
+    assert!(h.world.panel_open());
+    let tease = crate::coworker::encode_social(&cfg.lan.room, &SocialMsg { from: "Minh".into(), to: "Lan".into(), body: SocialBody::Tease(TeaseKind::Pillow) });
+    lan_tick(&mut h, &neighbor_inbox("Minh", &cfg, vec![tease]));
+    assert!(until_ticking(&mut h, 300, |w| w.show.as_ref().and_then(|s| s.test_bubble()).is_some_and(|(t, _)| t.contains("Minh"))), "the tease plays while the notebook is open");
+    assert!(h.world.core.coworker_view().recent.iter().any(|l| l.contains("Minh") && l.contains("Ném gối")), "and is listed in the tab");
+}
+

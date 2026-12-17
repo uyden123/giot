@@ -107,6 +107,10 @@ pub struct CoworkerView {
     pub neighbors: Vec<(String, u32, u32)>,
     /// Our Giọt is visiting this neighbor.
     pub away: Option<String>,
+    /// What was sent and received lately, newest first ("11:30 Minh → bạn: Ném gối").
+    pub recent: Vec<String>,
+    /// Coworker appearances waiting for a free moment.
+    pub waiting: usize,
 }
 
 /// Keys the panel gets while it is open (text fields only; everything else is mouse). Mapped from `WM_KEYDOWN`/`WM_CHAR` by the shell.

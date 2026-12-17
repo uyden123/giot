@@ -120,7 +120,8 @@ fn after_greet_delay(now: LocalDateTime, rng: &mut fastrand::Rng) -> LocalDateTi
     now.add_seconds(i64::from(rng.u32(RETURN_GREET_DELAY_MIN_S..=RETURN_GREET_DELAY_MAX_S)))
 }
 
-fn is_away(beh: &BehaviorConfig, input: &TickInput) -> bool {
+/// The screen is locked or nobody touched mouse or keyboard for `idle_reset_minutes`.
+pub(crate) fn is_away(beh: &BehaviorConfig, input: &TickInput) -> bool {
     input.locked || input.idle_seconds >= beh.idle_reset_minutes.saturating_mul(60)
 }
 
