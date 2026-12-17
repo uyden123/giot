@@ -75,10 +75,12 @@ pub enum Reject {
     TableFull,
     /// A well-formed packet from another machine that carries our nickname (0.2.0 splits this from `OwnPacket`).
     SameNick,
+    /// A social datagram (0.3.0) from a nickname that sent no status packet lately, or one past its sender's flood gate.
+    Stranger,
 }
 
 impl Reject {
-    pub const ALL: [Reject; 14] = [
+    pub const ALL: [Reject; 15] = [
         Reject::TooLong,
         Reject::BadUtf8,
         Reject::BadMagic,
@@ -93,6 +95,7 @@ impl Reject {
         Reject::RateLimited,
         Reject::TableFull,
         Reject::SameNick,
+        Reject::Stranger,
     ];
 
     pub const COUNT: usize = Reject::ALL.len();
@@ -118,6 +121,7 @@ impl Reject {
             Reject::RateLimited => "rate",
             Reject::TableFull => "table_full",
             Reject::SameNick => "same_nick",
+            Reject::Stranger => "stranger",
         }
     }
 }
@@ -240,7 +244,7 @@ pub fn decode(bytes: &[u8], room: &str) -> Result<Packet, Reject> {
 }
 
 /// Canonical decimal only: ASCII digits, no sign, no leading zero.
-fn wire_number(field: &str) -> Option<u32> {
+pub(crate) fn wire_number(field: &str) -> Option<u32> {
     let canonical = field.bytes().all(|b| b.is_ascii_digit()) && !(field.len() > 1 && field.starts_with('0'));
     if !canonical {
         return None;
@@ -253,7 +257,7 @@ fn wire_in_range(field: &str, min: u32, max: u32) -> Result<u32, Reject> {
 }
 
 /// Any control char rejects the packet (C0/C1 and the Unicode Bidi_Control set); otherwise NFC, trimmed, cut to 20 chars.
-fn received_nick(field: &str) -> Result<String, Reject> {
+pub(crate) fn received_nick(field: &str) -> Result<String, Reject> {
     if field.chars().any(|c| c.is_control() || is_bidi_control(c)) {
         return Err(Reject::BadNick);
     }
@@ -261,7 +265,7 @@ fn received_nick(field: &str) -> Result<String, Reject> {
 }
 
 /// The nick exactly as a neighbor's `decode` returns it: `sanitize_text` keeps Bidi_Control chars, which `decode` rejects, so they are dropped here.
-fn wire_nick(nick: &str) -> String {
+pub(crate) fn wire_nick(nick: &str) -> String {
     let visible: String = nick.chars().filter(|c| !is_bidi_control(*c)).collect();
     sanitize_text(&visible, NICK_MAX_CHARS).unwrap_or_default()
 }
@@ -417,6 +421,39 @@ impl Neighbors {
             }
         }
         Ok(())
+    }
+
+    /// A 0.3.0 social datagram (`coworker::SOCIAL_PREFIX`): the same source checks as `accept`, then the strict decode; it must come from a neighbor online now, under its flood gate.
+    /// `Ok(None)` = well-formed but addressed to someone else.
+    pub fn accept_social(&mut self, src: IpAddr, bytes: &[u8], room: &str, me: &SelfId, gate: &mut crate::coworker::SocialGate, now_ms: u64) -> Result<Option<crate::coworker::SocialMsg>, Reject> {
+        let verdict = self.judge_social(src, bytes, room, me, gate, now_ms);
+        self.stats.record(src, verdict.as_ref().map(|_| ()).map_err(|e| *e));
+        verdict
+    }
+
+    fn judge_social(&mut self, src: IpAddr, bytes: &[u8], room: &str, me: &SelfId, gate: &mut crate::coworker::SocialGate, now_ms: u64) -> Result<Option<crate::coworker::SocialMsg>, Reject> {
+        if !is_lan_source(src, &me.nets) {
+            return Err(Reject::PublicSource);
+        }
+        if me.ips.contains(&src) {
+            return Err(Reject::OwnPacket);
+        }
+        let msg = crate::coworker::decode_social(bytes, room)?;
+        if msg.from == wire_nick(&me.nick) {
+            return Err(Reject::SameNick);
+        }
+        if !msg.for_me(&me.nick) {
+            return Ok(None);
+        }
+        if !self.list.iter().any(|n| n.packet.nick == msg.from && !is_expired(n, now_ms)) || !gate.allow(&msg.from, now_ms) {
+            return Err(Reject::Stranger);
+        }
+        Ok(Some(msg))
+    }
+
+    /// The online neighbor with this nickname.
+    pub fn find(&self, nick: &str) -> Option<&Neighbor> {
+        self.list.iter().find(|n| n.packet.nick == nick)
     }
 
     pub fn stats(&self) -> &LanStats {

@@ -475,13 +475,39 @@ fn menu_commands_map_to_effects_and_shows() {
 }
 
 #[test]
+fn a_left_click_on_the_tray_opens_the_panel_and_a_second_closes_it() {
+    let now = at(MONDAY, 10, 0);
+    let mut h = Harness::new(Config::default(), settled_memory(MONDAY), now, 23);
+    h.clock_jump();
+    h.take_effects();
+    let open = h.world.on_tray(TrayEvent::LeftClick, now, h.mono());
+    assert!(h.world.panel_open() && open.contains(&Effect::PanelFocus(true)));
+    assert_eq!(h.world.pending, None, "no summon any more");
+    let closed = h.world.on_tray(TrayEvent::LeftClick, now, h.mono());
+    assert!(!h.world.panel_open() && closed.contains(&Effect::PanelFocus(false)));
+    h.world.on_menu(MenuCmd::Summon, now, h.mono());
+    assert_eq!(h.world.pending, Some(ShowRequest::Summon), "the menu still calls Giọt out");
+}
+
+#[test]
+fn the_handle_toggle_writes_ui_handle() {
+    let now = at(MONDAY, 10, 0);
+    let mut h = Harness::new(Config::default(), settled_memory(MONDAY), now, 23);
+    h.clock_jump();
+    assert!(h.world.menu_state(false).handle);
+    let fx = h.world.on_menu(MenuCmd::ToggleHandle, now, h.mono());
+    let index = crate::settings::FIELDS.iter().position(|f| f.section == "ui" && f.key == "handle").unwrap();
+    assert!(fx.contains(&Effect::SaveSettings(vec![(index, crate::settings::SettingValue::Bool(false))])));
+}
+
+#[test]
 fn summon_shows_the_pot_and_hides_after_the_idle_time() {
     let now = at(MONDAY, 10, 0);
     let mut cfg = Config::default();
     cfg.facts.enabled = false;
     let mut h = Harness::new(cfg, settled_memory(MONDAY), now, 23);
     h.clock_jump();
-    let e = h.world.on_tray(TrayEvent::LeftClick, now, h.mono());
+    let e = h.world.on_summon(now, h.mono());
     assert!(!e.contains(&Effect::SaveMemory) || h.world.wants_frames());
     assert_eq!(h.world.pending, Some(ShowRequest::Summon));
     h.frame();
@@ -499,7 +525,7 @@ fn with_the_garden_off_summon_and_the_menu_show_no_pot() {
     let mut h = Harness::new(cfg, settled_memory(MONDAY), now, 23);
     h.clock_jump();
     assert!(!h.world.menu_state(false).garden);
-    h.world.on_tray(TrayEvent::LeftClick, now, h.mono());
+    h.world.on_summon(now, h.mono());
     h.frame();
     assert!(h.show().is_some(), "the summon still happens");
     assert!(h.show().is_some_and(|s| !s.test_pot()));
@@ -513,7 +539,7 @@ fn a_menu_drink_during_a_summon_counts_and_giot_cheers_in_place() {
     let now = at(MONDAY, 10, 0);
     let mut h = Harness::new(Config::default(), settled_memory(MONDAY), now, 31);
     h.clock_jump();
-    h.world.on_tray(TrayEvent::LeftClick, now, h.mono());
+    h.world.on_summon(now, h.mono());
     assert!(h.until(10, |w| w.show.as_ref().is_some_and(|s| s.test_giot_on_stage())));
     let summon_line = h.until(10, |w| w.show.as_ref().and_then(|s| s.test_bubble()).is_some());
     assert!(summon_line);
@@ -978,7 +1004,7 @@ fn ten_fast_pokes_play_the_split_from_apart_to_merged() {
     use crate::character::Pose;
     let mut h = Harness::new(Config::default(), settled_memory(MONDAY), at(MONDAY, 10, 0), 61);
     h.clock_jump();
-    h.world.on_tray(TrayEvent::LeftClick, h.now(), h.mono());
+    h.world.on_summon(h.now(), h.mono());
     assert!(h.until(10, |w| w.show.as_ref().and_then(|s| s.test_bubble()).is_some()), "Giọt has arrived and spoken");
     let body = h.show().and_then(|s| s.test_body_center()).expect("body on screen");
     giot_clicks(&mut h, body, 10, 200);
@@ -1033,7 +1059,7 @@ fn drinking_while_sulking_plays_the_make_up_on_every_drink_path() {
     assert!(h.until(30, |w| w.show.as_ref().and_then(|s| s.test_scene()).as_deref() == Some("make_up")), "the make-up scene plays before the celebration");
 
     let mut h = sulking();
-    h.world.on_tray(TrayEvent::LeftClick, h.now(), h.mono());
+    h.world.on_summon(h.now(), h.mono());
     assert!(h.until(10, |w| w.show.as_ref().and_then(|s| s.test_bubble()).is_some()));
     h.world.on_menu(MenuCmd::Drink, h.now(), h.mono());
     h.frame();
@@ -1389,4 +1415,155 @@ fn a_found_update_is_announced_once_and_the_status_reaches_the_panel() {
     assert_eq!(h.world.pending, None, "the same version is announced once");
     let check = h.world.on_menu(MenuCmd::CheckUpdate, now, h.mono());
     assert!(h.world.panel_open() && !check.contains(&Effect::UpdateCheck), "with an update ready the menu row opens the About tab");
+}
+
+/// Two coworkers on one simulated LAN: each harness hands the other the datagrams it sent.
+fn neighbor_inbox(from: &str, cfg: &Config, extra: Vec<String>) -> LanInbox {
+    let packet = Packet {
+        room: cfg.lan.room.clone(),
+        nick: from.into(),
+        level: 2,
+        cups: 3,
+        goal: 8,
+        mood: Mood::Happy,
+        accessory: None,
+        plant: crate::garden::PlantKind::Orange,
+        stage: crate::garden::GardenStage::Sprout,
+    };
+    let src = IpAddr::V4(Ipv4Addr::new(192, 168, 1, 20));
+    let mut datagrams = vec![(src, lan::encode(&packet).into_bytes())];
+    datagrams.extend(extra.into_iter().map(|l| (src, l.into_bytes())));
+    LanInbox { datagrams, own_ips: Vec::new(), nets: Vec::new() }
+}
+
+/// Frames with a Tick every 30 s (a reminder that got the stage first ends by itself) until `pred` holds.
+fn until_ticking(h: &mut Harness, max_s: u64, pred: impl Fn(&World) -> bool) -> bool {
+    for _ in 0..max_s / 30 {
+        if h.until(30, &pred) {
+            return true;
+        }
+        h.tick();
+    }
+    pred(&h.world)
+}
+
+fn lan_tick(h: &mut Harness, inbox: &LanInbox) -> Vec<Effect> {
+    let input = TickInput { now: h.now(), idle_seconds: 0, locked: false, busy: false, showing: h.world.wants_frames(), machine: Default::default() };
+    h.world.on_tick(&input, h.mono(), inbox)
+}
+
+fn social_sent(effects: &[Effect]) -> Vec<crate::coworker::SocialMsg> {
+    effects.iter().filter_map(|e| if let Effect::LanSend(l) = e { crate::coworker::decode_social(l.as_bytes(), "").ok().or_else(|| crate::coworker::decode_social(l.as_bytes(), &Config::default().lan.room).ok()) } else { None }).collect()
+}
+
+#[test]
+fn a_tease_reaches_the_neighbor_who_can_tease_back() {
+    use crate::coworker::{CoworkerAct, SocialBody, SocialMsg, TeaseKind};
+    let cfg = lan_config();
+    let mut h = Harness::new(cfg.clone(), settled_memory(MONDAY), at(MONDAY, 10, 0), 5);
+    h.clock_jump();
+    lan_tick(&mut h, &neighbor_inbox("Minh", &cfg, Vec::new()));
+    assert!(h.world.menu_state(false).coworkers, "socket open and nickname set");
+    let fx = h.world.coworker(CoworkerAct::Tease { to: "Minh".into(), kind: TeaseKind::Pillow }, h.now(), h.mono());
+    assert_eq!(social_sent(&fx), vec![SocialMsg { from: "Lan".into(), to: "Minh".into(), body: SocialBody::Tease(TeaseKind::Pillow) }]);
+    let again = h.world.coworker(CoworkerAct::Tease { to: "Minh".into(), kind: TeaseKind::Splash }, h.now(), h.mono());
+    assert!(social_sent(&again).is_empty(), "cooldown");
+    assert!(h.until(30, |w| w.show.is_none() && w.pending.is_none()));
+
+    // Minh teases us: Giọt reacts with [Trêu lại!], and the answer goes back to Minh.
+    h.wait(TEASE_WAIT_MS);
+    let tease = crate::coworker::encode_social(&cfg.lan.room, &SocialMsg { from: "Minh".into(), to: "Lan".into(), body: SocialBody::Tease(TeaseKind::Tickle) });
+    lan_tick(&mut h, &neighbor_inbox("Minh", &cfg, vec![tease]));
+    assert_eq!(h.world.memory().coworker.teases_got, 1);
+    assert!(until_ticking(&mut h, 240, |w| w.show.as_ref().and_then(|s| s.test_bubble()).is_some_and(|(t, c)| t.contains("Minh") && c.len() == 2)));
+    h.effects.clear();
+    h.answer(0);
+    assert!(social_sent(&h.effects).iter().any(|m| m.to == "Minh" && m.body == SocialBody::Tease(TeaseKind::Tickle)), "teased back");
+}
+
+const TEASE_WAIT_MS: u64 = crate::coworker::TEASE_COOLDOWN_MS + 1000;
+
+#[test]
+fn a_stranger_or_a_message_for_someone_else_does_nothing() {
+    use crate::coworker::{SocialBody, SocialMsg, TeaseKind};
+    let cfg = lan_config();
+    let mut h = Harness::new(cfg.clone(), settled_memory(MONDAY), at(MONDAY, 10, 0), 5);
+    h.clock_jump();
+    let to_other = crate::coworker::encode_social(&cfg.lan.room, &SocialMsg { from: "Minh".into(), to: "Hoa".into(), body: SocialBody::Tease(TeaseKind::Pillow) });
+    let stranger = crate::coworker::encode_social(&cfg.lan.room, &SocialMsg { from: "Ai đó".into(), to: "Lan".into(), body: SocialBody::Tease(TeaseKind::Pillow) });
+    lan_tick(&mut h, &neighbor_inbox("Minh", &cfg, vec![to_other, stranger]));
+    assert_eq!(h.world.memory().coworker.teases_got, 0);
+    assert_eq!(h.world.lan_snapshot().1.rejects[lan::Reject::Stranger.index()], 1);
+}
+
+#[test]
+fn an_accepted_invitation_makes_one_tree_both_cups_water() {
+    use crate::coworker::{CoworkerAct, SocialBody, SocialMsg};
+    let cfg = lan_config();
+    let mut minh_cfg = lan_config();
+    minh_cfg.lan.nickname = "Minh".into();
+    let mut lan_h = Harness::new(cfg.clone(), settled_memory(MONDAY), at(MONDAY, 10, 0), 5);
+    let mut minh = Harness::new(minh_cfg.clone(), settled_memory(MONDAY), at(MONDAY, 10, 0), 6);
+    lan_h.clock_jump();
+    minh.clock_jump();
+    lan_tick(&mut lan_h, &neighbor_inbox("Minh", &cfg, Vec::new()));
+    lan_tick(&mut minh, &neighbor_inbox("Lan", &cfg, Vec::new()));
+
+    let fx = lan_h.world.coworker(CoworkerAct::InviteTree { to: "Minh".into() }, lan_h.now(), lan_h.mono());
+    let invite: Vec<String> = fx.iter().filter_map(|e| if let Effect::LanSend(l) = e { l.starts_with("GIOT|2|").then(|| l.clone()) } else { None }).collect();
+    assert_eq!(invite.len(), 1);
+    let tree = lan_h.world.memory().coworker.tree.clone().expect("our tree");
+    assert_eq!(lan_h.world.memory().coworker.invited, vec!["Minh".to_string()]);
+
+    lan_tick(&mut minh, &neighbor_inbox("Lan", &cfg, invite));
+    assert!(until_ticking(&mut minh, 240, |w| w.show.as_ref().and_then(|s| s.test_bubble()).is_some_and(|(t, c)| t.contains("tưới") && c.len() == 2)));
+    minh.effects.clear();
+    minh.answer(0);
+    assert!(minh.world.memory().coworker.tree.as_ref().is_some_and(|t| t.same(&tree.owner, tree.seed) && t.has("Minh")));
+    let state: Vec<String> = minh.effects.iter().filter_map(|e| if let Effect::LanSend(l) = e { l.contains("|tree|").then(|| l.clone()) } else { None }).collect();
+    assert!(!state.is_empty(), "Minh tells the room");
+
+    // Minh drinks; his tree state reaches us and we count it.
+    minh.world.on_menu(MenuCmd::Drink, minh.now(), minh.mono());
+    let minh_tree = minh.world.memory().coworker.tree.clone().expect("minh's copy");
+    assert_eq!(minh_tree.total(), 1);
+    let gossip = crate::coworker::encode_social(&cfg.lan.room, &SocialMsg { from: "Minh".into(), to: crate::coworker::EVERYONE.into(), body: SocialBody::Tree(minh_tree) });
+    lan_h.wait(60_000);
+    lan_tick(&mut lan_h, &neighbor_inbox("Minh", &cfg, vec![gossip]));
+    lan_h.world.on_menu(MenuCmd::Drink, lan_h.now(), lan_h.mono());
+    let ours = lan_h.world.memory().coworker.tree.clone().expect("our copy");
+    assert_eq!(ours.total(), 2, "{ours:?}");
+    assert!(lan_h.world.memory().coworker.invited.is_empty(), "Minh joined");
+}
+
+#[test]
+fn a_visit_sends_giot_away_and_brings_it_home() {
+    use crate::coworker::CoworkerAct;
+    let cfg = lan_config();
+    let mut h = Harness::new(cfg.clone(), settled_memory(MONDAY), at(MONDAY, 10, 0), 5);
+    h.clock_jump();
+    lan_tick(&mut h, &neighbor_inbox("Minh", &cfg, Vec::new()));
+    let fx = h.world.coworker(CoworkerAct::Visit { to: "Minh".into() }, h.now(), h.mono());
+    assert!(fx.iter().any(|e| matches!(e, Effect::LanSend(l) if l.ends_with("|Lan|Minh|visit"))));
+    assert_eq!(h.world.memory().coworker.visits_out, 1);
+    assert!(until_ticking(&mut h, 240, |w| w.show.as_ref().and_then(|s| s.test_bubble()).is_some_and(|(t, _)| t.contains("Minh"))));
+    assert!(h.until(40, |w| w.show.is_none()));
+    h.wait(crate::coworker::VISIT_AWAY_MS);
+    lan_tick(&mut h, &neighbor_inbox("Minh", &cfg, Vec::new()));
+    h.frame();
+    assert!(until_ticking(&mut h, 240, |w| w.show.as_ref().and_then(|s| s.test_bubble()).is_some_and(|(t, _)| t.contains("về rồi"))));
+}
+
+#[test]
+fn a_neighbor_visit_plays_the_visit_scene_with_that_neighbor() {
+    use crate::coworker::{SocialBody, SocialMsg};
+    let cfg = lan_config();
+    let mut h = Harness::new(cfg.clone(), settled_memory(MONDAY), at(MONDAY, 10, 0), 5);
+    h.clock_jump();
+    let visit = crate::coworker::encode_social(&cfg.lan.room, &SocialMsg { from: "Minh".into(), to: "Lan".into(), body: SocialBody::Visit });
+    lan_tick(&mut h, &neighbor_inbox("Minh", &cfg, vec![visit]));
+    h.frame();
+    h.frame();
+    assert_eq!(h.show().and_then(|s| s.test_scene()).as_deref(), Some("visit"));
+    assert!(h.until(20, |w| w.show.as_ref().is_some_and(|s| s.test_other() == Some(CharacterId::Visitor))));
 }

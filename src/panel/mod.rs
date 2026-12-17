@@ -50,10 +50,12 @@ pub enum Tab {
     Settings,
     /// Giới thiệu: version, update check.
     About,
+    /// Hàng xóm (0.3.0): coworkers online, teases, visits and the shared tree.
+    Coworkers,
 }
 
 impl Tab {
-    pub const ALL: [Tab; 9] = [Tab::Inventory, Tab::Style, Tab::Garden, Tab::House, Tab::Shop, Tab::Quests, Tab::Collection, Tab::Settings, Tab::About];
+    pub const ALL: [Tab; 10] = [Tab::Inventory, Tab::Style, Tab::Garden, Tab::House, Tab::Shop, Tab::Quests, Tab::Collection, Tab::Settings, Tab::About, Tab::Coworkers];
 
     pub fn label_vi(self) -> &'static str {
         match self {
@@ -66,6 +68,7 @@ impl Tab {
             Tab::Collection => "Thành tựu",
             Tab::Settings => "Cài đặt",
             Tab::About => "Giới thiệu",
+            Tab::Coworkers => "Hàng xóm",
         }
     }
 }
@@ -89,6 +92,21 @@ pub struct PanelView<'a> {
     pub update: &'a UpdateStatus,
     /// The running version (`CARGO_PKG_VERSION`).
     pub version: &'a str,
+    /// Who is online and what our Giọt is up to with them.
+    pub coworkers: CoworkerView,
+}
+
+/// The "Hàng xóm" tab's live facts (the shared tree itself is in `Memory::coworker`).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct CoworkerView {
+    /// `[lan] enabled` with a nickname.
+    pub lan_on: bool,
+    /// The socket is open (in shift) and we can send.
+    pub ready: bool,
+    /// Online neighbors sorted by name: (nick, cups today, goal).
+    pub neighbors: Vec<(String, u32, u32)>,
+    /// Our Giọt is visiting this neighbor.
+    pub away: Option<String>,
 }
 
 /// Keys the panel gets while it is open (text fields only; everything else is mouse). Mapped from `WM_KEYDOWN`/`WM_CHAR` by the shell.
@@ -134,13 +152,14 @@ pub enum PanelAction {
     CheckUpdate,
     InstallUpdate,
     OpenStickerBook,
+    Coworker(crate::coworker::CoworkerAct),
 }
 
 /// The panel's own state: tab, scroll, hover, the text field being edited and the unsaved setting edits.
 #[derive(Clone, Debug)]
 pub struct Panel {
     pub tab: Tab,
-    pub scroll: [f32; 9],
+    pub scroll: [f32; 10],
     pub edits: Vec<(usize, SettingValue)>,
     pub focus_field: Option<usize>,
     pub caret: usize,
@@ -158,7 +177,7 @@ const TAB_W: f32 = 84.0;
 const TAB_H: f32 = 32.0;
 const TAB_GAP: f32 = 4.0;
 const TABS_PER_ROW: usize = 5;
-const CLOSE_INDEX: usize = 9;
+const CLOSE_INDEX: usize = 10;
 const WHEEL_STEP: f32 = 54.0;
 const CARET_BLINK_MS: u64 = 530;
 const DEFAULT_HINT: &str = "Rê chuột vào một món để xem nó làm gì.";
@@ -172,7 +191,7 @@ fn tab_index(tab: Tab) -> usize {
     Tab::ALL.iter().position(|t| *t == tab).unwrap_or(0)
 }
 
-/// The nine index tabs and the close stamp, in layer px.
+/// The ten index tabs and the close stamp, in layer px.
 fn header_widgets(active: Tab, k: f32) -> Vec<Placed> {
     let mut out: Vec<Placed> = Tab::ALL
         .iter()
@@ -194,7 +213,7 @@ fn scaled(r: RectF, k: f32) -> RectF {
 
 impl Panel {
     pub fn new(now_ms: u64) -> Panel {
-        Panel { tab: Tab::Inventory, scroll: [0.0; 9], edits: Vec::new(), focus_field: None, caret: 0, hover: None, hover_head: None, opened_ms: now_ms }
+        Panel { tab: Tab::Inventory, scroll: [0.0; 10], edits: Vec::new(), focus_field: None, caret: 0, hover: None, hover_head: None, opened_ms: now_ms }
     }
 
     fn scroll_mut(&mut self) -> &mut f32 {
@@ -500,7 +519,7 @@ mod tests {
 
         fn view(&self) -> PanelView<'_> {
             let now = LocalDateTime::new(Date::new(2027, 1, 5).expect("date"), TimeOfDay::hm(9, 30), 0);
-            PanelView { memory: &self.memory, cfg: &self.cfg, catalogs: &self.catalogs, facts: UnlockFacts { days_known: 41, streak: 6, ..UnlockFacts::default() }, now, update: &self.update, version: "0.3.0" }
+            PanelView { memory: &self.memory, cfg: &self.cfg, catalogs: &self.catalogs, facts: UnlockFacts { days_known: 41, streak: 6, ..UnlockFacts::default() }, now, update: &self.update, version: "0.3.0", coworkers: CoworkerView::default() }
         }
     }
 
@@ -533,6 +552,17 @@ mod tests {
         p.scroll[tab_index(Tab::Settings)] = widgets::clamp_scroll(rect.top - 20.0, page.height, CONTENT.height());
         let placed = tabs::placed_widget(&page, item, scaled(CONTENT, 1.0), p.scroll[tab_index(Tab::Settings)], 1.0).expect("placed");
         (index, placed.rect)
+    }
+
+    #[test]
+    fn quest_titles_show_the_drawn_target_not_the_placeholder() {
+        let mut w = World::rich();
+        w.memory.quests.today = vec![ActiveQuest { id: "cups_day".into(), target: 7, progress: 2, done: false }];
+        let panel = Panel::new(0);
+        let page = tabs::page(Tab::Quests, &w.view(), &panel);
+        let texts: Vec<&str> = page.items.iter().filter_map(|i| if let tabs::Item::Text { text, .. } = i { Some(text.as_str()) } else { None }).collect();
+        assert!(texts.iter().any(|t| t.contains("7 ly")), "{texts:?}");
+        assert!(texts.iter().all(|t| !t.contains("{n}")), "{texts:?}");
     }
 
     #[test]

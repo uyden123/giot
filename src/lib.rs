@@ -22,6 +22,7 @@ pub mod garden_play;
 pub mod hide_seek;
 pub mod interaction;
 pub mod lan;
+pub mod coworker;
 pub mod minigame;
 pub mod physics;
 pub mod platform;

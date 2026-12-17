@@ -621,7 +621,7 @@ impl App {
         self.handle.sync(wanted);
     }
 
-    /// A mouse event on the handle (the panel is closed): hover repaints it, a click opens the panel.
+    /// A mouse event on the handle (the panel is closed): hover repaints it, a left click opens the panel, a right click puts it away (`[ui] handle` off).
     fn handle_mouse(&mut self, m: MouseEvent) {
         use crate::frame::MouseKind;
         match m.kind {
@@ -637,6 +637,14 @@ impl App {
             }
             MouseKind::LeftDown => {
                 let fx = self.world.on_menu(MenuCmd::OpenPanel(0), self.now, win::mono_ms());
+                self.run(fx);
+            }
+            MouseKind::RightUp => {
+                let mut fx = self.world.on_menu(MenuCmd::ToggleHandle, self.now, win::mono_ms());
+                fx.push(Effect::Balloon {
+                    title: "Đã cất tab giọt nước".to_string(),
+                    text: "Bật lại ở menu khay ▸ Giọt, hoặc tab Cài đặt ▸ Giao diện. Bấm chuột trái vào icon khay cũng mở sổ tay.".to_string(),
+                });
                 self.run(fx);
             }
             _ => {}

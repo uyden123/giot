@@ -96,7 +96,7 @@ pub static FIELDS: &[Field] = &[
     Field { section: "machine", key: "battery_low_percent", label_vi: "Pin yếu dưới (%)", hint_vi: "Pin dưới mức này Giọt báo yếu", kind: FieldKind::Int { min: 5, max: 50, step: 5 } },
     Field { section: "machine", key: "long_uptime_hours", label_vi: "Máy chạy lâu sau (giờ)", hint_vi: "Máy bật liên tục chừng này giờ Giọt nhắc nghỉ", kind: FieldKind::Int { min: 12, max: 720, step: 12 } },
     Field { section: "machine", key: "many_monitors", label_vi: "Nhiều màn hình từ", hint_vi: "Từ chừng này màn hình Giọt thấy ngợp", kind: FieldKind::Int { min: 2, max: 8, step: 1 } },
-    Field { section: "ui", key: "handle", label_vi: "Tab giọt nước ở góc", hint_vi: "Tab giọt nước ở góc phải dưới để mở sổ tay", kind: FieldKind::Toggle },
+    Field { section: "ui", key: "handle", label_vi: "Tab giọt nước ở góc", hint_vi: "Tab giọt nước ở mép phải để mở sổ tay; chuột phải vào tab để cất nhanh", kind: FieldKind::Toggle },
     Field { section: "update", key: "auto_check", label_vi: "Tự kiểm tra cập nhật", hint_vi: "Tối đa mỗi tuần một lần, chỉ tới github.com", kind: FieldKind::Toggle },
     Field { section: "lines", key: "custom", label_vi: "Câu nhắc riêng", hint_vi: "Câu nhắc riêng của bạn, sửa trong file", kind: FieldKind::List },
 ];

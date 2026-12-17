@@ -62,7 +62,7 @@ impl World {
         }
         let c = &self.core;
         let facts = c.unlock_facts(input.now.date);
-        let view = PanelView { memory: &c.memory, cfg: &c.cfg, catalogs: &c.catalogs, facts, now: input.now, update: &c.update, version: env!("CARGO_PKG_VERSION") };
+        let view = PanelView { memory: &c.memory, cfg: &c.cfg, catalogs: &c.catalogs, facts, now: input.now, update: &c.update, version: env!("CARGO_PKG_VERSION"), coworkers: c.coworker_view() };
         let actions = run.panel.update(&events, &view, rect, scale, input.mono_ms);
         for action in actions {
             self.apply_panel_action(action, input.now.date);
@@ -76,11 +76,20 @@ impl World {
     pub(super) fn render_panel(&self, pm: &mut PixmapMut<'_>, fonts: &mut Fonts) {
         let (Some(run), c) = (self.panel.as_ref(), &self.core) else { return };
         let scale = run.monitor.map_or(1.0, |m| m.scale(1.0));
-        let view = PanelView { memory: &c.memory, cfg: &c.cfg, catalogs: &c.catalogs, facts: c.unlock_facts(self.last_now.date), now: self.last_now, update: &c.update, version: env!("CARGO_PKG_VERSION") };
+        let view = PanelView {
+            memory: &c.memory,
+            cfg: &c.cfg,
+            catalogs: &c.catalogs,
+            facts: c.unlock_facts(self.last_now.date),
+            now: self.last_now,
+            update: &c.update,
+            version: env!("CARGO_PKG_VERSION"),
+            coworkers: c.coworker_view(),
+        };
         run.panel.draw(pm, &view, scale, self.last_mono_ms, fonts);
     }
 
-    fn close_panel(&mut self) {
+    pub(super) fn close_panel(&mut self) {
         if self.panel.take().is_some() {
             self.core.effects.push(Effect::PanelFocus(false));
         }
@@ -97,6 +106,12 @@ impl World {
                 if matches!(self.core.update, crate::update::UpdateStatus::ReadyToInstall { .. }) {
                     self.core.effects.push(Effect::UpdateInstall);
                 }
+            }
+            PanelAction::Coworker(act) => {
+                if let Some(why) = self.core.coworker_act(act, self.last_mono_ms) {
+                    self.core.queue_social(crate::coworker::SocialShow::News(why));
+                }
+                self.social_ready(None);
             }
             PanelAction::OpenStickerBook => {
                 if self.show.is_none() && self.pending.is_none() {
@@ -143,7 +158,7 @@ impl Core {
                 }
             }
             PanelAction::AutoHouse => self.memory.house.set_auto(),
-            PanelAction::Close | PanelAction::SaveSettings(_) | PanelAction::OpenConfigFile | PanelAction::CheckUpdate | PanelAction::InstallUpdate | PanelAction::OpenStickerBook => {}
+            PanelAction::Close | PanelAction::SaveSettings(_) | PanelAction::OpenConfigFile | PanelAction::CheckUpdate | PanelAction::InstallUpdate | PanelAction::OpenStickerBook | PanelAction::Coworker(_) => {}
         }
         self.after_progress(today);
         self.save();

@@ -51,6 +51,8 @@ pub struct MenuState {
     pub chapters: Vec<(u8, String)>,
     /// `Some` only while LAN is on: (nickname, cups) sorted by name.
     pub room: Option<Vec<(String, u32)>>,
+    /// The socket is open and we have a nickname: each room row becomes a submenu of coworker actions.
+    pub coworkers: bool,
     /// Games the "Chơi với Giọt" submenu offers with their stored best score (0 = never played), already filtered by level; empty (`[behavior] minigames` off) drops the submenu.
     pub games: Vec<(GameId, u32)>,
     /// The "Bộ sưu tập" submenu; `None` drops it.
@@ -63,6 +65,8 @@ pub struct MenuState {
     pub pomodoro: Option<crate::pomodoro::PomodoroMenu>,
     /// `[pet] enabled`.
     pub pet_mode: bool,
+    /// `[ui] handle`: the docked tab at the right edge of the screen.
+    pub handle: bool,
     /// `[lan] enabled`: shows "Kiểm tra LAN".
     pub lan_enabled: bool,
     /// `[facts] enabled`: shows "Kể chuyện hay".
@@ -101,7 +105,11 @@ pub struct MenuModel {
 pub fn build_menu(state: &MenuState) -> MenuModel {
     let command = |cmd: MenuCmd, label: &str| MenuItem::Command { cmd, label: label.to_owned(), checked: false };
     let submenu = |label: &str, items: Vec<MenuItem>| MenuItem::Submenu { label: label.to_owned(), items };
-    let mut items = vec![command(MenuCmd::Drink, "Uống rồi! (+1)"), command(MenuCmd::OpenPanel(0), &format!("Mở sổ tay ({} giọt sương)", state.dew))];
+    let mut items = vec![
+        command(MenuCmd::Drink, "Uống rồi! (+1)"),
+        command(MenuCmd::OpenPanel(0), &format!("Mở sổ tay ({} giọt sương)", state.dew)),
+        command(MenuCmd::Summon, "Gọi Giọt ra"),
+    ];
     items.extend(state.garden.then(|| command(MenuCmd::Garden, "Vườn của Giọt")));
     if !state.quests.is_empty() {
         let mut rows: Vec<MenuItem> = state.quests.iter().map(|(title, progress, target)| MenuItem::Info(format!("{title} ({progress}/{target})"))).collect();
@@ -115,6 +123,7 @@ pub fn build_menu(state: &MenuState) -> MenuModel {
         giot.push(submenu("Biểu diễn đi!", rows));
     }
     giot.push(MenuItem::Command { cmd: MenuCmd::TogglePetMode, label: "Chế độ thú cưng".to_owned(), checked: state.pet_mode });
+    giot.push(MenuItem::Command { cmd: MenuCmd::ToggleHandle, label: "Tab giọt nước ở mép màn hình".to_owned(), checked: state.handle });
     items.push(submenu("Giọt", giot));
     if let Some(pomo) = &state.pomodoro {
         let mut rows = vec![command(MenuCmd::PomodoroToggle, if pomo.running { "Dừng tập trung" } else { "Bắt đầu tập trung" })];
@@ -156,7 +165,13 @@ pub fn build_menu(state: &MenuState) -> MenuModel {
         let mut rows = if room.is_empty() {
             vec![MenuItem::Info("Chưa thấy ai trong phòng".to_owned())]
         } else {
-            room.iter().map(|(nick, cups)| MenuItem::Info(format!("{nick}: {cups} ly"))).collect()
+            room.iter()
+                .enumerate()
+                .map(|(i, (nick, cups))| match u8::try_from(i).ok().filter(|i| state.coworkers && *i < crate::event::COWORK_MENU_MAX) {
+                    Some(who) => submenu(&format!("{nick}: {cups} ly"), coworker_rows(who)),
+                    None => MenuItem::Info(format!("{nick}: {cups} ly")),
+                })
+                .collect()
         };
         if state.lan_enabled {
             rows.extend([MenuItem::Separator, command(MenuCmd::LanDiag, "Kiểm tra LAN")]);
@@ -176,6 +191,14 @@ pub fn build_menu(state: &MenuState) -> MenuModel {
         command(MenuCmd::Quit, "Thoát"),
     ]);
     MenuModel { items }
+}
+
+/// The actions offered for one neighbor (`MenuCmd::Coworker`, `event::COWORK_ACTS` order).
+fn coworker_rows(who: u8) -> Vec<MenuItem> {
+    let command = |act: u8, label: &str| MenuItem::Command { cmd: MenuCmd::Coworker { who, act }, label: label.to_owned(), checked: false };
+    let mut rows: Vec<MenuItem> = crate::coworker::TeaseKind::ALL.iter().enumerate().map(|(i, k)| command(i as u8, k.label_vi())).collect();
+    rows.extend([MenuItem::Separator, command(4, "Cho Giọt sang chơi"), command(5, "Rủ trồng cây chung")]);
+    rows
 }
 
 /// `szTip` holds 128 UTF-16 units including the NUL.
@@ -589,6 +612,7 @@ mod tests {
             [
                 "Uống rồi! (+1)",
                 "Mở sổ tay (42 giọt sương)",
+                "Gọi Giọt ra",
                 "Vườn của Giọt",
                 "Giọt",
                 "Kể chuyện hay",
@@ -607,7 +631,7 @@ mod tests {
         let commands: Vec<MenuCmd> = model.items.iter().filter_map(|i| if let MenuItem::Command { cmd, .. } = i { Some(*cmd) } else { None }).collect();
         assert_eq!(
             commands,
-            [MenuCmd::Drink, MenuCmd::OpenPanel(0), MenuCmd::Garden, MenuCmd::Pause1h, MenuCmd::PauseToday, MenuCmd::ToggleAutostart, MenuCmd::OpenConfig, MenuCmd::ReloadConfig, MenuCmd::CheckUpdate, MenuCmd::Quit]
+            [MenuCmd::Drink, MenuCmd::OpenPanel(0), MenuCmd::Summon, MenuCmd::Garden, MenuCmd::Pause1h, MenuCmd::PauseToday, MenuCmd::ToggleAutostart, MenuCmd::OpenConfig, MenuCmd::ReloadConfig, MenuCmd::CheckUpdate, MenuCmd::Quit]
         );
         let stories = submenu(&model, "Kể chuyện hay").expect("stories submenu");
         let retell = stories.iter().find_map(|i| match i {
@@ -661,6 +685,12 @@ mod tests {
                 ][..]
             )
         );
+
+        let acting = build_menu(&MenuState { room: Some(vec![("An".to_owned(), 3)]), coworkers: true, ..MenuState::default() });
+        let Some([MenuItem::Submenu { label, items }]) = submenu(&acting, "Cả phòng hôm nay") else { panic!("one neighbor submenu") };
+        assert_eq!(label, "An: 3 ly");
+        assert!(items.contains(&MenuItem::Command { cmd: MenuCmd::Coworker { who: 0, act: 0 }, label: "Ném gối".into(), checked: false }));
+        assert!(items.contains(&MenuItem::Command { cmd: MenuCmd::Coworker { who: 0, act: 5 }, label: "Rủ trồng cây chung".into(), checked: false }));
 
         let empty = build_menu(&MenuState { room: Some(Vec::new()), ..MenuState::default() });
         assert_eq!(submenu(&empty, "Cả phòng hôm nay"), Some(&[MenuItem::Info("Chưa thấy ai trong phòng".into())][..]));

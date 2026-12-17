@@ -77,6 +77,8 @@ pub struct Memory {
     pub inventory: crate::economy::Inventory,
     /// Last update check. Writer: the shell.
     pub update: crate::update::UpdateLog,
+    /// The shared tree and the coworker tallies (0.3.0). Writers: the world's coworker handlers.
+    pub coworker: crate::coworker::CoworkerMemory,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

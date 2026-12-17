@@ -43,6 +43,7 @@ use std::cell::Cell;
 use std::collections::VecDeque;
 use tiny_skia::PixmapMut;
 
+mod coworker;
 mod panel;
 mod progress;
 
@@ -145,6 +146,8 @@ pub(crate) struct Core {
     last_drift: LocalDateTime,
     lan_open: Option<u16>,
     last_send_ms: Option<u64>,
+    /// Coworker play in RAM: the flood gate, tease cooldowns, the visit timer and the shows waiting for the stage.
+    pub cowork: coworker::CoworkRun,
 }
 
 impl Core {
@@ -418,6 +421,7 @@ impl Core {
         if let Some(w) = &water {
             self.watered(w.giant_stage, today);
         }
+        self.water_shared_tree();
         self.refresh_story(today);
         self.after_progress(today);
         self.save();
@@ -609,15 +613,17 @@ impl Core {
         }
         self.lan_open_if_in_shift(now);
         let me = SelfId { nick: self.cfg.lan.nickname.clone(), ips: inbox.own_ips.clone(), nets: inbox.nets.clone() };
-        for (src, bytes) in &inbox.datagrams {
+        for (src, bytes) in inbox.datagrams.iter().filter(|(_, b)| !b.starts_with(crate::coworker::SOCIAL_PREFIX)) {
             // A rejected datagram is dropped silently, never logged per packet (§ LAN packet).
             let _ = self.neighbors.accept(*src, bytes, &self.cfg.lan.room, &me, mono_ms);
         }
         self.neighbors.expire(mono_ms);
-        if self.last_send_ms.is_none_or(|t| mono_ms.saturating_sub(t) >= LAN_SEND_INTERVAL_S * 1000) {
+        let send = self.last_send_ms.is_none_or(|t| mono_ms.saturating_sub(t) >= LAN_SEND_INTERVAL_S * 1000);
+        if send {
             self.effects.push(Effect::LanSend(lan::encode(&self.lan_packet(now))));
             self.last_send_ms = Some(mono_ms);
         }
+        self.coworker_tick(now, mono_ms, inbox, send);
     }
 
     /// Drains the effects of one handler, keeping the first of each repeated bookkeeping effect.
@@ -649,6 +655,8 @@ pub struct World {
     demo_queue: VecDeque<ShowRequest>,
     demo_wait_until: Option<u64>,
     autostart: Cell<bool>,
+    /// The room rows of the last tray menu built, so a `MenuCmd::Coworker` index finds its nickname.
+    menu_room: std::cell::RefCell<Vec<String>>,
     last_plan: Option<TimerPlan>,
     last_tray: Option<TrayView>,
     /// The small walking Giọt of pet mode and the focused Giọt of the Pomodoro.
@@ -718,6 +726,7 @@ impl World {
             last_drift: now,
             lan_open: None,
             last_send_ms: None,
+            cowork: coworker::CoworkRun::default(),
         };
         let mut core = core;
         if core.memory.house.seed == 0 {
@@ -731,6 +740,7 @@ impl World {
             demo_queue,
             demo_wait_until: None,
             autostart: Cell::new(false),
+            menu_room: std::cell::RefCell::new(Vec::new()),
             last_plan: None,
             last_tray: None,
             companion: Companion::new(seed ^ 0x51F1_5EED),
@@ -810,6 +820,8 @@ impl World {
             if !trip && !focusing {
                 self.egg_tick(input);
             }
+            self.core.visit_tick(mono_ms);
+            self.social_ready(Some(input));
             self.core.after_progress(now.date);
             if self.show.is_none() {
                 self.core.remarks.clear();
@@ -1007,7 +1019,7 @@ impl World {
             ShowRequest::Demo(_) => true,
             ShowRequest::SittingAlert | ShowRequest::WaterAfterDrink | ShowRequest::Celebrate { .. } => false,
             ShowRequest::Minigame(_) | ShowRequest::GameInvite | ShowRequest::Egg(_) => false,
-            ShowRequest::Card(_) | ShowRequest::Perform(_) | ShowRequest::Remark | ShowRequest::Machine(_) => false,
+            ShowRequest::Card(_) | ShowRequest::Perform(_) | ShowRequest::Remark | ShowRequest::Machine(_) | ShowRequest::Social(_) => false,
         };
         let app = matches!(req, ShowRequest::Reminder(_)) && self.core.cfg.behavior.app_reactions && self.core.demo.is_none();
         FrameRequest { windows, track: None, app }
@@ -1082,12 +1094,10 @@ impl World {
     pub fn on_tray(&mut self, ev: TrayEvent, now: LocalDateTime, _mono_ms: u64) -> Vec<Effect> {
         self.core.day_step(now);
         match ev {
-            TrayEvent::LeftClick => {
-                if self.show.is_none() && self.pending.is_none() && self.core.demo.is_none() && !self.core.is_trip_day(now.date) {
-                    self.core.quest_event(QuestMetric::Summons, 1, now.date);
-                }
-                self.request_if_idle(ShowRequest::Summon);
-            }
+            TrayEvent::LeftClick => match self.panel {
+                Some(_) => self.close_panel(),
+                None => self.open_panel(0, _mono_ms),
+            },
             TrayEvent::RightClick { x, y } => self.core.effects.push(Effect::ShowTrayMenu { x, y }),
             TrayEvent::BalloonClick => {}
         }
@@ -1160,6 +1170,20 @@ impl World {
                     self.core.effects.push(Effect::SaveSettings(vec![(edit, crate::settings::SettingValue::Bool(on))]));
                 }
             }
+            MenuCmd::ToggleHandle => self.set_handle(!self.core.cfg.ui.handle),
+            MenuCmd::Coworker { who, act } => {
+                let to = self.menu_room.borrow().get(usize::from(who)).cloned();
+                let act = to.and_then(|to| match act {
+                    0..=3 => Some(crate::coworker::CoworkerAct::Tease { to, kind: crate::coworker::TeaseKind::ALL[usize::from(act)] }),
+                    4 => Some(crate::coworker::CoworkerAct::Visit { to }),
+                    5 => Some(crate::coworker::CoworkerAct::InviteTree { to }),
+                    _ => None,
+                });
+                if let Some(act) = act {
+                    return self.coworker(act, now, mono_ms);
+                }
+            }
+            MenuCmd::Summon => return self.on_summon(now, mono_ms),
             MenuCmd::CheckUpdate => self.check_update(),
             MenuCmd::Quit => {
                 let mut effects = self.on_end_session(now);
@@ -1254,8 +1278,22 @@ impl World {
         self.core.take_effects()
     }
 
-    pub fn on_summon(&mut self, now: LocalDateTime, mono_ms: u64) -> Vec<Effect> {
-        self.on_tray(TrayEvent::LeftClick, now, mono_ms)
+    /// A second launch of the exe, or the menu's "Gọi Giọt ra": Giọt pops out with the day's progress.
+    pub fn on_summon(&mut self, now: LocalDateTime, _mono_ms: u64) -> Vec<Effect> {
+        self.core.day_step(now);
+        if self.show.is_none() && self.pending.is_none() && self.core.demo.is_none() && !self.core.is_trip_day(now.date) {
+            self.core.quest_event(QuestMetric::Summons, 1, now.date);
+        }
+        self.request_if_idle(ShowRequest::Summon);
+        self.sync(now);
+        self.core.take_effects()
+    }
+
+    /// Writes `[ui] handle`; the shell shows or drops the tab when the saved config comes back.
+    pub fn set_handle(&mut self, on: bool) {
+        if let Some(edit) = setting_index("ui", "handle") {
+            self.core.effects.push(Effect::SaveSettings(vec![(edit, crate::settings::SettingValue::Bool(on))]));
+        }
     }
 
     /// "Tải lại cấu hình" with the config the shell just re-loaded (defaults when the file was broken).
@@ -1320,12 +1358,14 @@ impl World {
     pub fn menu_state(&self, autostart: bool) -> MenuState {
         self.autostart.set(autostart);
         let c = &self.core;
+        *self.menu_room.borrow_mut() = c.neighbors.sorted_by_nick().into_iter().map(|n| n.packet.nick.clone()).collect();
         let lan = (c.cfg.lan_active() && c.demo.is_none()) || c.demo == Some(DemoMode::Lan);
         MenuState {
             autostart,
             garden: c.cfg.garden.enabled,
             chapters: c.story.told_titles(&c.memory.story),
             room: lan.then(|| c.neighbors.sorted_by_nick().into_iter().map(|n| (n.packet.nick.clone(), n.packet.cups)).collect()),
+            coworkers: c.lan_ready(),
             games: if c.cfg.behavior.minigames && c.demo.is_none() {
                 GameId::ALL.into_iter().filter(|g| g.min_level() <= c.level()).map(|g| (g, c.memory.games.best(g))).collect()
             } else {
@@ -1338,6 +1378,7 @@ impl World {
             lan_enabled: c.cfg.lan.enabled,
             facts: c.cfg.facts.enabled,
             pet_mode: c.cfg.pet.enabled,
+            handle: c.cfg.ui.handle,
             dew: c.memory.wallet.dew,
             update: match &c.update {
                 UpdateStatus::Available { version } | UpdateStatus::ReadyToInstall { version } => Some(format!("Cập nhật lên {version}")),

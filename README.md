@@ -153,7 +153,7 @@ App tạo thư mục `%APPDATA%\giot\` chứa `config.toml` (cấu hình, có ch
 
 - Hình chiếc ly: nước dâng lên theo số ly hôm nay. Chữ "z" nhỏ hiện khi ngoài giờ làm.
 - Rê chuột lên icon để xem trạng thái, ví dụ "Giọt đang vui — Hôm nay: 3/8 ly" kèm giờ nhắc kế tiếp hoặc "đang tạm dừng".
-- Bấm chuột trái: Giọt ló ra chào. Mở `giot.exe` lần nữa cũng làm Giọt ló ra.
+- Bấm chuột trái: mở "Sổ tay của Giọt", bấm lần nữa để đóng. Muốn gọi Giọt ló ra chào thì chọn "Gọi Giọt ra" trong menu, hoặc mở `giot.exe` lần nữa.
 - Bấm chuột phải: mở menu.
 
 Menu được gom thành các nhóm con. Nhóm nào chưa có gì để hiện (ví dụ tắt trò chơi, tắt khu vườn, chưa bật LAN) thì không xuất hiện.
@@ -229,7 +229,7 @@ Trà Sữa, Cục Đá và Mây Mẹ cũng trả lời khi bạn bấm vào.
 
 ## Sổ tay của Giọt
 
-Bảng nhỏ kiểu sổ tay học trò ở góc phải dưới màn hình. Mở bằng cái tab giọt nước nhỏ sát mép phải màn hình (tắt bằng `[ui] handle = false`) hoặc bằng "Mở sổ tay" ở menu khay. Đóng bằng nút đóng, phím Esc hoặc bấm ra ngoài. Sổ tay chỉ nhận bàn phím khi bạn mở nó, và trả lại tiêu điểm cho cửa sổ trước khi đóng.
+Bảng nhỏ kiểu sổ tay học trò ở góc phải dưới màn hình. Mở bằng chuột trái vào icon ở khay, cái tab giọt nước nhỏ sát mép phải màn hình hoặc "Mở sổ tay" ở menu khay. Không thích cái tab thì bấm chuột phải vào nó để cất đi, bật lại ở menu khay ▸ Giọt ▸ "Tab giọt nước ở mép màn hình" hoặc `[ui] handle`. Đóng bằng nút đóng, phím Esc hoặc bấm ra ngoài. Sổ tay chỉ nhận bàn phím khi bạn mở nó, và trả lại tiêu điểm cho cửa sổ trước khi đóng.
 
 | Tab | Dùng để |
 |---|---|
@@ -446,7 +446,7 @@ Chuột phải icon, chọn "Mở file cấu hình", sửa xong chọn "Tải l�
 
 | Khóa | Mặc định | Ý nghĩa |
 |---|---|---|
-| `handle` | `true` | Cái tab giọt nước nhỏ ở góc phải dưới để mở sổ tay. Tắt thì vẫn mở được từ menu khay. |
+| `handle` | `true` | Cái tab giọt nước nhỏ ở mép phải để mở sổ tay. Chuột phải vào tab cũng tắt được. Tắt thì vẫn mở sổ tay bằng chuột trái vào icon khay. |
 
 ### `[update]` cập nhật
 
@@ -470,7 +470,7 @@ Cách bật: trong `config.toml` đặt `[lan] enabled = true`, điền `nicknam
 
 **Không bao giờ gửi:** tên máy, tên tài khoản Windows, hay bất kỳ dữ liệu nào ngoài danh sách trên. Hàng xóm vẫn thấy địa chỉ IP nguồn của gói UDP, vì mạng luôn kèm địa chỉ đó.
 
-**Không lưu:** gói nhận từ hàng xóm chỉ nằm trong RAM, không ghi xuống đĩa và không vào log. Tắt LAN là danh sách hàng xóm biến mất ngay.
+**Không lưu:** gói nhận từ hàng xóm chỉ nằm trong RAM, không ghi xuống đĩa và không vào log. Tắt LAN là danh sách hàng xóm biến mất ngay. Ngoại lệ duy nhất là cây chung bạn đã đồng ý trồng: biệt danh các thành viên và số lần tưới của từng người được lưu trong `memory.json` cho tới khi bạn bấm "Rời cây chung".
 
 **Bảo vệ khi nhận:** app chỉ nhận gói đúng định dạng, đúng mã phòng, đến từ một địa chỉ thuộc mạng nội bộ (10.x.x.x, 172.16 đến 172.31.x.x, 192.168.x.x, 100.64.0.0/10, 169.254.x.x, hoặc cùng mạng con với một card mạng của chính máy bạn), giới hạn tối đa 50 hàng xóm và mỗi nguồn không quá một gói mỗi 20 giây. Gói sai bị bỏ lặng lẽ. Địa chỉ trong `peers` vẫn phải qua mọi bước kiểm tra này.
 
@@ -480,6 +480,16 @@ Cách bật: trong `config.toml` đặt `[lan] enabled = true`, điền `nicknam
 - Chính sách IT của công ty không cho phần mềm tự broadcast trong mạng. Hãy hỏi IT trước.
 
 **Lưu ý biệt danh:** hai máy trùng biệt danh sẽ không thấy nhau. Mỗi người nên chọn biệt danh riêng.
+
+### Chơi với đồng nghiệp
+
+Từ 0.3.0, khi LAN đang bật và trong giờ làm, tab "Hàng xóm" trong sổ tay (và menu khay ▸ "Cả phòng hôm nay" ▸ tên một người) cho bạn:
+
+- **Trêu:** ném gối, té nước, cù lét hoặc phi máy bay giấy. Giọt bên máy kia hiện ra phản ứng, người đó có thể bấm "Trêu lại!". Mỗi người một lần trêu mỗi hai phút. Thỉnh thoảng (tối đa mỗi ngày một lần) Giọt tự lén đi trêu ai đó rồi kể bạn nghe; tắt cùng với `ambient_moments`.
+- **Sang chơi:** Giọt của bạn vẫy tay đi sang màn hình đồng nghiệp (mang màu và phụ kiện của bạn), chừng mười phút sau về kể chuyện.
+- **Cây chung:** rủ một đồng nghiệp, người đó bấm "Trồng chung!" là cả hai cùng nuôi một cây (tối đa 6 người). Mỗi ly nước của bất kỳ ai là một lần tưới. Xem cây, giai đoạn và phần tưới của từng người ở tab "Hàng xóm".
+
+Hàng xóm nhận được sau tối đa nửa phút. Gói trêu chọc chỉ chấp nhận từ người đang online cùng phòng, mỗi người tối đa vài gói mỗi mười phút. Đồng nghiệp còn dùng 0.2.0 vẫn thấy bạn như cũ, chỉ không nhận được trêu và cây chung.
 
 ### Kiểm tra LAN
 
@@ -623,10 +633,10 @@ Hỏi bộ phận IT. Đừng cố vượt qua chính sách chặn (AppLocker, W
 Windows hay giấu icon mới. Bấm mũi tên ^ cạnh đồng hồ để mở các biểu tượng ẩn, tìm icon chiếc ly, rồi kéo nó ra thanh tác vụ để ghim.
 
 **Giọt không xuất hiện?**
-Kiểm tra lần lượt: có đang ngoài giờ làm, cuối tuần hoặc nghỉ trưa không (xem `[schedule]`); có đang tạm dừng không (rê chuột lên icon, tooltip sẽ ghi "đang tạm dừng"); có app đang toàn màn hình, trình chiếu hoặc chơi game không; máy có đang khóa hoặc bạn đã rời máy lâu không. Muốn gọi Giọt ngay thì bấm chuột trái vào icon.
+Kiểm tra lần lượt: có đang ngoài giờ làm, cuối tuần hoặc nghỉ trưa không (xem `[schedule]`); có đang tạm dừng không (rê chuột lên icon, tooltip sẽ ghi "đang tạm dừng"); có app đang toàn màn hình, trình chiếu hoặc chơi game không; máy có đang khóa hoặc bạn đã rời máy lâu không. Muốn gọi Giọt ngay thì chọn "Gọi Giọt ra" trong menu khay.
 
 **Cái tab giọt nước ở góc phải dưới là gì, tắt được không?**
-Đó là nút mở "Sổ tay của Giọt". Đặt `[ui] handle = false` để ẩn, sổ tay vẫn mở được bằng "Mở sổ tay" ở menu khay.
+Đó là nút mở "Sổ tay của Giọt". Bấm chuột phải vào nó (hoặc đặt `[ui] handle = false`) để ẩn. Sổ tay vẫn mở được bằng chuột trái vào icon khay.
 
 **Làm sao tìm thấy các bí mật và thành tựu?**
 Không có danh sách trước. Menu khay "Bộ sưu tập" và tab "Thành tựu" cho biết tiến độ và gợi ý. Giọt chỉ phản ứng với chuột và lịch, không đọc bàn phím.

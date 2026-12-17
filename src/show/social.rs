@@ -1,0 +1,91 @@
+//! Coworker shows (docs/arch/architecture.md § Hàng xóm): a tease and its [Trêu lại!], Giọt leaving for a visit and coming home,
+//! a neighbor's Giọt visiting, a shared-tree invitation and plain news lines. Lines are literal: they carry a nickname, which
+//! never goes through the dialogue templates.
+
+use super::talk::{Beat, BeatText, Completion, Cursor};
+use super::{Role, Show, Task};
+use crate::character::expression::{Expression, Particle};
+use crate::character::CharacterId;
+use crate::coworker::{SocialShow, TeaseKind};
+use crate::dialogue::{split_bubbles, Ctx};
+use crate::scene::{ChoiceEffect, SceneAction};
+use crate::tuning::BUBBLE_MAX_CHARS;
+use crate::world::Core;
+
+/// One Giọt line with a pose.
+pub(super) fn say(text: &str, action: SceneAction, expr: Option<Expression>) -> Beat {
+    Beat { text: BeatText::Bubbles(split_bubbles(text, BUBBLE_MAX_CHARS)), action, expr, ..Beat::line(CharacterId::Giot, Ctx::Summon) }
+}
+
+fn reaction(kind: TeaseKind) -> (SceneAction, Expression) {
+    match kind {
+        TeaseKind::Pillow => (SceneAction::Tremble, Expression::Startled),
+        TeaseKind::Splash => (SceneAction::Rain, Expression::Panicked),
+        TeaseKind::Tickle => (SceneAction::Giggle, Expression::Laughing),
+        TeaseKind::Plane => (SceneAction::LookAround, Expression::Curious),
+    }
+}
+
+impl Show {
+    pub(super) fn start_social(&mut self, event: crate::coworker::SocialShow, core: &mut Core, live: bool) {
+        let today = self.now.date;
+        let beats = match &event {
+            SocialShow::Teased { from, kind } => {
+                let (action, expr) = reaction(*kind);
+                let mut b = say(&kind.received_vi(from), action, Some(expr));
+                b.choices = vec![("Trêu lại!".to_string(), Some(ChoiceEffect::TeaseBack)), ("Hừ, kệ".to_string(), None)];
+                vec![b]
+            }
+            SocialShow::TeaseSent { to, kind, auto } => {
+                let text = if *auto { kind.auto_vi(to) } else { kind.sent_vi(to) };
+                vec![say(&text, SceneAction::Giggle, Some(Expression::Smug))]
+            }
+            SocialShow::VisitOut { to } => vec![say(&format!("Giọt sang chỗ {to} chơi xíu nha, lát về kể cho nghe!"), SceneAction::Wave, Some(Expression::Happy))],
+            SocialShow::VisitHome { from } => {
+                vec![say(&format!("Giọt về rồi nè! Bên chỗ {from} vui lắm, còn được mời uống nước nữa."), SceneAction::Jump, Some(Expression::Elated))]
+            }
+            SocialShow::VisitIn { from } => {
+                let neighbor = core.neighbors.find(from).cloned();
+                self.extra.nick = Some(from.clone());
+                self.extra.visitor = neighbor.as_ref().map(|n| (n.packet.cups, n.packet.goal));
+                self.visitor_accessory = neighbor.and_then(|n| n.packet.accessory);
+                if live {
+                    core.memory.today.visits = core.memory.today.visits.saturating_add(1);
+                    core.quest_event(crate::quests::QuestMetric::Visits, 1, today);
+                }
+                self.social = Some(event);
+                self.push_scene("visit", Completion::None, Role::Other, core);
+                self.tasks.push_back(Task::Leave);
+                return;
+            }
+            SocialShow::TreeInvite { from, tree } => {
+                let mut b = say(&format!("{from} rủ Giọt trồng cây {} chung nè! Mỗi ly nước của ai cũng là một lần tưới.", tree.plant.name_vi()), SceneAction::Jump, Some(Expression::Curious));
+                b.choices = vec![("Trồng chung!".to_string(), Some(ChoiceEffect::TreeJoin)), ("Để sau".to_string(), None)];
+                vec![b]
+            }
+            SocialShow::News(text) => vec![say(text, SceneAction::None, Some(Expression::Happy))],
+        };
+        self.social = Some(event);
+        self.push_script(Cursor::beats(beats), Completion::None, Role::Other);
+        self.tasks.push_back(Task::Leave);
+    }
+
+    /// [Trêu lại!] and [Trồng chung!].
+    pub(super) fn social_choice(&mut self, effect: &ChoiceEffect, cursor: &mut Cursor, core: &mut Core) {
+        match (effect, self.social.clone()) {
+            (ChoiceEffect::TeaseBack, Some(SocialShow::Teased { from, kind })) if !self.replay => {
+                let line = if core.tease(&from, kind, self.now_ms) { kind.sent_vi(&from) } else { format!("Thôi để lát nữa trả đũa {from} sau!") };
+                cursor.insert_next(vec![say(&line, SceneAction::Giggle, Some(Expression::Smug))]);
+            }
+            (ChoiceEffect::TreeJoin, Some(SocialShow::TreeInvite { from, tree })) if !self.replay => {
+                let plant = tree.plant.name_vi();
+                core.join_tree(tree);
+                if let Some(g) = self.giot.as_mut() {
+                    g.burst(Particle::Heart, self.now_ms);
+                }
+                cursor.insert_next(vec![say(&format!("Yay! Từ giờ Giọt với {from} cùng tưới cây {plant} nha. Xem ở sổ tay, tab Hàng xóm."), SceneAction::Clap, Some(Expression::Elated))]);
+            }
+            _ => {}
+        }
+    }
+}

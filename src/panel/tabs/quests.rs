@@ -10,7 +10,7 @@ use crate::tuning::{STICKERS_PER_SET, STICKER_COUNT};
 const QUEST_H: f32 = 44.0;
 
 fn quest_row(f: &mut Flow, view: &PanelView<'_>, q: &ActiveQuest, tone: usize) {
-    let title = view.catalogs.quests.get(&q.id).map_or_else(|| "Nhiệm vụ của Giọt".to_string(), |d| d.title.clone());
+    let title = view.catalogs.quests.get(&q.id).map_or_else(|| "Nhiệm vụ của Giọt".to_string(), |d| d.title_for(q.target));
     f.icon_at(20.0, QUEST_H * 0.5 - 2.0, if q.done { Icon::Check } else { Icon::Star }, tint(tone), !q.done);
     f.text_at(44.0, title, Tone::Ink, 13.0, true, CONTENT_W - 44.0 - 70.0);
     if q.done {

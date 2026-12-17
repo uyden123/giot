@@ -116,6 +116,10 @@ pub enum ChoiceEffect {
     Feeling(Feeling),
     /// [Chơi!] in the `game_invite` scene: ends the scene and starts a minigame (`ShowRequest::Minigame`, the least recently played the player may play).
     PlayGame,
+    /// [Trêu lại!] in a coworker tease (`ShowRequest::Social`): teases the sender back.
+    TeaseBack,
+    /// [Trồng chung!] in a shared-tree invitation: joins the tree.
+    TreeJoin,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]

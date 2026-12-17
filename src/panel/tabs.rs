@@ -3,6 +3,7 @@
 
 pub mod about;
 pub mod collection;
+pub mod coworkers;
 pub mod garden;
 pub mod house;
 pub mod inventory;
@@ -65,6 +66,8 @@ pub enum Item {
     Widget { rect: RectF, kind: WidgetKind, label: String, hint: String, act: Act, enabled: bool },
     Bar { rect: RectF, frac: f32, tone: usize },
     Icon { x: f32, y: f32, icon: Icon, tint: Rgb, faded: bool },
+    /// A potted plant drawn by `render::garden` in a `w x h` box (the shared tree).
+    Plant { rect: RectF, plant: crate::garden::PlantKind, growth: f32, seed: u32 },
 }
 
 /// A tab laid out in logical px, origin at the content's top-left, scrolling vertically.
@@ -95,6 +98,7 @@ pub fn page(tab: Tab, view: &PanelView<'_>, panel: &Panel) -> Page {
         Tab::Collection => collection::page(view),
         Tab::Settings => settings::page(view, panel),
         Tab::About => about::page(view),
+        Tab::Coworkers => coworkers::page(view),
     }
 }
 
@@ -231,6 +235,13 @@ impl Flow {
     }
 
     /// A progress bar `frac` full with its caption to the right.
+    /// A potted plant `h` tall, centered, then the flow moves past it.
+    pub fn plant(&mut self, plant: crate::garden::PlantKind, growth: f32, seed: u32, h: f32) {
+        let w = h * crate::garden::PLANT_BOX_W / crate::garden::PLANT_BOX_H;
+        self.items.push(Item::Plant { rect: RectF::from_xywh((CONTENT_W - w) * 0.5, self.y, w, h), plant, growth, seed });
+        self.y += h + ROW_GAP;
+    }
+
     pub fn bar(&mut self, x: f32, w: f32, frac: f32, tone: usize) {
         self.items.push(Item::Bar { rect: RectF::from_xywh(x, self.y, w, 12.0), frac, tone });
     }
@@ -323,6 +334,21 @@ pub fn draw_page(pm: &mut PixmapMut<'_>, page: &Page, content: RectF, scroll: f3
                 let ts = theme::frame_ts(k, px, py);
                 theme::stamp_ring(pm, ts, 0.0, 0.0, 16.0, index as u32 + 5, if *faded { INK_SOFT } else { STAMP_RED }, if *faded { 110 } else { 170 });
                 theme::icon(pm, ts, *icon, 0.0, 0.0, 10.0, if *faded { INK_SOFT } else { INK }, *tint);
+            }
+            Item::Plant { rect, plant, growth, seed } => {
+                let (px, py) = at(rect.left, rect.top);
+                if py + rect.height() * k < top || py > bottom {
+                    continue;
+                }
+                let s = rect.height() / crate::garden::PLANT_BOX_H * k;
+                let view = crate::render::garden::PotView {
+                    plant: *plant,
+                    growth: *growth,
+                    freshness: 1.0,
+                    look: crate::garden::PlantLook { seed: *seed, rare: crate::garden::RareVariant::None },
+                    ..Default::default()
+                };
+                crate::render::garden::draw(pm, &view, PointF::new(px + rect.width() * 0.5 * k, py + rect.height() * k), s);
             }
             Item::Widget { label, .. } => {
                 let w = placed_widget(page, index, content, scroll, k);

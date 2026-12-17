@@ -277,7 +277,7 @@ pub enum Icon {
 }
 
 impl Icon {
-    pub const TABS: [Icon; 9] = [Icon::Bag, Icon::Bow, Icon::Sprout, Icon::House, Icon::Coin, Icon::Star, Icon::Cup, Icon::Gear, Icon::Info];
+    pub const TABS: [Icon; 10] = [Icon::Bag, Icon::Bow, Icon::Sprout, Icon::House, Icon::Coin, Icon::Star, Icon::Cup, Icon::Gear, Icon::Info, Icon::Heart];
 }
 
 type Pt = (f32, f32);

@@ -11,7 +11,7 @@ use crate::geom::{PointF, RectF};
 use crate::render;
 use crate::tuning::{DROOP_FRESHNESS, GARDEN_WATER_SHOW_MS};
 use std::f32::consts::{PI, TAU};
-use tiny_skia::{Color, GradientStop, LinearGradient, Paint, Path, PathBuilder, PixmapMut, Point, SpreadMode, Transform};
+use tiny_skia::{Color, FillRule, GradientStop, LinearGradient, Paint, Path, PathBuilder, PixmapMut, Point, RadialGradient, SpreadMode, Transform};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct PotView {
@@ -402,11 +402,26 @@ fn taper(len: f32) -> f32 {
     clamp01(len / 6.0)
 }
 
-/// Outlined stroke (ink underneath, color on top).
+/// Light falls from the upper left (0.3.0 art): a surface whose normal points this way is lit.
+const LIGHT: (f32, f32) = (-0.6, -0.8);
+
+/// `c` lighter toward a warm white (`k` > 0) or darker (`k` < 0), alpha kept.
+fn tone(c: Color, k: f32) -> Color {
+    let f = |v: f32| if k >= 0.0 { v + (1.0 - v) * k } else { v * (1.0 + k) };
+    Color::from_rgba(f(c.red()).clamp(0.0, 1.0), f(c.green()).clamp(0.0, 1.0), f(c.blue() * if k > 0.0 { 0.96 } else { 1.0 }).clamp(0.0, 1.0), c.alpha()).unwrap_or(c)
+}
+
+/// Outlined stroke drawn as a lit cylinder: ink underneath, a shaded body, a highlight down its sunny side.
 fn stalk(pm: &mut PixmapMut<'_>, ts: Transform, path: Option<Path>, width: f32, brush: Brush) {
     if let Some(path) = path {
-        render::stroke(pm, &path, brush.ink, width + 1.8, ts);
-        render::stroke(pm, &path, brush.fill, width, ts);
+        render::stroke(pm, &path, brush.ink, width + 1.5, ts);
+        if width < 1.6 {
+            render::stroke(pm, &path, brush.fill, width, ts);
+            return;
+        }
+        render::stroke(pm, &path, tone(brush.fill, -0.14), width, ts);
+        render::stroke(pm, &path, brush.fill, width * 0.62, ts.pre_translate(-width * 0.12, 0.0));
+        render::stroke(pm, &path, tone(brush.fill, 0.22), width * 0.22, ts.pre_translate(-width * 0.24, 0.0));
     }
 }
 
@@ -425,16 +440,105 @@ fn leaf(pm: &mut PixmapMut<'_>, ts: Transform, at: (f32, f32), angle: f32, len: 
     pb.quad_to(mid.0 + n.0 * wid, mid.1 + n.1 * wid, tip.0, tip.1);
     pb.quad_to(mid.0 - n.0 * wid, mid.1 - n.1 * wid, at.0, at.1);
     pb.close();
-    if let Some(path) = pb.finish() {
-        render::fill(pm, &path, brush.fill, ts);
-        render::stroke(pm, &path, brush.ink, 1.2, ts);
+    let Some(path) = pb.finish() else { return };
+    // A thin outline under the leaf, then the leaf folded along its midrib: the half facing the light is brighter.
+    render::stroke(pm, &path, brush.ink, 1.5, ts);
+    render::fill(pm, &path, tone(brush.fill, -0.16), ts);
+    let lit = if n.0 * LIGHT.0 + n.1 * LIGHT.1 >= 0.0 { 1.0 } else { -1.0 };
+    let mut half = PathBuilder::new();
+    half.move_to(at.0, at.1);
+    half.quad_to(mid.0 + n.0 * wid * lit, mid.1 + n.1 * wid * lit, tip.0, tip.1);
+    half.close();
+    if let Some(half) = half.finish() {
+        render::fill(pm, &half, tone(brush.fill, 0.12), ts);
     }
-    let vein_end = (at.0 + dir.0 * len * 0.72, at.1 + dir.1 * len * 0.72);
-    if let Some(vein) = segment(at, vein_end) {
-        let mut ink = brush.ink;
-        ink.apply_opacity(0.45);
-        render::stroke(pm, &vein, ink, 0.8, ts);
+    if len >= 3.0 {
+        let vein_end = (at.0 + dir.0 * len * 0.86, at.1 + dir.1 * len * 0.86);
+        if let Some(vein) = segment(at, vein_end) {
+            let mut v = tone(brush.fill, 0.5);
+            v.apply_opacity(0.6);
+            render::stroke(pm, &vein, v, (wid * 0.06).clamp(0.35, 0.7), ts);
+        }
     }
+}
+
+/// How a canopy's leaves look: base color, leaf length and width as fractions of the canopy's smaller half axis, and a salt for the stamp positions.
+#[derive(Clone, Copy, Debug)]
+struct Foliage {
+    rgb: [u8; 3],
+    len: f32,
+    wid: f32,
+    salt: usize,
+}
+
+/// A 0.3.0 canopy: twigs reaching into it, a shadowed mass with a thin outline, then leaves stamped over every blob (back leaves darker,
+/// front ones lit from the upper left). `blobs` are (x, y, half x, half y) in units of `half`; `twigs` grow from that point.
+#[allow(clippy::too_many_arguments)]
+fn canopy(pm: &mut PixmapMut<'_>, ts: Transform, gr: &Grow, c: (f32, f32), half: (f32, f32), blobs: &[(f32, f32, f32, f32)], look: Foliage, twigs: Option<((f32, f32), Brush, f32)>) {
+    if half.0 < 0.3 || half.1 < 0.3 {
+        return;
+    }
+    let base = gr.leaf(look.rgb);
+    let at = |b: &(f32, f32, f32, f32)| ((c.0 + b.0 * half.0, c.1 + b.1 * half.1), (b.2 * half.0, b.3 * half.1));
+    for b in blobs {
+        let (bc, r) = at(b);
+        ellipse_at(pm, ts, bc, (r.0 * 0.84 + 1.0, r.1 * 0.84 + 1.0), 0.0, None, base.ink);
+    }
+    for b in blobs {
+        let (bc, r) = at(b);
+        ellipse_at(pm, ts, bc, (r.0 * 0.84, r.1 * 0.84), 0.0, None, tone(base.fill, -0.32));
+    }
+    if let Some((from, bark, w)) = twigs.filter(|t| t.2 > 0.2) {
+        for (i, b) in blobs.iter().enumerate().take(5) {
+            let (bc, _) = at(b);
+            let end = (from.0 + (bc.0 - from.0) * 0.8, from.1 + (bc.1 - from.1) * 0.8);
+            let twig = Curve { a: from, c: (from.0 + (end.0 - from.0) * 0.3, end.1 + (from.1 - end.1) * 0.35), b: end };
+            stalk(pm, ts, twig.path_to(1.0), w * (if i == 0 { 1.0 } else { 0.75 }), bark);
+        }
+    }
+    let unit = half.0.min(half.1);
+    let len = (unit * look.len).clamp(1.5, 11.0);
+    let reach = half.0.max(half.1);
+    for layer in 0..2 {
+        for (bi, b) in blobs.iter().enumerate() {
+            let (bc, r) = at(b);
+            let n = ((r.0 * r.1) / (len * len) * if layer == 0 { 2.4 } else { 1.3 }).clamp(2.0, 40.0) as usize;
+            for k in 0..n {
+                let h = |j: usize| hash01(look.salt * 1000 + bi * 131 + k * 17 + j + layer * 7919, gr.seed ^ 0x5EED);
+                let a = h(0) * TAU;
+                let d = h(1).sqrt() * if layer == 0 { 1.0 } else { 0.82 };
+                let p = (bc.0 + a.cos() * r.0 * d, bc.1 + a.sin() * r.1 * d - layer as f32 * 1.2);
+                let out = (p.0 - c.0).atan2(-(p.1 - c.1));
+                let angle = out + (h(2) - 0.5) * 1.3 + gr.jitter(k as f32 + bi as f32 * 3.0);
+                let lit = ((p.0 - c.0) * LIGHT.0 + (p.1 - c.1) * LIGHT.1) / reach;
+                let k_tone = lit * 0.32 + (h(3) - 0.5) * 0.14 + if layer == 0 { -0.14 } else { 0.08 };
+                let size = len * (0.8 + 0.4 * h(4));
+                leaf(pm, ts, p, angle, size, size * look.wid, Brush { fill: tone(base.fill, k_tone), ink: base.ink });
+            }
+        }
+    }
+}
+
+/// Round shading over a fruit: a soft highlight up left, the far side falling into shadow.
+fn fruit_shade(pm: &mut PixmapMut<'_>, ts: Transform, f: &Fruit) {
+    let Some(path) = render::ellipse(f.c.0, f.c.1, f.rx * 0.97, f.ry * 0.97) else { return };
+    let focus = Point::from_xy(f.c.0 - f.rx * 0.38, f.c.1 - f.ry * 0.42);
+    let stops = vec![
+        GradientStop::new(0.0, col(WHITE, 0.42)),
+        GradientStop::new(0.28, col(WHITE, 0.0)),
+        GradientStop::new(0.72, col([0, 0, 0], 0.0)),
+        GradientStop::new(1.0, col([40, 10, 0], 0.34)),
+    ];
+    let radius = f.rx.max(f.ry) * 1.42;
+    if let Some(shader) = RadialGradient::new(focus, focus, radius, stops, SpreadMode::Pad, Transform::identity()) {
+        let paint = Paint { shader, anti_alias: true, ..Paint::default() };
+        pm.fill_path(&path, &paint, FillRule::Winding, ts, None);
+    }
+}
+
+/// Fruits whose body is round enough for `fruit_shade`.
+fn round_fruit(kind: PlantKind) -> bool {
+    matches!(kind, PlantKind::Orange | PlantKind::Apple | PlantKind::Tomato | PlantKind::Watermelon | PlantKind::Mango | PlantKind::PeachBlossom | PlantKind::CoconutPalm | PlantKind::Cactus | PlantKind::Lotus)
 }
 
 fn ellipse_at(pm: &mut PixmapMut<'_>, ts: Transform, c: (f32, f32), r: (f32, f32), angle: f32, brush: Option<Brush>, fill: Color) {
@@ -1102,6 +1206,9 @@ pub(crate) fn draw_fruit_as(pm: &mut PixmapMut<'_>, ts: Transform, kind: PlantKi
     } else {
         paint_fruit(pm, ts, kind, f, ripe);
     }
+    if round_fruit(kind) {
+        fruit_shade(pm, ts, f);
+    }
 }
 
 fn paint_fruit(pm: &mut PixmapMut<'_>, ts: Transform, kind: PlantKind, f: &Fruit, ripe: f32) {
@@ -1112,12 +1219,21 @@ fn paint_fruit(pm: &mut PixmapMut<'_>, ts: Transform, kind: PlantKind, f: &Fruit
         PlantKind::Watermelon => {
             let ink = col([46, 110, 52], 1.0);
             ellipse_at(pm, ts, f.c, (rx, ry), 0.0, Some(Brush { fill: ink, ink }), col([152, 208, 98], 1.0));
-            for k in [-0.62f32, -0.2, 0.2, 0.62] {
+            for k in [-0.86f32, -0.5, -0.17, 0.17, 0.5, 0.86] {
+                let stripe = Curve { a: (cx + k * rx * 0.3, cy - ry * 0.95), c: (cx + k * rx * 1.25, cy), b: (cx + k * rx * 0.3, cy + ry * 0.95) };
                 let mut pb = PathBuilder::new();
-                pb.move_to(cx + k * rx * 0.3, cy - ry * 0.95);
-                pb.quad_to(cx + k * rx * 1.3, cy, cx + k * rx * 0.3, cy + ry * 0.95);
+                for j in 0..=10 {
+                    let u = j as f32 / 10.0;
+                    let p = stripe.at(u);
+                    let zig = if j % 2 == 0 { -1.0 } else { 1.0 } * rx * 0.05 * (1.0 - (2.0 * u - 1.0).abs()).sqrt();
+                    if j == 0 {
+                        pb.move_to(p.0, p.1);
+                    } else {
+                        pb.line_to(p.0 + zig, p.1);
+                    }
+                }
                 if let Some(stripe) = pb.finish() {
-                    render::stroke(pm, &stripe, col([54, 132, 60], 1.0), (rx * 0.16).max(0.6), ts);
+                    render::stroke(pm, &stripe, col([40, 104, 46], 0.95), (rx * 0.13).max(0.6), ts);
                 }
             }
             ellipse_at(pm, ts, (cx - rx * 0.4, cy - ry * 0.45), (rx * 0.25, ry * 0.16), -0.4, None, col(WHITE, 0.5));
@@ -1172,12 +1288,27 @@ fn paint_fruit(pm: &mut PixmapMut<'_>, ts: Transform, kind: PlantKind, f: &Fruit
     }
 }
 
+/// Seeds packed at the golden angle like a real sunflower disk, florets ringing the rim, a soft shine up left.
 fn seed_spiral(pm: &mut PixmapMut<'_>, ts: Transform, c: (f32, f32), r: f32, a: f32) {
-    for i in 0..18 {
-        let rr = r * 0.82 * ((i as f32 + 0.5) / 18.0).sqrt();
-        let ang = i as f32 * 2.399_963;
-        ellipse_at(pm, ts, (c.0 + rr * ang.cos(), c.1 + rr * ang.sin()), (0.85, 0.85), 0.0, None, col([196, 150, 90], a));
+    if r < 0.5 || a <= 0.0 {
+        return;
     }
+    let n = ((r * r * 1.4) as usize).clamp(18, 150);
+    let dot = (r * 0.82 / (n as f32).sqrt() * 0.55).clamp(0.3, 0.9);
+    for i in 1..n {
+        let rr = r * 0.8 * (i as f32 / n as f32).sqrt();
+        let ang = i as f32 * 2.399_963;
+        let rgb = if i % 3 == 0 { [150, 104, 52] } else { [52, 30, 14] };
+        ellipse_at(pm, ts, (c.0 + rr * ang.cos(), c.1 + rr * ang.sin()), (dot, dot), 0.0, None, col(rgb, a));
+    }
+    if r >= 4.0 {
+        let ring = ((r * 2.6) as usize).clamp(10, 36);
+        for i in 0..ring {
+            let ang = i as f32 * TAU / ring as f32;
+            ellipse_at(pm, ts, (c.0 + r * 0.9 * ang.cos(), c.1 + r * 0.9 * ang.sin()), (dot * 1.1, dot * 1.1), 0.0, None, col([226, 164, 30], a));
+        }
+    }
+    ellipse_at(pm, ts, (c.0 - r * 0.3, c.1 - r * 0.35), (r * 0.35, r * 0.2), -0.5, None, col(WHITE, 0.1 * a));
 }
 
 // --- Watermelon: a vine that spills over the rim, yellow flowers, a striped melon resting in the pot.
@@ -1283,23 +1414,9 @@ fn draw_orange(pm: &mut PixmapMut<'_>, ts: Transform, gr: &Grow) {
     }
     draw_seedling(pm, ts, gr, trunk.b, 2.2);
     let (c, r) = orange_canopy(gr);
-    if r > 0.3 {
-        let deep = gr.leaf(LEAF_DEEP);
-        for (i, k) in [0.0f32, 1.1, 2.2, 3.1, 4.0, 5.0, 5.8].into_iter().enumerate().filter(|(i, _)| gr.keeps(i + 20)) {
-            let at = toward(c, k, r * 0.92);
-            leaf(pm, ts, at, k + gr.jitter(i as f32 + 3.0), r * 0.28, r * 0.2, deep);
-        }
-        for &(ox, oy, rr) in &CANOPY {
-            ellipse_at(pm, ts, (c.0 + ox * r, c.1 + oy * r), (rr * r + 1.3, rr * r + 1.3), 0.0, None, deep.ink);
-        }
-        for &(ox, oy, rr) in &CANOPY {
-            ellipse_at(pm, ts, (c.0 + ox * r, c.1 + oy * r), (rr * r, rr * r), 0.0, None, deep.fill);
-        }
-        let light = gr.leaf(LEAF);
-        for &(ox, oy, rr) in &CANOPY[..5] {
-            ellipse_at(pm, ts, (c.0 + ox * r - rr * r * 0.2, c.1 + oy * r - rr * r * 0.25), (rr * r * 0.62, rr * r * 0.55), 0.0, None, light.fill);
-        }
-    }
+    let blobs = CANOPY.map(|(x, y, k)| (x, y, k, k));
+    let look = Foliage { rgb: [78, 158, 62], len: 0.3, wid: 0.58, salt: 1 };
+    canopy(pm, ts, gr, c, (r, r), &blobs, look, Some((trunk.b, bark, 2.0 * gr.ramp(2.6, 4.2))));
     let bloom = gr.bloom((3.8, 4.6), (4.6, 5.3), (5.3, 5.9));
     for &(sx, sy) in &BLOSSOM_SPOTS {
         blossom(pm, ts, (c.0 + sx * r, c.1 + sy * r), 4.6, bloom, (WHITE, YELLOW), 5);
@@ -1422,10 +1539,20 @@ fn draw_sunflower(pm: &mut PixmapMut<'_>, ts: Transform, gr: &Grow) {
     if len > 0.2 {
         let gold = if gr.rare == RareVariant::Golden { 0.7 * h.seedy } else { 0.0 };
         let petal = Brush { fill: col(mix(mix(YELLOW, AMBER, 0.5 * h.seedy), [255, 238, 140], gold), 1.0), ink: col(PETAL_INK, 1.0) };
-        for i in 0..13 {
-            let a = i as f32 * TAU / 13.0;
-            let petal = if h.bloom.rainbow { Brush { fill: col(rainbow(i as f32 / 13.0), 1.0), ..petal } } else { petal };
-            ellipse_at(pm, hts, toward((0.0, 0.0), a, h.disk * 0.85 + len * 0.5), (3.6 * h.bloom.open, len * 0.5), a, Some(petal), petal.fill);
+        for layer in 0..2 {
+            for i in 0..13 {
+                let a = (i as f32 + if layer == 0 { 0.5 } else { 0.0 }) * TAU / 13.0;
+                let petal = if h.bloom.rainbow { Brush { fill: col(rainbow(i as f32 / 13.0), 1.0), ..petal } } else { petal };
+                let (fill, reach) = if layer == 0 { (tone(petal.fill, -0.18), len * 0.92) } else { (petal.fill, len) };
+                let c = toward((0.0, 0.0), a, h.disk * 0.8 + reach * 0.5);
+                ellipse_at(pm, hts, c, (3.4 * h.bloom.open, reach * 0.5), a, Some(petal), fill);
+                if layer == 1 && reach > 4.0 {
+                    let base = toward((0.0, 0.0), a, h.disk * 0.85);
+                    if let Some(crease) = segment(base, toward(base, a, reach * 0.8)) {
+                        render::stroke(pm, &crease, tone(fill, -0.2), 0.5, hts);
+                    }
+                }
+            }
         }
     }
     let disk_rgb = mix(mix(LEAF_DEEP, [140, 92, 46], h.bloom.open), mix([92, 58, 32], [214, 164, 52], if gr.rare == RareVariant::Golden { 0.85 } else { 0.0 }), h.seedy);
@@ -1500,13 +1627,20 @@ fn draw_cactus(pm: &mut PixmapMut<'_>, ts: Transform, gr: &Grow) {
         if let Some(shine) = render::rounded_rect(&RectF::new(-bw * 0.75, -h - bw * 0.7, -bw * 0.4, -h * 0.25), bw * 0.2) {
             render::fill(pm, &shine, col(WHITE, 0.2), cts);
         }
-        for x in [-0.45f32, 0.45] {
+        for (i, x) in [-0.72f32, -0.36, 0.0, 0.36, 0.72].into_iter().enumerate() {
             let mut pb = PathBuilder::new();
-            pb.move_to(x * bw, -h - bw * 0.45);
-            pb.quad_to(x * bw * 1.25, -h * 0.5, x * bw, -1.0);
+            pb.move_to(x * bw * 0.8, -h - bw * 0.6);
+            pb.quad_to(x * bw * 1.15, -h * 0.5, x * bw, -1.0);
             if let Some(rib) = pb.finish() {
-                render::stroke(pm, &rib, col(mix(green, OUT, 0.5), 0.8), 1.0, cts);
+                render::stroke(pm, &rib, col(mix(green, OUT, 0.55), 0.75), 1.0, cts);
+                let lit_ts = cts.pre_translate(-0.9, 0.0);
+                render::stroke(pm, &rib, col(mix(green, WHITE, 0.4), if i < 3 { 0.55 } else { 0.3 }), 0.6, lit_ts);
             }
+        }
+        let stops = vec![GradientStop::new(0.0, col(WHITE, 0.2)), GradientStop::new(0.35, col(WHITE, 0.0)), GradientStop::new(0.65, col([0, 0, 0], 0.0)), GradientStop::new(1.0, col([10, 30, 10], 0.3))];
+        if let Some(shader) = LinearGradient::new(Point::from_xy(-bw, 0.0), Point::from_xy(bw, 0.0), stops, SpreadMode::Pad, Transform::identity()) {
+            let paint = Paint { shader, anti_alias: true, ..Paint::default() };
+            pm.fill_path(&path, &paint, FillRule::Winding, cts, None);
         }
         render::stroke(pm, &path, skin.ink, 1.4, cts);
     }
@@ -2162,19 +2296,8 @@ fn draw_apple(pm: &mut PixmapMut<'_>, ts: Transform, gr: &Grow) {
     }
     draw_seedling(pm, ts, gr, trunk.b, 2.2);
     let (c, r) = apple_canopy(gr);
-    if r > 0.3 {
-        let deep = gr.leaf(LEAF_DEEP);
-        let light = gr.leaf(LEAF);
-        for &(ox, oy, rx, ry) in &APPLE_BLOBS {
-            ellipse_at(pm, ts, (c.0 + ox * r, c.1 + oy * r), (rx * r + 1.3, ry * r + 1.3), 0.0, None, deep.ink);
-        }
-        for &(ox, oy, rx, ry) in &APPLE_BLOBS {
-            ellipse_at(pm, ts, (c.0 + ox * r, c.1 + oy * r), (rx * r, ry * r), 0.0, None, deep.fill);
-        }
-        for &(ox, oy, rx, ry) in &APPLE_BLOBS[..3] {
-            ellipse_at(pm, ts, (c.0 + ox * r - rx * r * 0.2, c.1 + oy * r - ry * r * 0.3), (rx * r * 0.6, ry * r * 0.5), 0.0, None, light.fill);
-        }
-    }
+    let look = Foliage { rgb: [96, 170, 70], len: 0.3, wid: 0.62, salt: 2 };
+    canopy(pm, ts, gr, c, (r, r), &APPLE_BLOBS, look, Some((trunk.b, bark, 1.8 * gr.ramp(2.6, 4.2))));
     let bloom = gr.bloom((3.6, 4.4), (4.4, 5.1), (5.2, 5.8));
     for &(sx, sy) in BLOSSOM_SPOTS.iter().enumerate().filter(|(i, _)| gr.keeps(i + 90)).map(|(_, spot)| spot) {
         blossom(pm, gr.swing(ts), (c.0 + sx * r * 1.3, c.1 + sy * r * 0.8), 4.6, bloom, (WHITE, PINK), 5);
@@ -2383,15 +2506,9 @@ fn draw_mango(pm: &mut PixmapMut<'_>, ts: Transform, gr: &Grow) {
     let (c, rx, ry) = mango_canopy(gr);
     if rx > 0.3 {
         let deep = gr.leaf(LEAF_DEEP);
-        let light = gr.leaf(LEAF);
         let lobes = [(0.0f32, 0.0f32, 1.0f32, 1.0f32), (-0.5, -0.45, 0.62, 0.55), (0.5, -0.4, 0.6, 0.55), (0.0, -0.75, 0.55, 0.45)];
-        for &(ox, oy, kx, ky) in &lobes {
-            ellipse_at(pm, ts, (c.0 + ox * rx, c.1 + oy * ry), (kx * rx + 1.3, ky * ry + 1.3), 0.0, None, deep.ink);
-        }
-        for &(ox, oy, kx, ky) in &lobes {
-            ellipse_at(pm, ts, (c.0 + ox * rx, c.1 + oy * ry), (kx * rx, ky * ry), 0.0, None, deep.fill);
-        }
-        ellipse_at(pm, ts, (c.0 - rx * 0.25, c.1 - ry * 0.3), (rx * 0.5, ry * 0.4), 0.0, None, light.fill);
+        let look = Foliage { rgb: [70, 146, 66], len: 0.55, wid: 0.3, salt: 3 };
+        canopy(pm, ts, gr, c, (rx, ry), &lobes, look, Some((trunk.b, bark, 1.8 * gr.ramp(2.6, 4.2))));
         for i in 0..9usize {
             if gr.keeps(i + 180) {
                 let a = 1.9 + i as f32 * 0.33;
@@ -2620,7 +2737,6 @@ fn draw_bonsai(pm: &mut PixmapMut<'_>, ts: Transform, gr: &Grow) {
     }
     draw_seedling(pm, ts, gr, trunk.b, 2.0);
     let needles = gr.leaf(NEEDLE);
-    let tip = gr.leaf(mix(NEEDLE, YELLOW, 0.25));
     let lobes = [(0.0f32, 0.0f32, 1.0f32, 1.0f32), (-0.55, 0.1, 0.6, 0.8), (0.55, 0.1, 0.6, 0.8), (-0.2, -0.35, 0.7, 0.6), (0.3, -0.3, 0.6, 0.6)];
     for (i, pad) in BONSAI_PADS.iter().enumerate() {
         let (c, rx, ry) = bonsai_pad(gr, &trunk, i);
@@ -2634,9 +2750,28 @@ fn draw_bonsai(pm: &mut PixmapMut<'_>, ts: Transform, gr: &Grow) {
             ellipse_at(pm, ts, (c.0 + ox * rx, c.1 + oy * ry), (kx * rx + 1.2, ky * ry + 1.2), 0.0, None, needles.ink);
         }
         for &(ox, oy, kx, ky) in &lobes {
-            ellipse_at(pm, ts, (c.0 + ox * rx, c.1 + oy * ry), (kx * rx, ky * ry), 0.0, None, needles.fill);
+            ellipse_at(pm, ts, (c.0 + ox * rx, c.1 + oy * ry), (kx * rx, ky * ry), 0.0, None, tone(needles.fill, -0.3));
         }
-        ellipse_at(pm, ts, (c.0 - rx * 0.2, c.1 - ry * 0.4), (rx * 0.6, ry * 0.4), 0.0, None, tip.fill);
+        // Needle tufts fanning upward over the pad: darker underneath, sunlit on top.
+        let tufts = ((rx * ry) / 5.0).clamp(4.0, 40.0) as usize;
+        for j in 0..tufts {
+            let h = |k: usize| hash01(i * 4001 + j * 13 + k + 600, gr.seed ^ 0xB0A5);
+            let a = h(0) * TAU;
+            let d = h(1).sqrt() * 0.9;
+            let p = (c.0 + a.cos() * rx * d, c.1 + a.sin() * ry * d * 0.8 - ry * 0.1);
+            let lit = ((p.0 - c.0) / rx * LIGHT.0 + (p.1 - c.1) / ry * LIGHT.1) * 0.35;
+            let shade = tone(gr.leaf(mix(NEEDLE, mix(NEEDLE, YELLOW, 0.3), clamp01(0.5 - (p.1 - c.1) / ry))).fill, lit);
+            let mut pb = PathBuilder::new();
+            for n in 0..7 {
+                let ang = -PI * 0.92 + n as f32 * PI * 0.14 + (h(2) - 0.5) * 0.3 + gr.jitter(j as f32) * 0.5;
+                let ln = (2.2 + 1.4 * h(3 + n)).min(rx * 0.5);
+                pb.move_to(p.0, p.1);
+                pb.line_to(p.0 + ang.cos() * ln, p.1 + ang.sin() * ln);
+            }
+            if let Some(path) = pb.finish() {
+                render::stroke(pm, &path, shade, 0.6, ts);
+            }
+        }
         let mut pb = PathBuilder::new();
         for j in 0..9 {
             let a = -PI + (j as f32 + 0.5) * PI / 9.0;
@@ -4140,10 +4275,11 @@ mod tests {
         PotView { butterfly: true, sparkle: Some(0.4), t: 1.7, fx: busy_fx(), ..looked(kind, 5.6, 11, RareVariant::None) }
     }
 
+    /// Fingerprints of the 0.3.0 art (lit leaves, leaf canopies, shaded fruit); update them only for a deliberate change of the plant art.
     const GOLDEN: [u64; 21] = [
-        0x2e00ccf3f898aaae, 0x148f318a6b6eaa38, 0xfd0c4311f7f9511f, 0xa4338d42b91c3dc2, 0x005dc0181aaed6d0, 0xb0b8a01b5512c8a0, 0x1ed5295d9c78b5e6,
-        0x1082791a35f8d38d, 0x6e0acdd9f084e0a3, 0xae91c01d1318d366, 0x60aea0d674249f64, 0x921cabf333d4d3ed, 0x1c4210074ae71e84, 0xc900b7debbbd1380,
-        0xb872ae87a4fcc108, 0x0cdb9b6a513e9e06, 0xbc370df2386e3bc5, 0x9d30693f69f4a288, 0x43a5d5a9eb66a73d, 0x32d3548094ea636d, 0x6c78e116bcf410d1,
+        0x9adc21fafd47446c, 0x159a65001089eeca, 0xfa8eb9d5b8a5b09b, 0xbd3c54d2316a4be0, 0xd0f6701f713d4594, 0x28bd48576a013a8b, 0x94de43a37cd8c7b6,
+        0x7073a09413159060, 0xd7031b8fee5022f6, 0x93737d6566cc9695, 0x2836a1abad92c8ec, 0x89731a2108173a00, 0x594e41caa3408fce, 0x0b7e091dcbba04b1,
+        0x3d13622b595adc58, 0xccfe06a54ac4ac46, 0xc9d955276c78b54a, 0x15a74b62edf56a20, 0xdb2d247d0f92629c, 0xbe6db00fe3e6a34f, 0x67169a88ecb384c0,
     ];
 
     #[test]

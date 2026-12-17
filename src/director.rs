@@ -55,6 +55,8 @@ pub enum ShowRequest {
     Machine(MachineEvent),
     /// The Pomodoro break prompt: round done, water and stretch, then the usual question.
     PomodoroBreak { long_break: bool },
+    /// Coworker play (0.3.0): a tease, a visit, the shared tree; literal lines built from the event.
+    Social(crate::coworker::SocialShow),
     Demo(DemoMode),
 }
 

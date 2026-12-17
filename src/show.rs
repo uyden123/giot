@@ -7,6 +7,7 @@ mod home;
 mod input;
 mod paper;
 mod perform;
+mod social;
 mod talk;
 
 pub(crate) use companion::Companion;
@@ -95,6 +96,7 @@ enum Kind {
     Perform,
     Remark,
     Machine,
+    Social,
     Demo(DemoMode),
 }
 
@@ -225,6 +227,8 @@ pub struct Show {
     game: Option<GameRun>,
     /// The game an accepted invitation starts once its last line is read.
     invited_game: Option<GameId>,
+    /// The coworker event this show plays (`ShowRequest::Social`), for its buttons.
+    social: Option<crate::coworker::SocialShow>,
     play_game: bool,
     /// Lines announced after the running scene (golden fruit, a secret plant), before the show leaves.
     lines_after_scene: Vec<Ctx>,
@@ -337,6 +341,7 @@ impl Show {
             puff: None,
             game: None,
             invited_game: None,
+            social: None,
             play_game: false,
             lines_after_scene: Vec::new(),
             stats_dirty: false,
@@ -394,6 +399,7 @@ impl Show {
             ShowRequest::Perform(_) => Kind::Perform,
             ShowRequest::Remark => Kind::Remark,
             ShowRequest::Machine(_) => Kind::Machine,
+            ShowRequest::Social(_) => Kind::Social,
         };
         let mut show = Show::blank(kind, replay, monitor, scale, input);
         show.garden_mult = core.cfg.garden.scale;
@@ -534,6 +540,7 @@ impl Show {
                 show.tasks.extend([Task::Activity(ActivityKind::Celebrate), Task::Leave]);
             }
             ShowRequest::Machine(event) => show.start_machine(event, core),
+            ShowRequest::Social(event) => show.start_social(event, core, live),
         }
         show
     }

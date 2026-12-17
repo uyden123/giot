@@ -69,12 +69,24 @@ pub enum MenuCmd {
     TogglePetMode,
     /// "Kiểm tra cập nhật".
     CheckUpdate,
+    /// "Gọi Giọt ra": what a left click on the tray icon did before 0.3.0 (a left click now opens the panel).
+    Summon,
+    /// The docked handle on/off (writes `[ui] handle` in config.toml).
+    ToggleHandle,
+    /// "Cả phòng hôm nay" ▸ a neighbor ▸ an action: `who` indexes the room rows of the menu just shown, `act` is `COWORK_ACTS`.
+    Coworker { who: u8, act: u8 },
 }
+
+/// The per-neighbor menu actions in order: the four teases (`coworker::TeaseKind::ALL`), then the visit and the tree invite.
+pub const COWORK_ACTS: u8 = 6;
 
 const RETELL_BASE: u16 = 100;
 const PERFORM_BASE: u16 = 500;
 const PANEL_BASE: u16 = 600;
 const PLAY_BASE: u16 = 400;
+const COWORK_BASE: u16 = 1000;
+/// Neighbors the menu offers actions for.
+pub const COWORK_MENU_MAX: u8 = 50;
 
 impl MenuCmd {
     /// Win32 menu item id (never 0: `TrackPopupMenu(TPM_RETURNCMD)` returns 0 for "dismissed").
@@ -97,6 +109,9 @@ impl MenuCmd {
             MenuCmd::LanDiag => 15,
             MenuCmd::TogglePetMode => 16,
             MenuCmd::CheckUpdate => 17,
+            MenuCmd::Summon => 18,
+            MenuCmd::ToggleHandle => 19,
+            MenuCmd::Coworker { who, act } => COWORK_BASE + u16::from(who) * u16::from(COWORK_ACTS) + u16::from(act),
             MenuCmd::Perform(n) => PERFORM_BASE + u16::from(n),
             MenuCmd::OpenPanel(n) => PANEL_BASE + u16::from(n),
             MenuCmd::Retell(n) => RETELL_BASE + n as u16,
@@ -123,6 +138,12 @@ impl MenuCmd {
             15 => MenuCmd::LanDiag,
             16 => MenuCmd::TogglePetMode,
             17 => MenuCmd::CheckUpdate,
+            18 => MenuCmd::Summon,
+            19 => MenuCmd::ToggleHandle,
+            n if (COWORK_BASE..COWORK_BASE + u16::from(COWORK_MENU_MAX) * u16::from(COWORK_ACTS)).contains(&n) => {
+                let k = n - COWORK_BASE;
+                MenuCmd::Coworker { who: (k / u16::from(COWORK_ACTS)) as u8, act: (k % u16::from(COWORK_ACTS)) as u8 }
+            }
             n if (PERFORM_BASE..PERFORM_BASE + 100).contains(&n) => MenuCmd::Perform((n - PERFORM_BASE) as u8),
             n if (PANEL_BASE..PANEL_BASE + 100).contains(&n) => MenuCmd::OpenPanel((n - PANEL_BASE) as u8),
             n if (RETELL_BASE..RETELL_BASE + 256).contains(&n) => MenuCmd::Retell((n - RETELL_BASE) as u8),
@@ -196,6 +217,11 @@ mod tests {
             MenuCmd::LanDiag,
             MenuCmd::TogglePetMode,
             MenuCmd::CheckUpdate,
+            MenuCmd::Summon,
+            MenuCmd::ToggleHandle,
+            MenuCmd::Coworker { who: 0, act: 0 },
+            MenuCmd::Coworker { who: 49, act: 5 },
+            MenuCmd::Coworker { who: 7, act: 3 },
         ];
         for c in all {
             assert_ne!(c.to_id(), 0);

@@ -253,6 +253,7 @@ impl Show {
             }
             ChoiceEffect::Later => {}
             ChoiceEffect::PlayGame => self.play_game = self.invited_game.is_some(),
+            ChoiceEffect::TeaseBack | ChoiceEffect::TreeJoin => self.social_choice(&effect, cursor, core),
             ChoiceEffect::TeaChosen => {
                 self.feel(core, EmotionEvent::TeaChosen);
                 if cursor.scene_id().is_none() {
