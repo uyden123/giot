@@ -10,13 +10,14 @@
 [![Rust](https://img.shields.io/badge/Rust-stable-DEA584?logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![Release](https://img.shields.io/github/v/release/uyden123/giot)](https://github.com/uyden123/giot/releases/latest)
 
-[Tải về](https://github.com/uyden123/giot/releases/latest) · [Hướng dẫn cài đặt](#tải-về-và-cài-đặt) · [Có gì mới ở 0.3.1](#có-gì-mới-ở-031) · [Câu hỏi thường gặp](#câu-hỏi-thường-gặp)
+[Tải về](https://github.com/uyden123/giot/releases/latest) · [Hướng dẫn cài đặt](#tải-về-và-cài-đặt) · [Có gì mới ở 0.3.2](#có-gì-mới-ở-032) · [Câu hỏi thường gặp](#câu-hỏi-thường-gặp)
 
 </div>
 
 ## Mục lục
 
 - [Giới thiệu](#giới-thiệu)
+- [Có gì mới ở 0.3.2](#có-gì-mới-ở-032)
 - [Có gì mới ở 0.3.1](#có-gì-mới-ở-031)
 - [Có gì mới ở 0.3.0](#có-gì-mới-ở-030)
 - [Có gì mới ở 0.2.0](#có-gì-mới-ở-020)
@@ -52,6 +53,13 @@ Giọt là một app nhỏ chạy nền ở khay đồng hồ. Đến giờ uố
 - Biết điều: tự im lặng khi bạn đang trình chiếu, chơi game, khóa máy, ngoài giờ làm hoặc nghỉ trưa.
 - Nhắc theo giờ làm của bạn: ngày làm việc, ca, giờ nghỉ trưa, chu kỳ nhắc và mục tiêu số ly đều chỉnh được.
 - Có tính cách: nhiều cách xuất hiện, cảm xúc, một khu vườn, một ngôi nhà nhỏ, trò chơi, một câu chuyện nhiều mùa và nhiều nhân vật phụ.
+
+## Có gì mới ở 0.3.2
+
+| Nhóm | Nội dung |
+|---|---|
+| Sửa lỗi | Trêu, sang chơi và rủ trồng cây chung không hiện bên đồng nghiệp khi họ đang mở sổ tay (hoặc bật chế độ thú cưng, Pomodoro). Cả hai bên cần lên 0.3.2. |
+| Hàng xóm | Mục "Gần đây" trong tab Hàng xóm ghi lại những gì đã gửi và nhận kèm giờ. [Chi tiết](#chơi-với-đồng-nghiệp) |
 
 ## Có gì mới ở 0.3.1
 
@@ -141,11 +149,11 @@ Icon ở khay đồng hồ: ly đầy dần theo số ly hôm nay, có chữ "z"
 
 Yêu cầu: Windows 10 hoặc 11, bản 64 bit (x64). Không cần quyền quản trị.
 
-1. Mở trang [Releases](https://github.com/uyden123/giot/releases/latest) và tải `giot-0.3.1-windows-x64.zip` (hoặc chỉ file `giot.exe` nếu bạn không cần `HUONG-DAN.txt`). Nên tải thêm `SHA256SUMS.txt` nếu muốn kiểm tra file.
+1. Mở trang [Releases](https://github.com/uyden123/giot/releases/latest) và tải `giot-0.3.2-windows-x64.zip` (hoặc chỉ file `giot.exe` nếu bạn không cần `HUONG-DAN.txt`). Nên tải thêm `SHA256SUMS.txt` nếu muốn kiểm tra file.
 2. (Tùy chọn) Kiểm tra file tải về có nguyên vẹn không. Mở PowerShell trong thư mục chứa file đã tải rồi chạy:
 
    ```powershell
-   Get-FileHash .\giot-0.3.1-windows-x64.zip -Algorithm SHA256
+   Get-FileHash .\giot-0.3.2-windows-x64.zip -Algorithm SHA256
    Get-Content .\SHA256SUMS.txt
    ```
 
@@ -515,7 +523,7 @@ Từ 0.3.0, khi LAN đang bật và trong giờ làm, tab "Hàng xóm" trong s�
 - **Cây chung:** rủ một đồng nghiệp, người đó bấm "Trồng chung!" là cả hai cùng nuôi một cây (tối đa 6 người). Mỗi ly nước của bất kỳ ai là một lần tưới. Đủ 100 lần tưới thì cây chín: mọi người cùng hái, mỗi người được một quả vào giỏ và giọt sương, rồi cả nhóm gieo cây mới. Xem cây, mùa, giai đoạn và phần tưới của từng người ở tab "Hàng xóm". Đổi nickname vẫn tưới tiếp được, phần tưới dưới tên cũ vẫn giữ.
 - **Nhiệm vụ và thành tựu:** khi bật LAN, Giọt có thể giao việc trêu đồng nghiệp hay cho Giọt sang chơi (thưởng sticker bộ Bạn bè), và có thêm 3 thành tựu cho người hay trêu, hay sang chơi và người hái cây chung. Tắt LAN thì không bao giờ nhận những việc cần đồng nghiệp.
 
-Hàng xóm nhận được sau tối đa nửa phút. Gói trêu chọc chỉ chấp nhận từ người đang online cùng phòng, mỗi người tối đa vài gói mỗi mười phút. Bị nhiều người trêu cùng lúc thì Giọt gộp lại hiện một lần, và không chen vào sát giờ nhắc uống nước. Đang sang chơi mà tới giờ nhắc thì Giọt chạy về nhắc bạn trước. Đồng nghiệp còn dùng 0.2.0 vẫn thấy bạn như cũ, chỉ không nhận được trêu và cây chung.
+Hàng xóm nhận được sau tối đa nửa phút. Mục "Gần đây" trong tab Hàng xóm ghi lại những gì đã gửi và nhận kèm giờ, kể cả khi Giọt chưa kịp hiện ra. Gói trêu chọc chỉ chấp nhận từ người đang online cùng phòng, mỗi người tối đa vài gói mỗi mười phút. Bị nhiều người trêu cùng lúc thì Giọt gộp lại hiện một lần, và không chen vào sát giờ nhắc uống nước. Đang sang chơi mà tới giờ nhắc thì Giọt chạy về nhắc bạn trước. Đồng nghiệp còn dùng 0.2.0 vẫn thấy bạn như cũ, chỉ không nhận được trêu và cây chung.
 
 ### Kiểm tra LAN
 
