@@ -10,13 +10,14 @@
 [![Rust](https://img.shields.io/badge/Rust-stable-DEA584?logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![Release](https://img.shields.io/github/v/release/uyden123/giot)](https://github.com/uyden123/giot/releases/latest)
 
-[Tải về](https://github.com/uyden123/giot/releases/latest) · [Hướng dẫn cài đặt](#tải-về-và-cài-đặt) · [Có gì mới ở 0.2.0](#có-gì-mới-ở-020) · [Câu hỏi thường gặp](#câu-hỏi-thường-gặp)
+[Tải về](https://github.com/uyden123/giot/releases/latest) · [Hướng dẫn cài đặt](#tải-về-và-cài-đặt) · [Có gì mới ở 0.3.0](#có-gì-mới-ở-030) · [Câu hỏi thường gặp](#câu-hỏi-thường-gặp)
 
 </div>
 
 ## Mục lục
 
 - [Giới thiệu](#giới-thiệu)
+- [Có gì mới ở 0.3.0](#có-gì-mới-ở-030)
 - [Có gì mới ở 0.2.0](#có-gì-mới-ở-020)
 - [Hình ảnh](#hình-ảnh)
 - [Tải về và cài đặt](#tải-về-và-cài-đặt)
@@ -50,6 +51,17 @@ Giọt là một app nhỏ chạy nền ở khay đồng hồ. Đến giờ uố
 - Biết điều: tự im lặng khi bạn đang trình chiếu, chơi game, khóa máy, ngoài giờ làm hoặc nghỉ trưa.
 - Nhắc theo giờ làm của bạn: ngày làm việc, ca, giờ nghỉ trưa, chu kỳ nhắc và mục tiêu số ly đều chỉnh được.
 - Có tính cách: nhiều cách xuất hiện, cảm xúc, một khu vườn, một ngôi nhà nhỏ, trò chơi, một câu chuyện nhiều mùa và nhiều nhân vật phụ.
+
+## Có gì mới ở 0.3.0
+
+| Nhóm | Nội dung |
+|---|---|
+| Hàng xóm | Trêu đồng nghiệp (ném gối, té nước, cù lét, máy bay giấy) và bị trêu lại, cho Giọt sang màn hình đồng nghiệp chơi, cùng nhau nuôi một cây chung. Tab mới "Hàng xóm" trong sổ tay. [Chi tiết](#chơi-với-đồng-nghiệp) |
+| Khu vườn | Cây vẽ lại thật hơn: lá có gân và sáng tối, tán nhiều lớp lá, quả tròn bóng, đĩa hướng dương xoắn ốc. [Chi tiết](#khu-vườn) |
+| Khay đồng hồ | Bấm chuột trái vào icon là mở sổ tay; "Gọi Giọt ra" nằm trong menu. Chuột phải vào tab giọt nước để cất nó đi. [Chi tiết](#icon-ở-khay-đồng-hồ) |
+| Sửa lỗi | Tên nhiệm vụ trong sổ tay hiện `{n}` thay vì con số. |
+
+Danh sách đầy đủ: [CHANGELOG.md](CHANGELOG.md).
 
 ## Có gì mới ở 0.2.0
 
@@ -117,11 +129,11 @@ Icon ở khay đồng hồ: ly đầy dần theo số ly hôm nay, có chữ "z"
 
 Yêu cầu: Windows 10 hoặc 11, bản 64 bit (x64). Không cần quyền quản trị.
 
-1. Mở trang [Releases](https://github.com/uyden123/giot/releases/latest) và tải `giot-0.2.0-windows-x64.zip` (hoặc chỉ file `giot.exe` nếu bạn không cần `HUONG-DAN.txt`). Nên tải thêm `SHA256SUMS.txt` nếu muốn kiểm tra file.
+1. Mở trang [Releases](https://github.com/uyden123/giot/releases/latest) và tải `giot-0.3.0-windows-x64.zip` (hoặc chỉ file `giot.exe` nếu bạn không cần `HUONG-DAN.txt`). Nên tải thêm `SHA256SUMS.txt` nếu muốn kiểm tra file.
 2. (Tùy chọn) Kiểm tra file tải về có nguyên vẹn không. Mở PowerShell trong thư mục chứa file đã tải rồi chạy:
 
    ```powershell
-   Get-FileHash .\giot-0.2.0-windows-x64.zip -Algorithm SHA256
+   Get-FileHash .\giot-0.3.0-windows-x64.zip -Algorithm SHA256
    Get-Content .\SHA256SUMS.txt
    ```
 
@@ -131,7 +143,7 @@ Yêu cầu: Windows 10 hoặc 11, bản 64 bit (x64). Không cần quyền quả
 5. Icon chiếc ly hiện ở khay đồng hồ, Giọt ló ra chào và hỏi cách xưng hô.
 6. Muốn Giọt chạy cùng Windows: chuột phải icon, chọn "Khởi động cùng Windows".
 
-Nâng cấp từ 0.1.0: thay `giot.exe` cũ bằng bản mới (hoặc dùng "Kiểm tra cập nhật" khi đã có 0.2.0 trở lên). `config.toml` và `memory.toml` cũ dùng tiếp được, khóa mới thiếu thì lấy mặc định.
+Nâng cấp từ bản cũ: đang có 0.2.0 thì bấm "Kiểm tra cập nhật" (tab "Giới thiệu" trong sổ tay hoặc menu khay); từ 0.1.0 thì thay `giot.exe` cũ bằng bản mới. `config.toml` và `memory.toml` cũ dùng tiếp được, khóa mới thiếu thì lấy mặc định.
 
 ### Cảnh báo khi tải và khi chạy
 
@@ -242,6 +254,7 @@ Bảng nhỏ kiểu sổ tay học trò ở góc phải dưới màn hình. Mở
 | Thành tựu | Thành tựu và bí mật đã tìm, kèm gợi ý cho cái chưa có. |
 | Cài đặt | Sửa các khóa số, bật tắt và giờ giấc của `config.toml`. Khi lưu, các dòng chú thích trong file được giữ nguyên. Khóa dạng danh sách chỉ xem, kèm nút "Mở file cấu hình". |
 | Giới thiệu | Phiên bản, kiểm tra và cài bản cập nhật, liên kết. |
+| Hàng xóm | Cây chung và những đồng nghiệp đang online: trêu, sang chơi, rủ trồng cây chung. Cần bật LAN. [Chi tiết](#chơi-với-đồng-nghiệp) |
 
 ## Trò chơi, sự kiện và bí mật
 

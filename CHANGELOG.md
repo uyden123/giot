@@ -2,7 +2,7 @@
 
 All notable changes to Giọt are recorded here. Versions are bare semver (`0.1.0`, never `v0.1.0`); a version is minted only when a build is released.
 
-## [Unreleased]
+## [0.3.0] - 2026-12-17
 
 ### Added
 - Coworker play over the LAN, in the new notebook tab "Hàng xóm" and in tray ▸ "Cả phòng hôm nay" ▸ a coworker: tease a coworker's Giọt (throw a pillow, splash water, tickle, a paper plane) and they can tease back; send Giọt over to visit for a while; raise a tree together, where every cup anyone in the group drinks waters it. Giọt also sneaks off to tease someone on its own, at most once a day. Needs LAN on and the coworkers on 0.3.0.
