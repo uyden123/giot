@@ -51,7 +51,8 @@ fn tree_section(f: &mut Flow, view: &PanelView<'_>) {
     if !c.invited.is_empty() {
         f.note(&format!("Đang chờ gật đầu: {}", c.invited.join(", ")), Tone::Soft);
     }
-    f.buttons(vec![("Rời cây chung".to_string(), "Bỏ cây này. Phần nước đã tưới vẫn còn ở máy các bạn kia.".to_string(), Act::Do(PanelAction::Coworker(CoworkerAct::LeaveTree)), true)]);
+    let leave = if view.coworkers.leave_armed { "Bấm lần nữa để rời" } else { "Rời cây chung" };
+    f.buttons(vec![(leave.to_string(), "Bỏ cây này (bấm hai lần). Phần nước đã tưới vẫn còn ở máy các bạn kia.".to_string(), Act::Do(PanelAction::Coworker(CoworkerAct::LeaveTree)), true)]);
 }
 
 pub fn page(view: &PanelView<'_>) -> Page {
@@ -98,7 +99,7 @@ pub fn page(view: &PanelView<'_>) -> Page {
             ),
         ]);
     }
-    f.note("Hàng xóm nhận được sau tối đa nửa phút. Mỗi người chỉ bị trêu vài lần mỗi mười phút.", Tone::Soft);
+    f.note("Hàng xóm nhận được sau vài giây (bên kia còn bản cũ thì tới nửa phút). Mỗi người chỉ bị trêu vài lần mỗi mười phút.", Tone::Soft);
     recent_section(&mut f, cw);
     f.finish()
 }
@@ -110,7 +111,7 @@ fn recent_section(f: &mut Flow, cw: &crate::panel::CoworkerView) {
     }
     f.heading("Gần đây", 2);
     if cw.waiting > 0 {
-        f.note(&format!("{} việc đang chờ Giọt rảnh để hiện ra (không hiện khi máy khóa, đang tạm dừng, có app toàn màn hình hoặc sát giờ nhắc).", cw.waiting), Tone::Soft);
+        f.note(&format!("{} việc đang chờ Giọt rảnh để hiện ra (không hiện khi máy khóa, đang tạm dừng, đang tập trung Pomodoro, có app toàn màn hình hoặc sắp tới giờ nhắc).", cw.waiting), Tone::Soft);
     }
     for line in &cw.recent {
         f.line(line.clone(), Tone::Ink, false);

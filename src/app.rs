@@ -309,6 +309,7 @@ struct Armed {
     tick: bool,
     wake: bool,
     anim: bool,
+    lan: bool,
 }
 
 impl Armed {
@@ -317,6 +318,7 @@ impl Armed {
             TimerId::Tick => self.tick,
             TimerId::Wake => self.wake,
             TimerId::Anim => self.anim,
+            TimerId::Lan => self.lan,
         }
     }
 
@@ -325,6 +327,7 @@ impl Armed {
             TimerId::Tick => self.tick = on,
             TimerId::Wake => self.wake = on,
             TimerId::Anim => self.anim = on,
+            TimerId::Lan => self.lan = on,
         }
     }
 }
@@ -664,6 +667,7 @@ impl App {
                 self.clock_jump();
             }
             TimerId::Anim => self.frame(),
+            TimerId::Lan => self.lan_poll(),
         }
     }
 
@@ -691,6 +695,8 @@ impl App {
         };
         let fx = self.world.on_tick(&input, win::mono_ms(), &inbox);
         self.run(fx);
+        // The socket may have opened or closed on this Tick's effects; the poll follows it.
+        self.sync_lan_poll();
         self.lan_silence();
         self.sync_handle();
     }
@@ -834,6 +840,33 @@ impl App {
         }
     }
 
+    /// `TimerId::Lan`: what arrived since the last drain goes to the world now (adapters are re-read on the Tick only).
+    fn lan_poll(&mut self) {
+        let Some((_, link)) = &self.lan else {
+            self.disarm(TimerId::Lan);
+            return;
+        };
+        let datagrams = link.drain();
+        if datagrams.is_empty() {
+            return;
+        }
+        self.lan_state.heard(&datagrams);
+        let inbox = LanInbox { datagrams, own_ips: self.lan_state.own_ips(), nets: self.lan_state.nets() };
+        let fx = self.world.on_lan(&inbox, self.now, win::mono_ms());
+        self.run(fx);
+    }
+
+    /// The LAN poll runs exactly while the socket is open.
+    fn sync_lan_poll(&mut self) {
+        match (self.lan.is_some(), self.armed.get(TimerId::Lan)) {
+            (true, false) => {
+                self.arm(TimerId::Lan, crate::tuning::LAN_POLL_MS);
+            }
+            (false, true) => self.disarm(TimerId::Lan),
+            _ => {}
+        }
+    }
+
     fn release_layers(&mut self) {
         if self.skin_ready {
             let art = self.world.code_drawn_character();
@@ -944,6 +977,7 @@ impl Shell for App {
                 log::info(&format!("LAN firewall verdict={verdict:?}"));
                 self.lan = Some((port, link));
                 self.lan_retry.cancel();
+                self.sync_lan_poll();
             }
             Err(e) => {
                 log::error(&e);
@@ -956,6 +990,7 @@ impl Shell for App {
     }
 
     fn lan_close(&mut self) {
+        self.disarm(TimerId::Lan);
         if self.lan.take().is_some() {
             let sent = self.lan_state.closed();
             if let Some(stats) = self.world.take_lan_closed() {
@@ -1037,7 +1072,7 @@ impl Shell for App {
             return;
         }
         self.quitting = true;
-        for id in [TimerId::Tick, TimerId::Wake, TimerId::Anim] {
+        for id in [TimerId::Tick, TimerId::Wake, TimerId::Anim, TimerId::Lan] {
             self.disarm(id);
         }
         win::end_fine_timer();
@@ -1107,20 +1142,20 @@ mod tests {
     #[test]
     fn off_plan_kills_only_what_is_armed() {
         assert!(timer_ops(Armed::default(), TimerPlan::Off, at(9, 0, 0)).is_empty());
-        let both = Armed { tick: true, wake: true, anim: true };
+        let both = Armed { tick: true, wake: true, anim: true, lan: false };
         assert_eq!(timer_ops(both, TimerPlan::Off, at(9, 0, 0)), vec![TimerOp::Kill(TimerId::Tick), TimerOp::Kill(TimerId::Wake)]);
     }
 
     #[test]
     fn armed_flags_round_trip_per_timer() {
         let mut armed = Armed::default();
-        for id in [TimerId::Tick, TimerId::Wake, TimerId::Anim] {
+        for id in [TimerId::Tick, TimerId::Wake, TimerId::Anim, TimerId::Lan] {
             assert!(!armed.get(id));
             armed.set(id, true);
             assert!(armed.get(id));
         }
         armed.set(TimerId::Wake, false);
-        assert_eq!(armed, Armed { tick: true, wake: false, anim: true });
+        assert_eq!(armed, Armed { tick: true, wake: false, anim: true, lan: true });
     }
 
     #[test]

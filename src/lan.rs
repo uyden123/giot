@@ -445,7 +445,10 @@ impl Neighbors {
         if !msg.for_me(&me.nick) {
             return Ok(None);
         }
-        if !self.list.iter().any(|n| n.packet.nick == msg.from && !is_expired(n, now_ms)) || !gate.allow(&msg.from, now_ms) {
+        // The shared tree's gossip comes once a minute from every member and merging it twice changes nothing, so only the acts
+        // aimed at us go through the gate (counting the gossip would starve a tree member's teases).
+        let gossip = matches!(msg.body, crate::coworker::SocialBody::Tree(_));
+        if !self.list.iter().any(|n| n.packet.nick == msg.from && !is_expired(n, now_ms)) || (!gossip && !gate.allow(&msg.from, now_ms)) {
             return Err(Reject::Stranger);
         }
         Ok(Some(msg))

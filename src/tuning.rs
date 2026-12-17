@@ -10,6 +10,8 @@ pub const FPS_DEFAULT: u32 = 60;
 /// `SetTimer` cannot go below this (USER_TIMER_MINIMUM), which is why 100 fps is the ceiling.
 pub const ANIM_INTERVAL_FLOOR_MS: u32 = 10;
 pub const TICK_INTERVAL_MS: u32 = 30_000;
+/// How often the open LAN socket is drained between Ticks (0.3.3): a tease, a visit or an invitation shows within this.
+pub const LAN_POLL_MS: u32 = 2_000;
 pub const FRAME_DT_MAX_S: f32 = 0.1;
 
 /// Period of the Anim timer for `[behavior] fps`: `1000 / fps` rounded down, never below `ANIM_INTERVAL_FLOOR_MS`.

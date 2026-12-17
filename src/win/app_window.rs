@@ -282,8 +282,9 @@ mod tests {
         assert_eq!(map(WM_TIMER, 1, 0), Some(AppEvent::Timer(TimerId::Tick)));
         assert_eq!(map(WM_TIMER, 2, 0), Some(AppEvent::Timer(TimerId::Wake)));
         assert_eq!(map(WM_TIMER, 3, 0), Some(AppEvent::Timer(TimerId::Anim)));
+        assert_eq!(map(WM_TIMER, 4, 0), Some(AppEvent::Timer(TimerId::Lan)));
         assert_eq!(map(WM_TIMER, 0, 0), None);
-        assert_eq!(map(WM_TIMER, 4, 0), None);
+        assert_eq!(map(WM_TIMER, 5, 0), None);
     }
 
     #[test]

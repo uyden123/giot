@@ -59,6 +59,7 @@ impl World {
         events.extend(run.keys.drain(..).map(PanelEvent::Key));
         if std::mem::take(&mut run.focus_lost) {
             events.push(PanelEvent::FocusLost);
+            self.panel_blurred_ms = Some(input.mono_ms);
         }
         let c = &self.core;
         let facts = c.unlock_facts(input.now.date);
@@ -90,6 +91,7 @@ impl World {
     }
 
     pub(super) fn close_panel(&mut self) {
+        self.core.cowork.leave_armed = false;
         if self.panel.take().is_some() {
             self.core.effects.push(Effect::PanelFocus(false));
         }
@@ -109,7 +111,7 @@ impl World {
             }
             PanelAction::Coworker(act) => {
                 if let Some(why) = self.core.coworker_act(act, self.last_mono_ms) {
-                    self.core.queue_social(crate::coworker::SocialShow::News(why));
+                    self.core.queue_own(crate::coworker::SocialShow::News(why));
                 }
                 self.social_ready(None);
             }

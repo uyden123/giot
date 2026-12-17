@@ -51,6 +51,8 @@ mod progress;
 const FULLSCREEN_POLL_FPS: u32 = 2;
 /// Share of ambient slots that tell a fun fact while today's facts budget lasts.
 const FACT_AMBIENT_CHANCE: f32 = 0.3;
+/// A tray click this soon after the panel lost the foreground closed it (the press itself took the foreground); it does not reopen it.
+const TRAY_CLOSE_CLICK_MS: u64 = 800;
 
 /// What a counted drink changed, for the show that follows it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -612,18 +614,28 @@ impl Core {
             return;
         }
         self.lan_open_if_in_shift(now);
-        let me = SelfId { nick: self.cfg.lan.nickname.clone(), ips: inbox.own_ips.clone(), nets: inbox.nets.clone() };
-        for (src, bytes) in inbox.datagrams.iter().filter(|(_, b)| !b.starts_with(crate::coworker::SOCIAL_PREFIX)) {
-            // A rejected datagram is dropped silently, never logged per packet (§ LAN packet).
-            let _ = self.neighbors.accept(*src, bytes, &self.cfg.lan.room, &me, mono_ms);
-        }
+        self.lan_receive(mono_ms, inbox);
         self.neighbors.expire(mono_ms);
         let send = self.last_send_ms.is_none_or(|t| mono_ms.saturating_sub(t) >= LAN_SEND_INTERVAL_S * 1000);
         if send {
             self.effects.push(Effect::LanSend(lan::encode(&self.lan_packet(now))));
             self.last_send_ms = Some(mono_ms);
         }
-        self.coworker_tick(now, mono_ms, inbox, send);
+        self.coworker_tick(now, mono_ms, send);
+    }
+
+    /// Every datagram of `inbox`: status packets first, then the social ones. Runs on each Tick and on each
+    /// `World::on_lan` poll between them, so a tease shows within seconds, not at the next Tick.
+    fn lan_receive(&mut self, mono_ms: u64, inbox: &LanInbox) {
+        if inbox.datagrams.is_empty() || self.lan_open.is_none() {
+            return;
+        }
+        let me = SelfId { nick: self.cfg.lan.nickname.clone(), ips: inbox.own_ips.clone(), nets: inbox.nets.clone() };
+        for (src, bytes) in inbox.datagrams.iter().filter(|(_, b)| !b.starts_with(crate::coworker::SOCIAL_PREFIX)) {
+            // A rejected datagram is dropped silently, never logged per packet (§ LAN packet).
+            let _ = self.neighbors.accept(*src, bytes, &self.cfg.lan.room, &me, mono_ms);
+        }
+        self.coworker_receive(mono_ms, inbox);
     }
 
     /// Drains the effects of one handler, keeping the first of each repeated bookkeeping effect.
@@ -663,6 +675,11 @@ pub struct World {
     companion: Companion,
     /// The corner panel while the user has it open.
     panel: Option<panel::PanelRun>,
+    /// When the panel last lost the foreground (and so closed): a click on the tray icon takes the foreground from it first,
+    /// and that click must not open it again right away.
+    panel_blurred_ms: Option<u64>,
+    /// The last Tick's snapshot: coworker shows started between Ticks (a LAN poll, a show just ended) follow its rules.
+    last_tick: Option<TickInput>,
     /// The last frame's clock and monitor, for the panel and the companion between frames.
     last_now: LocalDateTime,
     last_mono_ms: u64,
@@ -745,6 +762,8 @@ impl World {
             last_tray: None,
             companion: Companion::new(seed ^ 0x51F1_5EED),
             panel: None,
+            panel_blurred_ms: None,
+            last_tick: None,
             last_now: now,
             last_mono_ms: mono_ms,
             last_monitor: None,
@@ -786,6 +805,7 @@ impl World {
         let now = input.now;
         self.last_now = now;
         self.last_mono_ms = mono_ms;
+        self.last_tick = Some(*input);
         self.core.day_step(now);
         self.core.drift(now);
         self.core.lan_tick(now, mono_ms, lan);
@@ -1051,6 +1071,9 @@ impl World {
                     self.demo_wait_until = Some(input.mono_ms + DEMO_GAP_S * 1000);
                 } else if self.pending.is_none() {
                     self.pending = self.core.egg_queue.pop_front().map(ShowRequest::Egg);
+                    // A coworker show waiting for the stage goes on now, not at the next Tick.
+                    let tick = self.last_tick;
+                    self.social_ready(tick.as_ref());
                 }
             }
         } else {
@@ -1091,12 +1114,14 @@ impl World {
         }
     }
 
-    pub fn on_tray(&mut self, ev: TrayEvent, now: LocalDateTime, _mono_ms: u64) -> Vec<Effect> {
+    pub fn on_tray(&mut self, ev: TrayEvent, now: LocalDateTime, mono_ms: u64) -> Vec<Effect> {
         self.core.day_step(now);
         match ev {
             TrayEvent::LeftClick => match self.panel {
                 Some(_) => self.close_panel(),
-                None => self.open_panel(0, _mono_ms),
+                // The press on the icon took the foreground, so the open notebook just closed itself: this click meant "close".
+                None if self.panel_blurred_ms.is_some_and(|at| mono_ms.saturating_sub(at) < TRAY_CLOSE_CLICK_MS) => {}
+                None => self.open_panel(0, mono_ms),
             },
             TrayEvent::RightClick { x, y } => self.core.effects.push(Effect::ShowTrayMenu { x, y }),
             TrayEvent::BalloonClick => {}

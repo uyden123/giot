@@ -481,11 +481,14 @@ impl Show {
             SceneAction::Chase => {
                 let work = self.monitor.work;
                 let Some(o) = self.other.as_mut().filter(|o| !o.gone()) else { return };
-                let flee_from = PointF::new(o.dir.feet.x, work.bottom);
-                let giot_x = self.giot.as_ref().filter(|g| !g.gone()).map_or(flee_from.x, |g| g.dir.feet.x);
-                // The one being chased runs ahead, so the lap starts away from Giọt.
-                let style = Style::Lap { work, rightward: flee_from.x >= giot_x };
-                o.driver = Driver::Motion(Motion { from: flee_from, to: flee_from, start_ms: now, dur_ms: dur, style });
+                let other_from = PointF::new(o.dir.feet.x, work.bottom);
+                let giot_x = self.giot.as_ref().filter(|g| !g.gone()).map_or(other_from.x, |g| g.dir.feet.x);
+                // The speaker chases: Giọt after Trà Sữa, Mèo Mướp after Giọt. The one being chased runs ahead, so the lap
+                // starts away from the chaser.
+                let other_chases = who == Who::Actor(o.id);
+                let rightward = if other_chases { giot_x >= other_from.x } else { other_from.x >= giot_x };
+                let style = Style::Lap { work, rightward };
+                o.driver = Driver::Motion(Motion { from: other_from, to: other_from, start_ms: now, dur_ms: dur, style });
                 o.queued = None;
                 let giot_from = PointF::new(giot_x, work.bottom);
                 self.giot_walk(giot_from, dur, style);

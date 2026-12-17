@@ -12,6 +12,8 @@ pub enum TimerId {
     Wake = 2,
     /// `tuning::anim_interval_ms(behavior.fps)` animation, only while `World::wants_frames()`.
     Anim = 3,
+    /// `tuning::LAN_POLL_MS` while the LAN socket is open: drains it between Ticks so a coworker's tease shows within seconds.
+    Lan = 4,
 }
 
 impl TimerId {
@@ -20,6 +22,7 @@ impl TimerId {
             1 => Some(TimerId::Tick),
             2 => Some(TimerId::Wake),
             3 => Some(TimerId::Anim),
+            4 => Some(TimerId::Lan),
             _ => None,
         }
     }

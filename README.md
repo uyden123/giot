@@ -503,7 +503,7 @@ Cách bật: trong `config.toml` đặt `[lan] enabled = true`, điền `nicknam
 
 **Không bao giờ gửi:** tên máy, tên tài khoản Windows, hay bất kỳ dữ liệu nào ngoài danh sách trên. Hàng xóm vẫn thấy địa chỉ IP nguồn của gói UDP, vì mạng luôn kèm địa chỉ đó.
 
-**Không lưu:** gói nhận từ hàng xóm chỉ nằm trong RAM, không ghi xuống đĩa và không vào log. Tắt LAN là danh sách hàng xóm biến mất ngay. Ngoại lệ duy nhất là cây chung bạn đã đồng ý trồng: biệt danh các thành viên và số lần tưới của từng người được lưu trong `memory.json` cho tới khi bạn bấm "Rời cây chung".
+**Không lưu:** gói nhận từ hàng xóm chỉ nằm trong RAM, không ghi xuống đĩa và không vào log. Tắt LAN là danh sách hàng xóm biến mất ngay. Ngoại lệ duy nhất là cây chung bạn đã đồng ý trồng: biệt danh các thành viên và số lần tưới của từng người được lưu trong `memory.json` cho tới khi bạn bấm "Rời cây chung". Sau khi rời chỉ còn lại biệt danh người trồng cây đó, để Giọt không tự vào lại.
 
 **Bảo vệ khi nhận:** app chỉ nhận gói đúng định dạng, đúng mã phòng, đến từ một địa chỉ thuộc mạng nội bộ (10.x.x.x, 172.16 đến 172.31.x.x, 192.168.x.x, 100.64.0.0/10, 169.254.x.x, hoặc cùng mạng con với một card mạng của chính máy bạn), giới hạn tối đa 50 hàng xóm và mỗi nguồn không quá một gói mỗi 20 giây. Gói sai bị bỏ lặng lẽ. Địa chỉ trong `peers` vẫn phải qua mọi bước kiểm tra này.
 
@@ -520,10 +520,10 @@ Từ 0.3.0, khi LAN đang bật và trong giờ làm, tab "Hàng xóm" trong s�
 
 - **Trêu:** ném gối, té nước, cù lét hoặc phi máy bay giấy. Giọt bên máy kia hiện ra phản ứng, người đó có thể bấm "Trêu lại!". Mỗi người một lần trêu mỗi hai phút. Thỉnh thoảng (tối đa mỗi ngày một lần) Giọt tự lén đi trêu ai đó rồi kể bạn nghe; tắt cùng với `ambient_moments`.
 - **Sang chơi:** Giọt của bạn vẫy tay đi sang màn hình đồng nghiệp (mang màu và phụ kiện của bạn), chừng mười phút sau về kể chuyện.
-- **Cây chung:** rủ một đồng nghiệp, người đó bấm "Trồng chung!" là cả hai cùng nuôi một cây (tối đa 6 người). Mỗi ly nước của bất kỳ ai là một lần tưới. Đủ 100 lần tưới thì cây chín: mọi người cùng hái, mỗi người được một quả vào giỏ và giọt sương, rồi cả nhóm gieo cây mới. Xem cây, mùa, giai đoạn và phần tưới của từng người ở tab "Hàng xóm". Đổi nickname vẫn tưới tiếp được, phần tưới dưới tên cũ vẫn giữ.
+- **Cây chung:** rủ một đồng nghiệp, người đó bấm "Trồng chung!" là cả hai cùng nuôi một cây (tối đa 6 người). Mỗi ly nước của bất kỳ ai là một lần tưới. Đủ 100 lần tưới thì cây chín: mọi người cùng hái, mỗi người được một quả vào giỏ và giọt sương, rồi cả nhóm gieo cây mới. Xem cây, mùa, giai đoạn và phần tưới của từng người ở tab "Hàng xóm". Đổi nickname vẫn tưới tiếp được, phần tưới dưới tên cũ vẫn giữ. Vào một cây đã có mùa hái trước thì chỉ được phần từ mùa đang trồng. "Rời cây chung" cần bấm hai lần cho chắc.
 - **Nhiệm vụ và thành tựu:** khi bật LAN, Giọt có thể giao việc trêu đồng nghiệp hay cho Giọt sang chơi (thưởng sticker bộ Bạn bè), và có thêm 3 thành tựu cho người hay trêu, hay sang chơi và người hái cây chung. Tắt LAN thì không bao giờ nhận những việc cần đồng nghiệp.
 
-Hàng xóm nhận được sau tối đa nửa phút. Mục "Gần đây" trong tab Hàng xóm ghi lại những gì đã gửi và nhận kèm giờ, kể cả khi Giọt chưa kịp hiện ra. Gói trêu chọc chỉ chấp nhận từ người đang online cùng phòng, mỗi người tối đa vài gói mỗi mười phút. Bị nhiều người trêu cùng lúc thì Giọt gộp lại hiện một lần, và không chen vào sát giờ nhắc uống nước. Đang sang chơi mà tới giờ nhắc thì Giọt chạy về nhắc bạn trước. Đồng nghiệp còn dùng 0.2.0 vẫn thấy bạn như cũ, chỉ không nhận được trêu và cây chung.
+Hàng xóm nhận được sau vài giây (máy bên kia còn bản 0.3.2 trở về trước thì tới nửa phút). Mục "Gần đây" trong tab Hàng xóm ghi lại những gì đã gửi và nhận kèm giờ, kể cả khi Giọt chưa kịp hiện ra. Gói trêu chọc chỉ chấp nhận từ người đang online cùng phòng, mỗi người tối đa tám gói mỗi mười phút (gói cập nhật cây chung không tính). Bị nhiều người trêu cùng lúc thì Giọt gộp lại hiện một lần, và chỉ đợi nếu còn dưới một phút là tới giờ nhắc uống nước. Thứ bạn tự bấm thì Giọt làm ngay, đang bận thì làm ngay khi xong việc đang dở. Đang sang chơi mà tới giờ nhắc thì Giọt chạy về nhắc bạn trước. Đồng nghiệp còn dùng 0.2.0 vẫn thấy bạn như cũ, chỉ không nhận được trêu và cây chung.
 
 ### Kiểm tra LAN
 

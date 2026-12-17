@@ -99,4 +99,19 @@ impl Show {
     pub(crate) fn test_paper(&self) -> bool {
         self.paper.is_some()
     }
+
+    /// While Giọt and the other actor run a chase lap: (Giọt's start x, the other's start x, rightward).
+    pub(crate) fn test_lap(&self) -> Option<(f32, f32, bool)> {
+        use super::actor::{Driver, Style};
+        let lap = |d: &Driver| match d {
+            Driver::Motion(m) => match m.style {
+                Style::Lap { rightward, .. } => Some((m.from.x, rightward)),
+                _ => None,
+            },
+            _ => None,
+        };
+        let (gx, right) = lap(&self.giot.as_ref()?.driver)?;
+        let (ox, _) = lap(&self.other.as_ref()?.driver)?;
+        Some((gx, ox, right))
+    }
 }

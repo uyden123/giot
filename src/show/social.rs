@@ -85,7 +85,15 @@ impl Show {
             }
             (ChoiceEffect::TreeJoin, Some(SocialShow::TreeInvite { from, tree })) if !self.replay => {
                 let plant = tree.plant_now().name_vi();
-                core.join_tree(tree);
+                if !core.join_tree(tree) {
+                    let line = if core.memory.coworker.tree.is_some() {
+                        format!("Ơ, Giọt đang trồng cây chung rồi mà. Muốn trồng với {from} thì rời cây đang trồng ở tab Hàng xóm trước nha.")
+                    } else {
+                        "Đặt Nickname trong Cài đặt trước rồi mình trồng chung nha.".to_string()
+                    };
+                    cursor.insert_next(vec![say(&line, SceneAction::None, Some(Expression::Curious))]);
+                    return;
+                }
                 if let Some(g) = self.giot.as_mut() {
                     g.burst(Particle::Heart, self.now_ms);
                 }

@@ -1986,7 +1986,7 @@ id = "s4"
 speaker = "giot"
 action = "pant"
 expr = "panicked"
-text = "Hộc hộc... chị ơi, có bát nước kia kìa!"
+text = "Hộc hộc... chị ơi, có vũng nước kia kìa!"
 
 [[scene.step]]
 id = "s5"

@@ -111,6 +111,8 @@ pub struct CoworkerView {
     pub recent: Vec<String>,
     /// Coworker appearances waiting for a free moment.
     pub waiting: usize,
+    /// "Rời cây chung" was clicked once and waits for the second click.
+    pub leave_armed: bool,
 }
 
 /// Keys the panel gets while it is open (text fields only; everything else is mouse). Mapped from `WM_KEYDOWN`/`WM_CHAR` by the shell.

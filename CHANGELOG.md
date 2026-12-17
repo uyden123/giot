@@ -2,6 +2,17 @@
 
 All notable changes to Giọt are recorded here. Versions are bare semver (`0.1.0`, never `v0.1.0`); a version is minted only when a build is released.
 
+## [Unreleased]
+
+### Fixed
+- Teases, visits and invitations from a coworker who shares a tree were mostly dropped: the tree's gossip, sent once a minute, used up the per-sender limit (four datagrams per ten minutes). The gossip no longer counts, and the limit is eight.
+- "Rời cây chung" did not stick: a minute later a member's copy, which still lists us, brought the tree back. It now takes two clicks and the tree left stays left.
+- Joining a tree that had already ripened paid every past season (dew and a fruit each) on the first copy from the room. Those seasons now count as picked before we came.
+- Answering a tree invitation twice reset our own waterings, and answering one while raising another tree replaced that tree; the same invitation clicked twice also waited twice.
+- A left click on the tray icon with the notebook open closed it and opened it again at once (the press took the foreground first).
+- Coworker acts took up to several minutes to show: the socket was read only every 30 seconds, a show waiting for the stage started only at the next Tick, and coworker shows kept five minutes away from each side of a reminder. The socket is now read every two seconds, what you just did plays as soon as Giọt is free, what a coworker did plays right after the current show, and only the minute before a due reminder holds it back.
+- In Mèo Mướp's visit Giọt chased the cat; now the cat chases Giọt, as the scene says (the speaker of a `chase` step is the chaser).
+
 ## [0.3.2] - 2026-12-17
 
 ### Fixed

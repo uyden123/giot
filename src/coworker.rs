@@ -29,15 +29,18 @@ pub const TREE_PLANTS: [PlantKind; 8] =
     [PlantKind::Orange, PlantKind::Apple, PlantKind::Mango, PlantKind::Sunflower, PlantKind::Tomato, PlantKind::Strawberry, PlantKind::PeachBlossom, PlantKind::Watermelon];
 /// Invitations we remember (nicknames allowed to join our tree).
 pub const INVITED_MAX: usize = 8;
-/// Social datagrams one sender may land on us in `GATE_WINDOW_MS`; the rest are dropped quietly.
-pub const GATE_PER_SENDER: usize = 4;
+/// Social datagrams one sender may land on us in `GATE_WINDOW_MS`; the rest are dropped quietly. The shared tree's gossip
+/// (once a minute) does not count: only acts aimed at us (teases, visits, invitations) do. Room for five teases (one per
+/// `TEASE_COOLDOWN_MS`), a visit and an invitation.
+pub const GATE_PER_SENDER: usize = 8;
 pub const GATE_WINDOW_MS: u64 = 10 * 60 * 1000;
 /// Our own tease to the same neighbor at most this often.
 pub const TEASE_COOLDOWN_MS: u64 = 2 * 60 * 1000;
 /// How long Giọt stays at a neighbor's before coming home.
 pub const VISIT_AWAY_MS: u64 = 10 * 60 * 1000;
-/// Coworker shows keep this many minutes away from a reminder (ambient moments keep `AMBIENT_REMIND_GAP_MIN`).
-pub const SOCIAL_REMIND_GAP_MIN: i64 = 5;
+/// A coworker show that arrives this close before a due reminder waits for it (0.3.3: was five minutes on each side, which
+/// held a tease back for minutes).
+pub const SOCIAL_REMIND_LEAD_S: i64 = 60;
 /// Chance per LAN tick (30 s) that Giọt sneaks off to tease someone on its own; at most once a day.
 pub const AUTO_TEASE_CHANCE: f64 = 1.0 / 240.0;
 
@@ -243,6 +246,11 @@ pub struct CoworkerMemory {
     pub tree_harvested: u32,
     /// Shared-tree harvests over every tree (achievements).
     pub tree_harvests: u32,
+    /// True from joining a tree (we hold only the invitation's empty copy) until the first copy from the room arrives: the
+    /// seasons that copy already counts were picked before we came, so they set `tree_harvested` instead of being paid.
+    pub tree_unsynced: bool,
+    /// (owner, seed) of the tree we last left: its members still list us, and their gossip must not bring it back.
+    pub left_tree: Option<(String, u32)>,
 }
 
 impl CoworkerMemory {
