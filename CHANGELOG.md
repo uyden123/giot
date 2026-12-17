@@ -2,7 +2,7 @@
 
 All notable changes to Giọt are recorded here. Versions are bare semver (`0.1.0`, never `v0.1.0`); a version is minted only when a build is released.
 
-## [Unreleased]
+## [0.3.3] - 2026-12-17
 
 ### Fixed
 - Teases, visits and invitations from a coworker who shares a tree were mostly dropped: the tree's gossip, sent once a minute, used up the per-sender limit (four datagrams per ten minutes). The gossip no longer counts, and the limit is eight.

@@ -10,13 +10,14 @@
 [![Rust](https://img.shields.io/badge/Rust-stable-DEA584?logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![Release](https://img.shields.io/github/v/release/uyden123/giot)](https://github.com/uyden123/giot/releases/latest)
 
-[Tải về](https://github.com/uyden123/giot/releases/latest) · [Hướng dẫn cài đặt](#tải-về-và-cài-đặt) · [Có gì mới ở 0.3.2](#có-gì-mới-ở-032) · [Câu hỏi thường gặp](#câu-hỏi-thường-gặp)
+[Tải về](https://github.com/uyden123/giot/releases/latest) · [Hướng dẫn cài đặt](#tải-về-và-cài-đặt) · [Có gì mới ở 0.3.3](#có-gì-mới-ở-033) · [Câu hỏi thường gặp](#câu-hỏi-thường-gặp)
 
 </div>
 
 ## Mục lục
 
 - [Giới thiệu](#giới-thiệu)
+- [Có gì mới ở 0.3.3](#có-gì-mới-ở-033)
 - [Có gì mới ở 0.3.2](#có-gì-mới-ở-032)
 - [Có gì mới ở 0.3.1](#có-gì-mới-ở-031)
 - [Có gì mới ở 0.3.0](#có-gì-mới-ở-030)
@@ -53,6 +54,14 @@ Giọt là một app nhỏ chạy nền ở khay đồng hồ. Đến giờ uố
 - Biết điều: tự im lặng khi bạn đang trình chiếu, chơi game, khóa máy, ngoài giờ làm hoặc nghỉ trưa.
 - Nhắc theo giờ làm của bạn: ngày làm việc, ca, giờ nghỉ trưa, chu kỳ nhắc và mục tiêu số ly đều chỉnh được.
 - Có tính cách: nhiều cách xuất hiện, cảm xúc, một khu vườn, một ngôi nhà nhỏ, trò chơi, một câu chuyện nhiều mùa và nhiều nhân vật phụ.
+
+## Có gì mới ở 0.3.3
+
+| Nhóm | Nội dung |
+|---|---|
+| Hàng xóm | Trêu, sang chơi, rủ trồng cây hiện bên kia sau vài giây thay vì vài phút. Thứ bạn tự bấm thì Giọt làm ngay. Cả hai bên nên lên 0.3.3. [Chi tiết](#chơi-với-đồng-nghiệp) |
+| Cây chung | Trêu của người trồng cây chung không còn bị nuốt. "Rời cây chung" bấm hai lần và rời hẳn. Vào cây đã nhiều mùa không nhận thưởng các mùa cũ. Bấm "Trồng chung!" hai lần không làm mất lượt tưới. |
+| Sửa lỗi | Trong cảnh Mèo Mướp, mèo đuổi Giọt (không phải ngược lại). Bấm icon khay khi sổ tay đang mở thì sổ tay đóng hẳn. |
 
 ## Có gì mới ở 0.3.2
 
@@ -149,11 +158,11 @@ Icon ở khay đồng hồ: ly đầy dần theo số ly hôm nay, có chữ "z"
 
 Yêu cầu: Windows 10 hoặc 11, bản 64 bit (x64). Không cần quyền quản trị.
 
-1. Mở trang [Releases](https://github.com/uyden123/giot/releases/latest) và tải `giot-0.3.2-windows-x64.zip` (hoặc chỉ file `giot.exe` nếu bạn không cần `HUONG-DAN.txt`). Nên tải thêm `SHA256SUMS.txt` nếu muốn kiểm tra file.
+1. Mở trang [Releases](https://github.com/uyden123/giot/releases/latest) và tải `giot-0.3.3-windows-x64.zip` (hoặc chỉ file `giot.exe` nếu bạn không cần `HUONG-DAN.txt`). Nên tải thêm `SHA256SUMS.txt` nếu muốn kiểm tra file.
 2. (Tùy chọn) Kiểm tra file tải về có nguyên vẹn không. Mở PowerShell trong thư mục chứa file đã tải rồi chạy:
 
    ```powershell
-   Get-FileHash .\giot-0.3.2-windows-x64.zip -Algorithm SHA256
+   Get-FileHash .\giot-0.3.3-windows-x64.zip -Algorithm SHA256
    Get-Content .\SHA256SUMS.txt
    ```
 
