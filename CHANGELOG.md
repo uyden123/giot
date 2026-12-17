@@ -2,7 +2,7 @@
 
 All notable changes to Giọt are recorded here. Versions are bare semver (`0.1.0`, never `v0.1.0`); a version is minted only when a build is released.
 
-## [Unreleased]
+## [0.3.1] - 2026-12-17
 
 ### Changed
 - A plant now bears fruit after about 65 cups (about eight work days at the default goal) instead of 190. Fertilizers are rescaled to match, and a harvest pays 20 dew (a golden one 40) instead of 8 (20).

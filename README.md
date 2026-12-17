@@ -10,13 +10,14 @@
 [![Rust](https://img.shields.io/badge/Rust-stable-DEA584?logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![Release](https://img.shields.io/github/v/release/uyden123/giot)](https://github.com/uyden123/giot/releases/latest)
 
-[Tải về](https://github.com/uyden123/giot/releases/latest) · [Hướng dẫn cài đặt](#tải-về-và-cài-đặt) · [Có gì mới ở 0.3.0](#có-gì-mới-ở-030) · [Câu hỏi thường gặp](#câu-hỏi-thường-gặp)
+[Tải về](https://github.com/uyden123/giot/releases/latest) · [Hướng dẫn cài đặt](#tải-về-và-cài-đặt) · [Có gì mới ở 0.3.1](#có-gì-mới-ở-031) · [Câu hỏi thường gặp](#câu-hỏi-thường-gặp)
 
 </div>
 
 ## Mục lục
 
 - [Giới thiệu](#giới-thiệu)
+- [Có gì mới ở 0.3.1](#có-gì-mới-ở-031)
 - [Có gì mới ở 0.3.0](#có-gì-mới-ở-030)
 - [Có gì mới ở 0.2.0](#có-gì-mới-ở-020)
 - [Hình ảnh](#hình-ảnh)
@@ -51,6 +52,17 @@ Giọt là một app nhỏ chạy nền ở khay đồng hồ. Đến giờ uố
 - Biết điều: tự im lặng khi bạn đang trình chiếu, chơi game, khóa máy, ngoài giờ làm hoặc nghỉ trưa.
 - Nhắc theo giờ làm của bạn: ngày làm việc, ca, giờ nghỉ trưa, chu kỳ nhắc và mục tiêu số ly đều chỉnh được.
 - Có tính cách: nhiều cách xuất hiện, cảm xúc, một khu vườn, một ngôi nhà nhỏ, trò chơi, một câu chuyện nhiều mùa và nhiều nhân vật phụ.
+
+## Có gì mới ở 0.3.1
+
+| Nhóm | Nội dung |
+|---|---|
+| Khu vườn | Cây ra quả sau khoảng 65 ly (chừng tám ngày làm việc) thay vì 190. Thu hoạch được 20 giọt sương, quả vàng 40. Phân bón chỉnh lại cho vừa. [Chi tiết](#khu-vườn) |
+| Cây chung | Đủ 100 lần tưới thì cả nhóm cùng hái, mỗi người được quả và giọt sương, rồi gieo cây mới. [Chi tiết](#chơi-với-đồng-nghiệp) |
+| Hàng xóm | Nhiệm vụ trêu đồng nghiệp và cho Giọt sang chơi, 3 thành tựu mới. Bị nhiều người trêu thì Giọt gộp lại hiện một lần, không chen sát giờ nhắc. Đang sang chơi mà tới giờ nhắc thì Giọt chạy về. |
+| Sửa lỗi | Tắt LAN thì không còn bị giao nhiệm vụ cần đồng nghiệp mới làm được. |
+
+Danh sách đầy đủ: [CHANGELOG.md](CHANGELOG.md).
 
 ## Có gì mới ở 0.3.0
 
@@ -129,11 +141,11 @@ Icon ở khay đồng hồ: ly đầy dần theo số ly hôm nay, có chữ "z"
 
 Yêu cầu: Windows 10 hoặc 11, bản 64 bit (x64). Không cần quyền quản trị.
 
-1. Mở trang [Releases](https://github.com/uyden123/giot/releases/latest) và tải `giot-0.3.0-windows-x64.zip` (hoặc chỉ file `giot.exe` nếu bạn không cần `HUONG-DAN.txt`). Nên tải thêm `SHA256SUMS.txt` nếu muốn kiểm tra file.
+1. Mở trang [Releases](https://github.com/uyden123/giot/releases/latest) và tải `giot-0.3.1-windows-x64.zip` (hoặc chỉ file `giot.exe` nếu bạn không cần `HUONG-DAN.txt`). Nên tải thêm `SHA256SUMS.txt` nếu muốn kiểm tra file.
 2. (Tùy chọn) Kiểm tra file tải về có nguyên vẹn không. Mở PowerShell trong thư mục chứa file đã tải rồi chạy:
 
    ```powershell
-   Get-FileHash .\giot-0.3.0-windows-x64.zip -Algorithm SHA256
+   Get-FileHash .\giot-0.3.1-windows-x64.zip -Algorithm SHA256
    Get-Content .\SHA256SUMS.txt
    ```
 
@@ -143,7 +155,7 @@ Yêu cầu: Windows 10 hoặc 11, bản 64 bit (x64). Không cần quyền quả
 5. Icon chiếc ly hiện ở khay đồng hồ, Giọt ló ra chào và hỏi cách xưng hô.
 6. Muốn Giọt chạy cùng Windows: chuột phải icon, chọn "Khởi động cùng Windows".
 
-Nâng cấp từ bản cũ: đang có 0.2.0 thì bấm "Kiểm tra cập nhật" (tab "Giới thiệu" trong sổ tay hoặc menu khay); từ 0.1.0 thì thay `giot.exe` cũ bằng bản mới. `config.toml` và `memory.toml` cũ dùng tiếp được, khóa mới thiếu thì lấy mặc định.
+Nâng cấp từ bản cũ: đang có 0.2.0 trở lên thì bấm "Kiểm tra cập nhật" (tab "Giới thiệu" trong sổ tay hoặc menu khay); từ 0.1.0 thì thay `giot.exe` cũ bằng bản mới. `config.toml` và `memory.toml` cũ dùng tiếp được, khóa mới thiếu thì lấy mặc định.
 
 ### Cảnh báo khi tải và khi chạy
 
