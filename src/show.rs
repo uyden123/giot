@@ -3,10 +3,12 @@
 mod actor;
 mod companion;
 mod flow;
+mod fx;
 mod home;
 mod input;
 mod paper;
 mod perform;
+mod remark;
 mod social;
 mod talk;
 
@@ -301,12 +303,48 @@ fn action_ms(action: SceneAction) -> u64 {
         SceneAction::Water | SceneAction::Gift | SceneAction::Stretch | SceneAction::Dance => 2_000,
         SceneAction::Spin | SceneAction::Sparkle => 1_000,
         SceneAction::Giggle | SceneAction::Blush => 1_500,
+        SceneAction::Bonk
+        | SceneAction::Fertilize
+        | SceneAction::Soak
+        | SceneAction::Tickle
+        | SceneAction::PlaneHit
+        | SceneAction::ThrowPillow
+        | SceneAction::ThrowBalloon
+        | SceneAction::ThrowFeather
+        | SceneAction::ThrowPlane
+        | SceneAction::RunOff
+        | SceneAction::Dress
+        | SceneAction::Selfie
+        | SceneAction::ShowSeed
+        | SceneAction::Shop
+        | SceneAction::OpenPack
+        | SceneAction::Carry
+        | SceneAction::PotShine
+        | SceneAction::Cheer
+        | SceneAction::ShowFruit => fx::duration_ms(action),
+    }
+}
+
+/// Entrances that end with Giọt standing on the work-area floor, for shows built around her feet (`fx`): remarks and coworker
+/// shows (a neighbor's visit has its own scene). Coming home from a visit, she comes running in from the side.
+fn staged_entrances(request: &ShowRequest, taskbar: Edge) -> Option<Vec<EntranceId>> {
+    use crate::coworker::SocialShow;
+    let mut grounded = vec![EntranceId::BounceIn, EntranceId::RollIn, EntranceId::DripDown, EntranceId::Teleport, EntranceId::TumbleIn, EntranceId::CannonPop];
+    if taskbar == Edge::Bottom {
+        grounded.push(EntranceId::RiseTaskbar);
+    }
+    match request {
+        ShowRequest::Remark => Some(grounded),
+        ShowRequest::Social(SocialShow::VisitIn { .. }) => None,
+        ShowRequest::Social(SocialShow::VisitHome { .. }) => Some(vec![EntranceId::TumbleIn, EntranceId::RollIn, EntranceId::BounceIn]),
+        ShowRequest::Social(_) => Some(grounded),
+        _ => None,
     }
 }
 
 /// Actions whose motion must finish before the step moves on, even when it has text.
 fn blocking(action: SceneAction) -> bool {
-    matches!(action, SceneAction::Chase | SceneAction::Explore | SceneAction::Exit | SceneAction::Melt)
+    matches!(action, SceneAction::Chase | SceneAction::Explore | SceneAction::Exit | SceneAction::Melt | SceneAction::RunOff | SceneAction::Fertilize)
 }
 
 impl Show {
@@ -408,9 +446,17 @@ impl Show {
         show.platform = platform::choose_platform(&show.windows, monitor.work, actor);
         let has_foreground = input.foreground.is_some_and(|w| w.visible && !w.minimized && !w.maximized);
         let av = Availability { level: core.level(), now, has_foreground_window: has_foreground, has_platform: show.platform.is_some() };
-        show.entrance = match request {
-            ShowRequest::Demo(DemoMode::Entrance(id)) => Some(id),
-            _ => entrance::pick(&entrance::available(&av, &core.cfg.character.entrances), core.last_entrance, &mut core.rng),
+        let open = entrance::available(&av, &core.cfg.character.entrances);
+        show.entrance = match &request {
+            ShowRequest::Demo(DemoMode::Entrance(id)) => Some(*id),
+            other => match staged_entrances(other, monitor.taskbar) {
+                // A staged show plays around Giọt's feet: she comes in a way that ends standing on the floor, when the config lets her.
+                Some(fitting) => {
+                    let grounded: Vec<EntranceId> = open.iter().copied().filter(|id| fitting.contains(id)).collect();
+                    entrance::pick(if grounded.is_empty() { &open } else { &grounded }, core.last_entrance, &mut core.rng)
+                }
+                None => entrance::pick(&open, core.last_entrance, &mut core.rng),
+            },
         };
         let live = !replay;
         let appears = !matches!(request, ShowRequest::Story { replay: true, .. });
@@ -537,7 +583,13 @@ impl Show {
                 show.extra.number = first.as_ref().and_then(|r| r.extra.number);
                 show.extra.number2 = first.as_ref().and_then(|r| r.extra.number2);
                 show.stats_dirty = true;
-                show.tasks.extend([Task::Activity(ActivityKind::Celebrate), Task::Leave]);
+                match first {
+                    Some(r) => {
+                        show.push_script(Cursor::beats(remark::beats(&r)), Completion::None, Role::Other);
+                        show.tasks.push_back(Task::Leave);
+                    }
+                    None => show.tasks.extend([Task::Activity(ActivityKind::Celebrate), Task::Leave]),
+                }
             }
             ShowRequest::Machine(event) => show.start_machine(event, core),
             ShowRequest::Social(event) => show.start_social(event, core, live),
@@ -1152,8 +1204,20 @@ impl Show {
             return;
         }
         let Some(remark) = core.remarks.pop_front() else { return };
-        if let Some(text) = core.line(CharacterId::Giot, remark.ctx, self.now, &remark.extra, false).into_iter().next() {
+        let text = match &remark.say {
+            Some(t) => Some(t.clone()),
+            None => core.line(CharacterId::Giot, remark.ctx, self.now, &remark.extra, false).into_iter().next(),
+        };
+        if let Some(text) = text {
             self.transient = Some(Talk::new(Who::Actor(CharacterId::Giot), CharacterId::Giot, text, Vec::new(), BubbleStyle::Speech, Wait::Timed));
+        }
+        // Giọt is already out: she plays the remark's own animation where she stands, unless one is playing.
+        let (action, _) = remark::action_of(&remark);
+        let calm_show = matches!(self.kind, Kind::Reminder | Kind::Summon | Kind::GardenView | Kind::Remark | Kind::Social | Kind::Celebrate | Kind::Machine);
+        let talking = self.giot.as_ref().is_some_and(|g| g.overlay.is_none() && matches!(&g.driver, Driver::Script { e, mover: Mover::Entrance(_), .. } if e.phase() == Phase::Talk));
+        let idle = talking && self.beat.as_ref().is_none_or(|b| b.beat.action == SceneAction::None);
+        if calm_show && idle && remark::plays_mid_show(action) && fx::staged(action) {
+            self.start_staged(action, Who::Actor(CharacterId::Giot), core);
         }
     }
 

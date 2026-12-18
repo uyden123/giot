@@ -52,15 +52,16 @@ pub(super) enum Style {
     Run,
     /// One lap around the work-area edge from `from` (projected onto the bottom), feet on the edge, running on the walls and upside down along the top.
     Lap { work: RectF, rightward: bool },
-    /// Exits: Cục Đá melts into vapor, Trà Sữa fades, Mây Mẹ drifts up and fades.
+    /// Exits: Cục Đá melts into vapor, Trà Sữa fades, Mây Mẹ drifts up and fades, Giọt runs off the side edge (`SceneAction::RunOff`).
     Melt,
     Fade,
     DriftUp,
+    RunOff,
 }
 
 impl Style {
     fn is_exit(self) -> bool {
-        matches!(self, Style::Melt | Style::Fade | Style::DriftUp)
+        matches!(self, Style::Melt | Style::Fade | Style::DriftUp | Style::RunOff)
     }
 }
 
@@ -104,6 +105,8 @@ pub(super) struct Overlay {
     pub start_ms: u64,
     pub dur_ms: u64,
     pub held: Option<HeldProp>,
+    /// Where a staged action's projectile comes from or goes to (+1 right, -1 left; `fx`).
+    pub side: f32,
 }
 
 /// Everything `render` needs for one actor this frame (screen px).
@@ -298,7 +301,15 @@ impl Actor {
     }
 
     pub fn start_overlay(&mut self, action: SceneAction, now_ms: u64, dur_ms: u64, held: Option<HeldProp>) {
-        self.overlay = Some(Overlay { action, start_ms: now_ms, dur_ms, held });
+        self.overlay = Some(Overlay { action, start_ms: now_ms, dur_ms, held, side: 1.0 });
+    }
+
+    /// A staged action (`fx`) starting at `start_ms` (it may lie ahead: nothing shows before it) from `side`.
+    pub fn start_staged(&mut self, action: SceneAction, start_ms: u64, dur_ms: u64, held: Option<HeldProp>, side: f32) {
+        self.overlay = Some(Overlay { action, start_ms, dur_ms, held, side });
+        for &(p, delay) in super::fx::bursts(action) {
+            self.bursts.push((p, start_ms + delay));
+        }
     }
 
     pub fn burst(&mut self, p: Particle, now_ms: u64) {
@@ -471,7 +482,7 @@ impl Actor {
         let mut expr = d.expr.or(self.expr_default).unwrap_or(base_expr);
         let mut dissolve = self.dissolve;
         let mut props_out = d.props.clone();
-        if let Some(o) = self.overlay {
+        if let Some(o) = self.overlay.filter(|o| now >= o.start_ms) {
             let t = now.saturating_sub(o.start_ms) as f32 / 1000.0;
             if now >= o.start_ms.saturating_add(o.dur_ms) && o.action != SceneAction::Sit {
                 self.overlay = None;
@@ -480,7 +491,10 @@ impl Actor {
                     dissolve = MELT_DISSOLVE;
                 }
             } else {
-                apply_overlay(&mut d, &mut expr, &mut dissolve, &mut props_out, o.action, t, o.dur_ms as f32 / 1000.0, h);
+                let dur = o.dur_ms as f32 / 1000.0;
+                if !super::fx::apply(&mut d, &mut expr, &mut dissolve, &mut props_out, o.action, t, dur, o.side, h) {
+                    apply_overlay(&mut d, &mut expr, &mut dissolve, &mut props_out, o.action, t, dur, h);
+                }
                 if o.held.is_some() {
                     d.held = o.held;
                 }
@@ -558,7 +572,7 @@ impl Actor {
         if let Some(p) = frame.expr_params.particle {
             frame.particle = Some((p, anchors.head_top));
         }
-        frame.bursts = self.bursts.iter().map(|(p, at)| (*p, anchors.head_top, now.saturating_sub(*at) as f32 / 1000.0, (*at % 9973) as u32)).collect();
+        frame.bursts = self.bursts.iter().filter(|(_, at)| *at <= now).map(|(p, at)| (*p, anchors.head_top, now.saturating_sub(*at) as f32 / 1000.0, (*at % 9973) as u32)).collect();
         frame.name_tag = name_tag.and_then(|(_, th)| self.nick.clone().map(|n| (n, frame.feet.offset(0.0, -(th * 0.5 + NAME_TAG_LIFT * scale)))));
         let wanted = layer_rect(art, &frame, &anchors, name_tag);
         let snapped = self.fit.fit(wanted, env.dt);
@@ -707,13 +721,14 @@ fn motion_directive(m: &Motion, now_ms: u64, (w, h): (f32, f32)) -> (ActorDirect
     match m.style {
         Style::Slide => d.feet = lerp_point(m.from, m.to, ease_out_cubic(p)),
         Style::Float => d.feet = lerp_point(m.from, m.to, ease_in_out(p)),
-        Style::Walk | Style::Run => {
+        Style::Walk | Style::Run | Style::RunOff => {
             d.feet = lerp_point(m.from, m.to, p);
-            let stride_s = if m.style == Style::Run { 0.35 } else { 0.6 };
+            let running = m.style == Style::Run || m.style == Style::RunOff;
+            let stride_s = if running { 0.35 } else { 0.6 };
             let phase = (elapsed / stride_s).fract();
             d.pose = if p >= 1.0 {
                 Pose::Stand
-            } else if m.style == Style::Run {
+            } else if running {
                 Pose::Run { phase }
             } else {
                 Pose::Walk { phase }
@@ -849,6 +864,26 @@ fn apply_overlay(d: &mut ActorDirective, expr: &mut Expression, dissolve: &mut f
         | SceneAction::ShowPostcard
         | SceneAction::HidePostcard
         | SceneAction::Explore => {}
+        // Staged actions are `fx::apply`'s; the overlay never reaches here with one.
+        SceneAction::Bonk
+        | SceneAction::Soak
+        | SceneAction::Tickle
+        | SceneAction::PlaneHit
+        | SceneAction::ThrowPillow
+        | SceneAction::ThrowBalloon
+        | SceneAction::ThrowFeather
+        | SceneAction::ThrowPlane
+        | SceneAction::RunOff
+        | SceneAction::Dress
+        | SceneAction::Selfie
+        | SceneAction::Fertilize
+        | SceneAction::ShowSeed
+        | SceneAction::Shop
+        | SceneAction::OpenPack
+        | SceneAction::Carry
+        | SceneAction::PotShine
+        | SceneAction::Cheer
+        | SceneAction::ShowFruit => {}
     }
 }
 

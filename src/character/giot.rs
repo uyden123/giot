@@ -1038,6 +1038,9 @@ fn item_reach(kind: HeldProp) -> f32 {
         HeldProp::Camera | HeldProp::Bouquet | HeldProp::StrawCup => 11.0 * ITEM_SCALE,
         HeldProp::BubbleWand => 26.0 * ITEM_SCALE,
         HeldProp::KiteHandle | HeldProp::RedEnvelope => 9.0 * ITEM_SCALE,
+        HeldProp::FertilizerBag | HeldProp::Parcel => 12.5 * ITEM_SCALE,
+        HeldProp::ShoppingBag => 11.5 * ITEM_SCALE,
+        HeldProp::StickerPack => 10.0 * ITEM_SCALE,
     }
 }
 
@@ -1622,15 +1625,38 @@ impl Scene<'_> {
 
     fn item(&self, pm: &mut PixmapMut<'_>, rig: &Rig) {
         let Some((kind, place)) = rig.item else { return };
+        // A sack pours from its mouth only when tipped well over, further than a can.
+        let place = match (kind, place) {
+            (HeldProp::FertilizerBag, Place::Hand { at, angle }) if rig.pour => Place::Hand { at, angle: 2.0 * angle },
+            _ => place,
+        };
         let ts = self.tf.item(place, item_half_h(kind));
         draw_item(pm, ts, kind, self.t, self.pal, self.slosh);
         let spout = match kind {
             HeldProp::Cup => pt(CUP_HALF.0, -CUP_HALF.1),
             HeldProp::WateringCan => pt(31.0 * ITEM_SCALE, -15.0 * ITEM_SCALE),
+            HeldProp::FertilizerBag => pt(9.5 * ITEM_SCALE, -12.0 * ITEM_SCALE),
             _ => return,
         };
-        if rig.pour {
+        if rig.pour && kind == HeldProp::FertilizerBag {
+            self.pour_granules(pm, map(&ts, spout));
+        } else if rig.pour {
             self.pour(pm, map(&ts, spout));
+        }
+    }
+
+    /// Fertilizer granules trickling from the tilted sack's mouth at `from` (pixmap px), a few green flecks among them.
+    fn pour_granules(&self, pm: &mut PixmapMut<'_>, from: PointF) {
+        let k = self.tf.k;
+        for i in 0..6 {
+            let u = (1.8 * self.t + i as f32 / 6.0).fract();
+            let jitter = ((i * 37) % 7) as f32 / 7.0 - 0.5;
+            let (x, y) = (from.x + self.tf.flip * (1.0 + 4.0 * u + 3.0 * jitter) * k, from.y + (3.0 + 26.0 * u * u + 4.0 * u) * k);
+            let a = (1.0 - u) * clamp01(u / 0.1);
+            let color = if i % 3 == 2 { (120, 190, 90) } else { (150, 104, 62) };
+            if let Some(p) = shape::ellipse_at(x, y, 2.1 * k, 1.8 * k) {
+                fill(pm, &p, self.pal.rgb(color, a), Transform::identity());
+            }
         }
     }
 
@@ -1987,6 +2013,59 @@ fn draw_item(pm: &mut PixmapMut<'_>, ts: Transform, kind: HeldProp, t: f32, pal:
             }
             shade(pm, rounded_rect(&RectF::new(-8.4, -8.4, 8.4, -5.6), 1.2), (252, 252, 252), ink, 1.2);
         }
+        HeldProp::FertilizerBag => {
+            let (kraft, ink) = ((214, 170, 112), (128, 88, 46));
+            shade(pm, poly(&[(-10.0, -10.0), (10.0, -10.0), (12.0, 12.0), (-12.0, 12.0)]), kraft, ink, 1.5);
+            shade(pm, poly(&[(-10.0, -10.0), (10.0, -10.0), (8.5, -14.0), (-8.5, -14.0)]), (232, 196, 140), ink, 1.2);
+            fill_opt(pm, shape::ellipse_at(0.0, -13.0, 7.5, 1.6), pal.rgb((96, 62, 30), 1.0), ts);
+            shade(pm, rounded_rect(&RectF::new(-7.0, -4.0, 7.0, 7.0), 2.0), (250, 246, 226), (170, 140, 90), 1.0);
+            fill_opt(pm, shape::ellipse_at(-1.6, 1.6, 2.6, 4.0), pal.rgb((96, 180, 80), 1.0), ts.pre_rotate_at(-35.0, -1.6, 1.6));
+            fill_opt(pm, shape::ellipse_at(2.2, 0.6, 2.2, 3.4), pal.rgb((130, 205, 100), 1.0), ts.pre_rotate_at(30.0, 2.2, 0.6));
+            let mut seam = PathBuilder::new();
+            seam.move_to(-11.0, 9.0);
+            seam.line_to(11.0, 9.0);
+            stroke_pb(pm, seam, pal.rgb(ink, 0.5), 0.8, ts);
+        }
+        HeldProp::ShoppingBag => {
+            let (paper, ink) = ((255, 214, 226), (196, 110, 140));
+            let mut handle = PathBuilder::new();
+            handle.move_to(-5.0, -8.0);
+            handle.cubic_to(-5.0, -18.0, 5.0, -18.0, 5.0, -8.0);
+            stroke_pb(pm, handle, pal.rgb(ink, 1.0), 1.8, ts);
+            shade(pm, poly(&[(-10.0, -8.0), (10.0, -8.0), (11.0, 13.0), (-11.0, 13.0)]), paper, ink, 1.4);
+            fill_opt(pm, poly(&[(-10.0, -8.0), (10.0, -8.0), (10.2, -4.5), (-10.2, -4.5)]), pal.rgb((255, 236, 242), 1.0), ts);
+            shade(pm, shape::teardrop(0.0, 5.0, 3.6, 7.0, 0.3), (120, 196, 255), (50, 120, 200), 1.0);
+            fill_opt(pm, shape::ellipse_at(-1.2, 4.0, 0.9, 1.4), pal.white(0.8), ts);
+            fill_opt(pm, shape::sparkle(7.0, -1.0, 2.6), pal.rgb((255, 240, 170), 1.0), ts);
+        }
+        HeldProp::StickerPack => {
+            let (foil, ink) = ((170, 150, 255), (90, 70, 190));
+            let mut pack = PathBuilder::new();
+            pack.move_to(-9.0, -10.0);
+            for i in 0..6 {
+                let x = -9.0 + 3.0 * (i as f32 + 0.5);
+                pack.line_to(x, -12.5);
+                pack.line_to(x + 1.5, -10.0);
+            }
+            pack.line_to(9.0, 12.0);
+            pack.line_to(-9.0, 12.0);
+            pack.close();
+            shade(pm, pack.finish(), foil, ink, 1.3);
+            for (x0, w) in [(-6.0f32, 2.2f32), (2.0, 1.4)] {
+                fill_opt(pm, poly(&[(x0, -9.0), (x0 + w, -9.0), (x0 + w - 6.0, 11.0), (x0 - 6.0, 11.0)]), pal.white(0.35), ts);
+            }
+            shade(pm, shape::sparkle(0.0, 2.0, 6.0), (255, 220, 90), (200, 140, 20), 0.9);
+        }
+        HeldProp::Parcel => {
+            let (card, ink, ribbon) = ((222, 176, 120), (140, 96, 52), (236, 80, 110));
+            shade(pm, rounded_rect(&RectF::new(-12.0, -8.0, 12.0, 12.0), 1.6), card, ink, 1.5);
+            shade(pm, rounded_rect(&RectF::new(-13.0, -11.0, 13.0, -6.0), 1.2), (236, 192, 136), ink, 1.3);
+            fill_opt(pm, rounded_rect(&RectF::new(-2.0, -11.0, 2.0, 12.0), 0.5), pal.rgb(ribbon, 1.0), ts);
+            for side in [-1.0f32, 1.0] {
+                shade(pm, shape::ellipse_at(side * 4.5, -13.5, 4.0, 2.6), ribbon, (170, 40, 70), 1.0);
+            }
+            fill_opt(pm, shape::ellipse_at(0.0, -13.0, 1.8, 1.8), pal.rgb((200, 50, 80), 1.0), ts);
+        }
         HeldProp::BubbleWand => {
             let mut handle = PathBuilder::new();
             handle.move_to(0.0, 13.0);
@@ -2081,7 +2160,7 @@ mod tests {
         poses
     }
 
-    const NEW_HELD: [HeldProp; 10] = [
+    const NEW_HELD: [HeldProp; 14] = [
         HeldProp::Umbrella,
         HeldProp::Book,
         HeldProp::FishingRod,
@@ -2092,6 +2171,10 @@ mod tests {
         HeldProp::RedEnvelope,
         HeldProp::StrawCup,
         HeldProp::BubbleWand,
+        HeldProp::FertilizerBag,
+        HeldProp::ShoppingBag,
+        HeldProp::StickerPack,
+        HeldProp::Parcel,
     ];
 
     fn dp(pose: Pose, e: Expression, scale: f32) -> DrawParams<'static> {
@@ -2566,7 +2649,7 @@ mod tests {
 
     #[test]
     fn held_props_and_pouring_stay_inside_the_layer_box() {
-        let held = [None, Some(HeldProp::WateringCan), Some(HeldProp::Seed)]
+        let held = [None, Some(HeldProp::WateringCan), Some(HeldProp::Seed), Some(HeldProp::FertilizerBag), Some(HeldProp::ShoppingBag), Some(HeldProp::StickerPack), Some(HeldProp::Parcel)]
             .into_iter()
             .chain(PlantKind::ALL.iter().map(|k| Some(HeldProp::Fruit(*k))));
         let watering = (0..10).map(|i| Pose::Water { phase: i as f32 / 10.0 });
@@ -2716,9 +2799,12 @@ mod tests {
 
         fn props_and_alive_sheet() {
             use crate::alive::{AliveFrame as A, Fidget, FidgetPose, Jelly};
-            let mut g = Grid::new(8, 4, 1.0, false);
+            let mut g = Grid::new(8, 5, 1.0, false);
             for (i, held) in NEW_HELD.iter().enumerate() {
                 g.put(i as u32, &DrawParams { held: Some(*held), ..dp(Pose::Stand, Expression::Happy, 1.0) });
+            }
+            for (i, phase) in [0.2f32, 0.6].into_iter().enumerate() {
+                g.put(14 + i as u32, &DrawParams { held: Some(HeldProp::FertilizerBag), t: 0.3 + phase, ..dp(Pose::Water { phase }, Expression::Determined, 1.0) });
             }
             let alive: [(A, Option<HeldProp>); 14] = [
                 (A { shiny: true, ..A::NEUTRAL }, None),
@@ -2739,12 +2825,20 @@ mod tests {
             for (i, (alive, held)) in alive.iter().enumerate() {
                 let hat = [AccessoryKind::Cap];
                 let accessories: &[AccessoryKind] = if matches!(alive.fidget, Some(f) if f.kind == Fidget::AdjustAccessory) { &hat } else { &[] };
-                g.put(10 + i as u32, &DrawParams { alive: *alive, held: *held, accessories, ..dp(Pose::Stand, Expression::Happy, 1.0) });
+                g.put(16 + i as u32, &DrawParams { alive: *alive, held: *held, accessories, ..dp(Pose::Stand, Expression::Happy, 1.0) });
             }
             for (i, kind) in AccessoryKind::ALL.iter().skip(10).enumerate() {
-                g.put(24 + i as u32, &DrawParams { accessories: std::slice::from_ref(kind), ..dp(Pose::Stand, Expression::Happy, 1.0) });
+                g.put(30 + i as u32, &DrawParams { accessories: std::slice::from_ref(kind), ..dp(Pose::Stand, Expression::Happy, 1.0) });
             }
             g.save("giot_props_alive");
+            let mut big = Grid::new(4, 2, 2.0, false);
+            for (i, held) in [HeldProp::FertilizerBag, HeldProp::ShoppingBag, HeldProp::StickerPack, HeldProp::Parcel].into_iter().enumerate() {
+                big.put(i as u32, &DrawParams { held: Some(held), ..dp(Pose::Stand, Expression::Happy, 2.0) });
+            }
+            for (i, phase) in [0.1f32, 0.35, 0.6, 0.85].into_iter().enumerate() {
+                big.put(4 + i as u32, &DrawParams { held: Some(HeldProp::FertilizerBag), t: 0.25 * i as f32, ..dp(Pose::Water { phase }, Expression::Determined, 2.0) });
+            }
+            big.save("giot_held_0_4_1");
         }
 
         fn skins_sheet() {

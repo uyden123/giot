@@ -186,6 +186,14 @@ pub enum HeldProp {
     /// Magic trick props (`TrickKind::MagicTrick`).
     MagicWand,
     TopHat,
+    /// A sack of fertilizer; tilted in `Pose::Water` it pours granules over the pot (`SceneAction::Fertilize`).
+    FertilizerBag,
+    /// A paper shopping bag (`SceneAction::Shop`).
+    ShoppingBag,
+    /// A foil sticker pack, torn open by `SceneAction::OpenPack`.
+    StickerPack,
+    /// A parcel with a bow: new furniture for the house (`SceneAction::Carry`).
+    Parcel,
 }
 
 /// Body recolor for the visitor Giọt.

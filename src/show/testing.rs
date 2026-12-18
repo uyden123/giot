@@ -59,6 +59,28 @@ impl Show {
         self.giot.as_ref().filter(|g| !g.gone()).and_then(|g| g.frame.as_ref()).and_then(|f| f.hits.hand).map(|r| r.center())
     }
 
+    /// Props drawn with Giọt this frame (what a staged action throws at her or out of her hands).
+    pub(crate) fn test_props(&self) -> Vec<crate::render::props::Prop> {
+        self.giot.as_ref().filter(|g| !g.gone()).and_then(|g| g.frame.as_ref()).map(|f| f.props.iter().map(|p| p.prop).collect()).unwrap_or_default()
+    }
+
+    /// What Giọt holds this frame, her feet and her dissolve.
+    pub(crate) fn test_look(&self) -> Option<(Option<crate::character::HeldProp>, PointF, f32)> {
+        self.giot.as_ref().filter(|g| !g.gone()).and_then(|g| g.frame.as_ref()).map(|f| (f.held, f.feet, f.dissolve))
+    }
+
+    /// The scene action playing on Giọt (started or about to).
+    pub(crate) fn test_overlay(&self) -> Option<crate::scene::SceneAction> {
+        self.giot.as_ref().filter(|g| !g.gone()).and_then(|g| g.overlay.map(|o| o.action)).or_else(|| {
+            self.giot.as_ref().filter(|g| matches!(&g.driver, super::actor::Driver::Motion(m) if m.style == super::actor::Style::RunOff)).map(|_| crate::scene::SceneAction::RunOff)
+        })
+    }
+
+    /// The watering spot beside the pot, while it is up.
+    pub(crate) fn test_pot_stand(&self) -> Option<PointF> {
+        self.garden_spot().map(|s| s.stand)
+    }
+
     /// Pose Giọt was drawn in this frame.
     pub(crate) fn test_pose(&self) -> Option<crate::character::Pose> {
         self.giot.as_ref().and_then(|g| g.frame.as_ref()).map(|f| f.pose)

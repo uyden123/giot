@@ -94,6 +94,10 @@ pub(crate) struct LineExtra {
 pub(crate) struct Remark {
     pub ctx: Ctx,
     pub extra: LineExtra,
+    /// What it is about (a skin, a fertilizer, a sticker pack, a seed ...): picks the show's animation (`show::remark`).
+    pub item: Option<crate::economy::ItemRef>,
+    /// A literal line instead of one drawn for `ctx` (a seed chosen, a new pot: no ctx of their own).
+    pub say: Option<String>,
 }
 
 /// A Pomodoro round just ended: the break prompt waits for the stage to be free.
@@ -1250,7 +1254,7 @@ impl World {
     }
 
     /// Lines queued outside a show (a purchase in the panel, a found update) get a short appearance of their own.
-    fn flush_remarks(&mut self) {
+    pub(crate) fn flush_remarks(&mut self) {
         if !self.core.remarks.is_empty() && self.show.is_none() && self.pending.is_none() && !self.core.is_trip_day(self.last_now.date) {
             self.pending = Some(ShowRequest::Remark);
         }

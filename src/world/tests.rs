@@ -1642,7 +1642,8 @@ fn the_shared_tree_ripens_pays_everyone_and_sows_the_next_season() {
     assert!(h.world.memory().wallet.dew > dew, "paid for the harvest");
     let t = c.tree.clone().expect("tree");
     assert_eq!((t.stage(), t.seasons()), (crate::garden::GardenStage::Seed, 1));
-    assert!(h.world.core.cowork.queue.iter().any(|s| matches!(s, crate::coworker::SocialShow::News(l) if l.contains("chín"))));
+    let ripe = |s: &crate::coworker::SocialShow| matches!(s, crate::coworker::SocialShow::Tree { text, fruit: Some(crate::garden::PlantKind::Orange) } if text.contains("chín"));
+    assert!(h.world.core.cowork.queue.iter().any(ripe), "Giọt shows the fruit put in the basket");
     assert!(crate::achievement::earned(h.world.memory(), &cfg.schedule).contains(&crate::achievement::Achievement::SharedHarvest));
     h.world.on_menu(MenuCmd::Drink, h.now(), h.mono());
     assert_eq!(h.world.memory().coworker.tree_harvests, 1, "one season pays once");
@@ -1893,4 +1894,231 @@ fn a_coworker_show_waits_only_in_the_minute_before_a_reminder() {
     h.world.core.memory.scheduler.next_remind = Some(h.now().add_seconds(180));
     h.world.social_ready(Some(&input(&h)));
     assert_eq!(h.world.pending, Some(ShowRequest::Social(teased)));
+}
+
+fn props_now(w: &World) -> Vec<crate::render::props::Prop> {
+    w.show.as_ref().map(|s| s.test_props()).unwrap_or_default()
+}
+
+fn has_prop(w: &World, f: impl Fn(&crate::render::props::Prop) -> bool) -> bool {
+    props_now(w).iter().any(f)
+}
+
+fn bubble_has(w: &World, text: &str) -> bool {
+    w.show.as_ref().and_then(|s| s.test_bubble()).is_some_and(|(t, _)| t.contains(text))
+}
+
+/// A room with Minh in it and a free stage at 10:20 on Monday.
+fn room_with_minh() -> (Harness, Config) {
+    let cfg = lan_config();
+    let mut h = Harness::new(cfg.clone(), settled_memory(MONDAY), at(MONDAY, 10, 20), 5);
+    h.clock_jump();
+    lan_tick(&mut h, &neighbor_inbox("Minh", &cfg, Vec::new()));
+    assert!(h.until(120, |w| w.show.is_none() && w.pending.is_none()), "the stage is free");
+    h.world.core.memory.scheduler.next_remind = Some(h.now().add_seconds(3 * 3600));
+    (h, cfg)
+}
+
+fn teased_by_minh(h: &mut Harness, cfg: &Config, kind: crate::coworker::TeaseKind) {
+    use crate::coworker::{SocialBody, SocialMsg};
+    h.wait(5_000);
+    let tease = crate::coworker::encode_social(&cfg.lan.room, &SocialMsg { from: "Minh".into(), to: "Lan".into(), body: SocialBody::Tease(kind) });
+    let fx = h.world.on_lan(&neighbor_inbox("Minh", cfg, vec![tease]), h.now(), h.mono());
+    h.effects.extend(fx);
+}
+
+#[test]
+fn a_pillow_from_a_coworker_flies_in_and_bonks_giot_before_she_says_who_threw_it() {
+    use crate::render::props::Prop;
+    let (mut h, cfg) = room_with_minh();
+    teased_by_minh(&mut h, &cfg, crate::coworker::TeaseKind::Pillow);
+    assert!(h.until(20, |w| has_prop(w, |p| matches!(p, Prop::Pillow { .. }))), "a pillow is on its way");
+    assert!(!bubble_has(&h.world, "Minh"), "the line waits for the hit");
+    assert!(h.until(10, |w| bubble_has(w, "Minh")));
+    assert!(matches!(h.show().and_then(|s| s.test_pose()), Some(crate::character::Pose::Dizzy { .. }) | Some(crate::character::Pose::Stand)), "dizzy after the bonk");
+    let (_, buttons) = h.show().and_then(|s| s.test_bubble()).expect("bubble");
+    assert_eq!(buttons, vec!["Trêu lại!".to_string(), "Hừ, kệ".to_string()]);
+}
+
+#[test]
+fn a_splash_tease_bursts_a_water_balloon_on_giot_and_rains_on_her() {
+    use crate::render::props::Prop;
+    let (mut h, cfg) = room_with_minh();
+    teased_by_minh(&mut h, &cfg, crate::coworker::TeaseKind::Splash);
+    assert!(h.until(20, |w| has_prop(w, |p| matches!(p, Prop::WaterBalloon { .. }))));
+    assert!(h.until(3, |w| has_prop(w, |p| matches!(p, Prop::Splash { .. })) && has_prop(w, |p| matches!(p, Prop::Rain { .. }))));
+}
+
+#[test]
+fn a_tease_sent_throws_the_pillow_toward_the_screen_edge() {
+    use crate::coworker::{CoworkerAct, TeaseKind};
+    use crate::render::props::Prop;
+    let (mut h, _) = room_with_minh();
+    h.world.coworker(CoworkerAct::Tease { to: "Minh".into(), kind: TeaseKind::Pillow }, h.now(), h.mono());
+    assert!(h.until(20, |w| bubble_has(w, "ném gối sang chỗ Minh") && has_prop(w, |p| matches!(p, Prop::Pillow { .. }))));
+    assert!(matches!(h.show().and_then(|s| s.test_pose()), Some(crate::character::Pose::Toss { .. })), "winding up the throw");
+}
+
+#[test]
+fn going_over_to_a_coworker_giot_runs_off_the_side_of_the_screen() {
+    use crate::coworker::CoworkerAct;
+    let (mut h, _) = room_with_minh();
+    h.world.coworker(CoworkerAct::Visit { to: "Minh".into() }, h.now(), h.mono());
+    assert!(h.until(20, |w| bubble_has(w, "sang chỗ Minh")));
+    assert!(h.until(20, |w| matches!(w.show.as_ref().and_then(|s| s.test_pose()), Some(crate::character::Pose::Run { .. }))), "she runs");
+    let work = monitor().work;
+    let mut out_past_the_edge = false;
+    for _ in 0..200 {
+        match h.show().and_then(|s| s.test_look()) {
+            Some((_, feet, _)) => out_past_the_edge |= feet.x < work.left || feet.x > work.right,
+            None => break,
+        }
+        h.frame();
+    }
+    assert!(out_past_the_edge, "she runs out past the edge");
+    assert!(h.until(10, |w| w.show.is_none()), "and the show ends with her gone");
+}
+
+#[test]
+fn putting_on_an_accessory_hides_giot_in_a_dressing_cloud_and_shows_the_new_look() {
+    use crate::render::props::Prop;
+    let mut h = Harness::new(Config::default(), settled_memory(MONDAY), at(MONDAY, 10, 0), 5);
+    h.clock_jump();
+    assert!(h.until(120, |w| w.show.is_none() && w.pending.is_none()));
+    h.world.core.memory.scheduler.next_remind = Some(h.now().add_seconds(3 * 3600));
+    let hat = crate::character::accessory::AccessoryKind::Cap;
+    h.world.core.memory.unlock_accessory(hat);
+    h.world.apply_panel_action(PanelAction::Equip(ItemRef::Accessory(hat)), MONDAY);
+    h.world.flush_remarks();
+    assert!(h.until(20, |w| has_prop(w, |p| matches!(p, Prop::DressCloud { .. }))), "the cloud");
+    assert!(h.until(3, |w| w.show.as_ref().and_then(|s| s.test_look()).is_some_and(|(_, _, dissolve)| dissolve > 0.9)), "Giọt hidden inside it");
+    assert!(h.until(5, |w| w.show.as_ref().and_then(|s| s.test_look()).is_some_and(|(_, _, dissolve)| dissolve == 0.0) && !has_prop(w, |p| matches!(p, Prop::DressCloud { .. }))), "and out again");
+}
+
+#[test]
+fn fertilizing_walks_giot_to_the_pot_and_pours_the_sack_over_it() {
+    let mut h = Harness::new(Config::default(), settled_memory(MONDAY), at(MONDAY, 10, 0), 5);
+    h.clock_jump();
+    assert!(h.until(120, |w| w.show.is_none() && w.pending.is_none()));
+    h.world.core.memory.scheduler.next_remind = Some(h.now().add_seconds(3 * 3600));
+    let sack = ItemRef::Fertilizer(crate::garden::FertilizerKind::Basic);
+    economy::grant(&mut h.world.core.memory, sack);
+    h.world.apply_panel_action(PanelAction::Use(sack), MONDAY);
+    h.world.flush_remarks();
+    let pouring = |w: &World| w.show.as_ref().and_then(|s| s.test_look()).is_some_and(|(held, _, _)| held == Some(crate::character::HeldProp::FertilizerBag));
+    assert!(h.until(20, pouring), "the sack in hand");
+    let show = h.show().expect("show");
+    assert!(show.test_pot() && matches!(show.test_pose(), Some(crate::character::Pose::Water { .. })));
+    let (stand, feet) = (show.test_pot_stand().expect("pot"), show.test_look().expect("giot").1);
+    assert!(feet.dist(stand) < 4.0, "at the pot: {feet:?} vs {stand:?}");
+}
+
+#[test]
+fn a_seed_and_a_new_pot_each_get_a_line_and_their_own_moment() {
+    let mut h = Harness::new(Config::default(), settled_memory(MONDAY), at(MONDAY, 10, 0), 5);
+    h.clock_jump();
+    assert!(h.until(120, |w| w.show.is_none() && w.pending.is_none()));
+    h.world.core.memory.scheduler.next_remind = Some(h.now().add_seconds(3 * 3600));
+    let seed = ItemRef::Seed(crate::garden::PlantKind::Sunflower);
+    economy::grant(&mut h.world.core.memory, seed);
+    h.world.apply_panel_action(PanelAction::Use(seed), MONDAY);
+    h.world.flush_remarks();
+    assert!(h.until(20, |w| bubble_has(w, "hạt Hướng dương") || bubble_has(w, "hạt")), "says which seed comes next");
+    assert_eq!(h.show().and_then(|s| s.test_look()).and_then(|l| l.0), Some(crate::character::HeldProp::Seed));
+    assert!(h.until(60, |w| w.show.is_none()));
+    let pot = h.world.core.catalogs.shop.entries.iter().find_map(|e| matches!(e.item, ItemRef::Pot(_)).then_some(e.item)).expect("a pot in the shop");
+    economy::grant(&mut h.world.core.memory, pot);
+    h.world.apply_panel_action(PanelAction::Equip(pot), MONDAY);
+    h.world.flush_remarks();
+    assert!(h.until(20, |w| bubble_has(w, "Chậu mới") && w.show.as_ref().is_some_and(|s| s.test_pot())), "the new pot shown");
+}
+
+/// Draws every layer of this frame (but the panel) into `canvas` at `region`'s offset, scaled by `k`, with its cell origin at `cell`.
+fn paint_frame(h: &mut Harness, out: &FrameOutput, canvas: &mut tiny_skia::Pixmap, region: RectF, cell: (f32, f32), k: f32) {
+    for spec in out.layers.iter().filter(|l| l.visible && l.id != LayerId::Panel) {
+        let r = spec.rect;
+        let r = RectF::new(r.left as f32, r.top as f32, r.right as f32, r.bottom as f32);
+        let Some(mut pm) = tiny_skia::Pixmap::new(r.width().max(1.0) as u32, r.height().max(1.0) as u32) else { continue };
+        h.world.render(spec.id, &mut pm.as_mut(), &mut h.fonts);
+        let ts = tiny_skia::Transform::from_row(k, 0.0, 0.0, k, cell.0 + (r.left - region.left) * k, cell.1 + (r.top - region.top) * k);
+        canvas.draw_pixmap(0, 0, pm.as_ref(), &tiny_skia::PixmapPaint { quality: tiny_skia::FilterQuality::Bilinear, ..Default::default() }, ts, None);
+    }
+}
+
+/// Runs the show `start` asks for and saves `cells` frames `every_ms` apart, side by side in rows of four, as `GIOT_SHEET_DIR/<name>.png`.
+fn filmstrip(name: &str, cfg: Config, start: impl FnOnce(&mut Harness), cells: u32, every_ms: u64) {
+    let mut h = Harness::new(cfg.clone(), settled_memory(MONDAY), at(MONDAY, 10, 20), 5);
+    h.clock_jump();
+    if cfg.lan.enabled {
+        lan_tick(&mut h, &neighbor_inbox("Minh", &cfg, Vec::new()));
+    }
+    assert!(h.until(120, |w| w.show.is_none() && w.pending.is_none()));
+    h.world.core.memory.scheduler.next_remind = Some(h.now().add_seconds(3 * 3600));
+    start(&mut h);
+    h.world.flush_remarks();
+    assert!(h.until(20, |w| w.show.as_ref().is_some_and(|s| s.test_giot_on_stage())), "{name}: Giọt comes out");
+    assert!(h.until(30, |w| w.show.as_ref().is_some_and(|s| s.test_overlay().is_some())), "{name}: the action starts");
+    let feet = h.show().and_then(|s| s.test_look()).map_or(PointF::new(960.0, 1040.0), |l| l.1);
+    let region = RectF::new(feet.x - 520.0, 1040.0 - 440.0, feet.x + 520.0, 1050.0);
+    let k = 0.75;
+    let (cw, ch) = (region.width() * k, region.height() * k);
+    let cols = 3;
+    let rows = cells.div_ceil(cols);
+    let mut canvas = tiny_skia::Pixmap::new((cw * cols as f32) as u32, (ch * rows as f32) as u32).expect("canvas");
+    canvas.fill(tiny_skia::Color::from_rgba8(236, 240, 244, 255));
+    for i in 0..cells {
+        let cell = ((i % cols) as f32 * cw, (i / cols) as f32 * ch);
+        let mut out = h.frame();
+        for _ in 1..(every_ms / FRAME_MS).max(1) {
+            out = h.frame();
+        }
+        paint_frame(&mut h, &out, &mut canvas, region, cell, k);
+        if let Some(frame) = crate::render::rounded_rect(&RectF::from_xywh(cell.0, cell.1, cw, ch), 0.0) {
+            crate::render::stroke(&mut canvas.as_mut(), &frame, crate::render::rgba(200, 120, 120, 160), 1.0, tiny_skia::Transform::identity());
+        }
+    }
+    if let Ok(Some(path)) = crate::render::save_png_sheet(&canvas, name) {
+        println!("{}", path.display());
+    }
+}
+
+#[test]
+#[ignore]
+fn staged_filmstrips() {
+    use crate::coworker::{CoworkerAct, TeaseKind};
+    let lan = lan_config();
+    for kind in TeaseKind::ALL {
+        let name = format!("fx_teased_{kind:?}").to_lowercase();
+        filmstrip(&name, lan.clone(), |h| teased_by_minh(h, &lan, kind), 12, 250);
+        let name = format!("fx_sent_{kind:?}").to_lowercase();
+        filmstrip(&name, lan.clone(), |h| { h.world.coworker(CoworkerAct::Tease { to: "Minh".into(), kind }, h.now(), h.mono()); }, 8, 200);
+    }
+    filmstrip("fx_visit_out", lan.clone(), |h| { h.world.coworker(CoworkerAct::Visit { to: "Minh".into() }, h.now(), h.mono()); }, 15, 600);
+    let hat = crate::character::accessory::AccessoryKind::Cap;
+    filmstrip("fx_dress", Config::default(), |h| {
+        h.world.core.memory.unlock_accessory(hat);
+        h.world.apply_panel_action(PanelAction::Equip(ItemRef::Accessory(hat)), MONDAY);
+    }, 12, 220);
+    filmstrip("fx_fertilize", Config::default(), |h| {
+        let sack = ItemRef::Fertilizer(crate::garden::FertilizerKind::Basic);
+        economy::grant(&mut h.world.core.memory, sack);
+        h.world.apply_panel_action(PanelAction::Use(sack), MONDAY);
+    }, 12, 300);
+    filmstrip("fx_pack", Config::default(), |h| {
+        let pack = ItemRef::StickerPack(crate::stickers::StickerSet::ALL[0]);
+        economy::grant(&mut h.world.core.memory, pack);
+        h.world.apply_panel_action(PanelAction::Use(pack), MONDAY);
+    }, 12, 200);
+    filmstrip("fx_shop", Config::default(), |h| {
+        let item = h.world.core.catalogs.shop.entries.iter().find(|e| e.stock == crate::shop::Stock::Basic && e.unlock.is_none()).expect("a basic entry").item;
+        h.world.core.memory.wallet.dew = 5_000;
+        h.world.apply_panel_action(PanelAction::Buy(item), MONDAY);
+    }, 8, 250);
+    filmstrip("fx_selfie", Config::default(), |h| {
+        let m = &mut h.world.core.memory;
+        m.unlock_accessory(hat);
+        let owned = m.accessories.clone();
+        m.wardrobe.wear(hat, &owned);
+        h.world.apply_panel_action(PanelAction::SaveOutfit, MONDAY);
+    }, 8, 220);
 }

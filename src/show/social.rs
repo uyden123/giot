@@ -17,12 +17,28 @@ pub(super) fn say(text: &str, action: SceneAction, expr: Option<Expression>) -> 
     Beat { text: BeatText::Bubbles(split_bubbles(text, BUBBLE_MAX_CHARS)), action, expr, ..Beat::line(CharacterId::Giot, Ctx::Summon) }
 }
 
-fn reaction(kind: TeaseKind) -> (SceneAction, Expression) {
+/// A silent step that plays `action` and moves on after `hold_ms` while the action keeps going.
+pub(super) fn act(action: SceneAction, hold_ms: u32) -> Beat {
+    Beat { text: BeatText::Silent, action, hold_ms: Some(hold_ms), ..Beat::line(CharacterId::Giot, Ctx::Summon) }
+}
+
+/// What a tease does to Giọt (the line comes once it has landed, `hold` ms in) and the face she says it with.
+fn landing(kind: TeaseKind) -> (SceneAction, u32, Option<Expression>) {
     match kind {
-        TeaseKind::Pillow => (SceneAction::Tremble, Expression::Startled),
-        TeaseKind::Splash => (SceneAction::Rain, Expression::Panicked),
-        TeaseKind::Tickle => (SceneAction::Giggle, Expression::Laughing),
-        TeaseKind::Plane => (SceneAction::LookAround, Expression::Curious),
+        TeaseKind::Pillow => (SceneAction::Bonk, 750, Some(Expression::Dizzy)),
+        TeaseKind::Splash => (SceneAction::Soak, 800, None),
+        TeaseKind::Tickle => (SceneAction::Tickle, 700, Some(Expression::Laughing)),
+        TeaseKind::Plane => (SceneAction::PlaneHit, 1_200, Some(Expression::Curious)),
+    }
+}
+
+/// Giọt's own throw of `kind` toward the coworker.
+pub(super) fn throw(kind: TeaseKind) -> SceneAction {
+    match kind {
+        TeaseKind::Pillow => SceneAction::ThrowPillow,
+        TeaseKind::Splash => SceneAction::ThrowBalloon,
+        TeaseKind::Tickle => SceneAction::ThrowFeather,
+        TeaseKind::Plane => SceneAction::ThrowPlane,
     }
 }
 
@@ -31,24 +47,28 @@ impl Show {
         let today = self.now.date;
         let beats = match &event {
             SocialShow::Teased { from, kind, also } => {
-                let (action, expr) = reaction(*kind);
+                let (action, hold, expr) = landing(*kind);
                 let mut text = kind.received_vi(from);
                 match also.len() {
                     0 => {}
                     1 => text.push_str(&format!(" Rồi {} cũng nhào vô!", also[0])),
                     n => text.push_str(&format!(" Rồi {} và {} người nữa cũng nhào vô!", also[0], n - 1)),
                 }
-                let mut b = say(&text, action, Some(expr));
+                let mut b = say(&text, SceneAction::None, expr);
                 b.choices = vec![("Trêu lại!".to_string(), Some(ChoiceEffect::TeaseBack)), ("Hừ, kệ".to_string(), None)];
-                vec![b]
+                vec![act(action, hold), b]
             }
             SocialShow::TeaseSent { to, kind, auto } => {
                 let text = if *auto { kind.auto_vi(to) } else { kind.sent_vi(to) };
-                vec![say(&text, SceneAction::Giggle, Some(Expression::Smug))]
+                vec![say(&text, throw(*kind), Some(Expression::Smug))]
             }
-            SocialShow::VisitOut { to } => vec![say(&format!("Giọt sang chỗ {to} chơi xíu nha, lát về kể cho nghe!"), SceneAction::Wave, Some(Expression::Happy))],
+            SocialShow::VisitOut { to } => {
+                let wave = say(&format!("Giọt sang chỗ {to} chơi xíu nha, lát về kể cho nghe!"), SceneAction::Wave, Some(Expression::Happy));
+                vec![wave, act(SceneAction::RunOff, 0)]
+            }
             SocialShow::VisitHome { from } => {
-                vec![say(&format!("Giọt về rồi nè! Bên chỗ {from} vui lắm, còn được mời uống nước nữa."), SceneAction::Jump, Some(Expression::Elated))]
+                let back = say(&format!("Giọt về rồi nè! Bên chỗ {from} vui lắm, còn được mời uống nước nữa."), SceneAction::Jump, Some(Expression::Elated));
+                vec![act(SceneAction::Pant, 700), back]
             }
             SocialShow::VisitIn { from } => {
                 let neighbor = core.neighbors.find(from).cloned();
@@ -65,11 +85,13 @@ impl Show {
                 return;
             }
             SocialShow::TreeInvite { from, tree } => {
-                let mut b = say(&format!("{from} rủ Giọt trồng cây {} chung nè! Mỗi ly nước của ai cũng là một lần tưới.", tree.plant_now().name_vi()), SceneAction::Jump, Some(Expression::Curious));
+                let mut b = say(&format!("{from} rủ Giọt trồng cây {} chung nè! Mỗi ly nước của ai cũng là một lần tưới.", tree.plant_now().name_vi()), SceneAction::ShowSeed, Some(Expression::Curious));
                 b.choices = vec![("Trồng chung!".to_string(), Some(ChoiceEffect::TreeJoin)), ("Để sau".to_string(), None)];
                 vec![b]
             }
             SocialShow::News(text) => vec![say(text, SceneAction::None, Some(Expression::Happy))],
+            SocialShow::Tree { text, fruit: None } => vec![say(text, SceneAction::Cheer, Some(Expression::Happy))],
+            SocialShow::Tree { text, fruit: Some(_) } => vec![say(text, SceneAction::ShowFruit, Some(Expression::Elated))],
         };
         self.social = Some(event);
         self.push_script(Cursor::beats(beats), Completion::None, Role::Other);
@@ -80,8 +102,12 @@ impl Show {
     pub(super) fn social_choice(&mut self, effect: &ChoiceEffect, cursor: &mut Cursor, core: &mut Core) {
         match (effect, self.social.clone()) {
             (ChoiceEffect::TeaseBack, Some(SocialShow::Teased { from, kind, .. })) if !self.replay => {
-                let line = if core.tease(&from, kind, self.now_ms) { kind.sent_vi(&from) } else { format!("Thôi để lát nữa trả đũa {from} sau!") };
-                cursor.insert_next(vec![say(&line, SceneAction::Giggle, Some(Expression::Smug))]);
+                let beat = if core.tease(&from, kind, self.now_ms) {
+                    say(&kind.sent_vi(&from), throw(kind), Some(Expression::Smug))
+                } else {
+                    say(&format!("Thôi để lát nữa trả đũa {from} sau!"), SceneAction::Giggle, Some(Expression::Smug))
+                };
+                cursor.insert_next(vec![beat]);
             }
             (ChoiceEffect::TreeJoin, Some(SocialShow::TreeInvite { from, tree })) if !self.replay => {
                 let plant = tree.plant_now().name_vi();

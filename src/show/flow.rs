@@ -512,6 +512,98 @@ impl Show {
             | SceneAction::Blush
             | SceneAction::Sparkle
             | SceneAction::Clap => self.overlay(who, action, now, dur, None),
+            SceneAction::Bonk
+            | SceneAction::Soak
+            | SceneAction::Tickle
+            | SceneAction::PlaneHit
+            | SceneAction::ThrowPillow
+            | SceneAction::ThrowBalloon
+            | SceneAction::ThrowFeather
+            | SceneAction::ThrowPlane
+            | SceneAction::RunOff
+            | SceneAction::Dress
+            | SceneAction::Selfie
+            | SceneAction::Fertilize
+            | SceneAction::ShowSeed
+            | SceneAction::Shop
+            | SceneAction::OpenPack
+            | SceneAction::Carry
+            | SceneAction::PotShine
+            | SceneAction::Cheer
+            | SceneAction::ShowFruit => self.start_staged(action, who, core),
+        }
+    }
+
+    /// A staged action (`fx`): projectiles come from (and throws go to) the side of the work area with more room; fertilizing
+    /// walks to the pot first; running off leaves through the nearest side edge.
+    pub(super) fn start_staged(&mut self, action: SceneAction, who: Who, core: &mut Core) {
+        let now = self.now_ms;
+        let dur = fx::duration_ms(action);
+        let work = self.monitor.work;
+        let subject_is_giot = who == Who::Actor(CharacterId::Giot);
+        let subject_feet = match who {
+            Who::Actor(CharacterId::Giot) => self.giot.as_ref().filter(|g| !g.gone()).map(|g| g.dir.feet),
+            Who::Actor(id) => self.other.as_ref().filter(|o| o.id == id && !o.gone()).map(|o| o.dir.feet),
+            Who::Card | Who::House => None,
+        };
+        let Some(feet) = subject_feet else { return };
+        let mut side = if feet.x > work.center().x { -1.0 } else { 1.0 };
+        let (mut start, mut length, mut held) = (now, dur, None);
+        match action {
+            SceneAction::RunOff => {
+                if !subject_is_giot {
+                    self.exit_other();
+                    return;
+                }
+                let half = self.giot.as_ref().map_or(60.0 * self.scale, |g| g.frame.as_ref().map_or(60.0 * self.scale, |f| f.rect.width() * 0.5));
+                let edge_x = if feet.x < work.center().x { work.left - half } else { work.right + half };
+                if let Some(g) = self.giot.as_mut().filter(|g| !g.gone()) {
+                    let from = if g.upright() { g.dir.feet } else { PointF::new(g.dir.feet.x, work.bottom) };
+                    g.react(Reaction::Grabbed);
+                    g.overlay = None;
+                    g.queued = None;
+                    g.driver = Driver::Motion(Motion { from, to: PointF::new(edge_x, work.bottom), start_ms: now, dur_ms: dur, style: Style::RunOff });
+                    for &(p, delay) in fx::bursts(action) {
+                        g.burst(p, now + delay);
+                    }
+                }
+                return;
+            }
+            SceneAction::Fertilize => {
+                self.show_pot(core);
+                if let Some(spot) = self.garden_spot() {
+                    side = if spot.pot.center().x < spot.stand.x { -1.0 } else { 1.0 };
+                    if subject_is_giot && feet.dist(spot.stand) > 8.0 * self.scale {
+                        self.giot_walk(spot.stand, fx::FERTILIZE_WALK_MS, Style::Walk);
+                    }
+                    start = now + fx::FERTILIZE_WALK_MS;
+                    length = dur - fx::FERTILIZE_WALK_MS;
+                    if let Some(pot) = self.pot.as_mut() {
+                        pot.sparkle_at = Some(start + 1_200);
+                    }
+                }
+            }
+            SceneAction::Carry | SceneAction::PotShine => {
+                self.show_pot(core);
+                if let Some(pot) = self.pot.as_mut() {
+                    pot.sparkle_at = Some(now + 300);
+                }
+            }
+            SceneAction::ShowFruit => {
+                held = match &self.social {
+                    Some(crate::coworker::SocialShow::Tree { fruit: Some(plant), .. }) => Some(crate::character::HeldProp::Fruit(*plant)),
+                    _ => Some(crate::character::HeldProp::Fruit(core.memory.garden.plant)),
+                };
+            }
+            _ => {}
+        }
+        let target = match who {
+            Who::Actor(CharacterId::Giot) => self.giot.as_mut(),
+            Who::Actor(id) => self.other.as_mut().filter(|o| o.id == id),
+            Who::Card | Who::House => None,
+        };
+        if let Some(a) = target {
+            a.start_staged(action, start, length, held, side);
         }
     }
 
@@ -862,6 +954,11 @@ impl Show {
             self.say(core, CharacterId::Giot, ctx, BubbleStyle::Speech);
             if matches!(ctx, Ctx::AchievementNew | Ctx::EggFound | Ctx::GoldenFruit) {
                 core.sound(crate::frame::SoundId::Ding);
+            }
+            // A new achievement or a found egg is cheered, arms up with confetti, when she stands free.
+            let free = self.giot.as_ref().is_some_and(|g| g.upright() && g.overlay.is_none());
+            if free && matches!(ctx, Ctx::AchievementNew | Ctx::EggFound) {
+                self.start_staged(SceneAction::Cheer, Who::Actor(CharacterId::Giot), core);
             }
         }
         self.transient.as_ref().is_none_or(|t| t.read_over(now)) || now.saturating_sub(t0) > REACT_WAIT_MAX_MS

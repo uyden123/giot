@@ -57,8 +57,24 @@ impl Core {
     }
 
     pub fn remark_with(&mut self, ctx: Ctx, extra: LineExtra) {
-        if self.demo.is_none() && self.remarks.len() < REMARKS_MAX && !self.remarks.iter().any(|r| r.ctx == ctx) {
-            self.remarks.push_back(Remark { ctx, extra });
+        self.queue_remark(Remark { ctx, extra, item: None, say: None });
+    }
+
+    /// A remark about `item`: the same line, with the item's own animation.
+    pub fn remark_about(&mut self, ctx: Ctx, item: crate::economy::ItemRef, number: Option<u32>) {
+        self.queue_remark(Remark { ctx, extra: LineExtra { number, ..LineExtra::default() }, item: Some(item), say: None });
+    }
+
+    /// A literal remark about `item` (`Ctx::Summon` stands in for the ctx).
+    pub fn remark_say(&mut self, text: String, item: crate::economy::ItemRef) {
+        self.queue_remark(Remark { ctx: Ctx::Summon, extra: LineExtra::default(), item: Some(item), say: Some(text) });
+    }
+
+    /// One remark per ctx (one per text for literal ones) waits at a time.
+    fn queue_remark(&mut self, remark: Remark) {
+        let dup = self.remarks.iter().any(|r| r.ctx == remark.ctx && r.say == remark.say);
+        if self.demo.is_none() && self.remarks.len() < REMARKS_MAX && !dup {
+            self.remarks.push_back(remark);
         }
     }
 

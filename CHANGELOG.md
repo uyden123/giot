@@ -2,6 +2,15 @@
 
 All notable changes to Giọt are recorded here. Versions are bare semver (`0.1.0`, never `v0.1.0`); a version is minted only when a build is released.
 
+## [Unreleased]
+
+### Added
+- A coworker's tease now plays out on your screen before the line: a pillow flies in and bonks Giọt (she sees stars and gets dizzy), a water balloon bursts on her head and soaks her, a feather tickles her until she giggles, a paper plane glides in and taps her head. Teasing someone (or teasing back) shows Giọt winding up and throwing the pillow, balloon, feather or plane off the screen.
+- Going over to a coworker's: Giọt waves and runs off the side of the screen instead of just disappearing. Coming home she arrives out of breath.
+- The shared tree: a new stage gets a cheer, and a ripe harvest shows the fruit she picked.
+- Notebook actions are acted out: wearing an accessory or a skin hides Giọt in a sparkly dressing cloud and she spins out in the new look; fertilizer has her walk to the pot and pour the sack; a sticker pack is torn open and the stickers fly out; a purchase comes in a shopping bag; a saved outfit gets a selfie with a flash; a new pot shines; a placed decoration comes as a parcel; a seed is held up with a line about when it will be planted.
+- Finished quests, a giant stage, a new achievement or a found egg get a cheer (or a clap) while Giọt is already on screen, and a Pomodoro stop a stretch.
+
 ## [0.4.0] - 2026-12-18
 
 ### Changed

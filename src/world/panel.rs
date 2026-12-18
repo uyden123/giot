@@ -155,7 +155,7 @@ impl Core {
             PanelAction::DeleteOutfit(index) => self.memory.wardrobe.delete_outfit(index),
             PanelAction::PlaceDecor(id) => {
                 if self.memory.house.toggle(&self.catalogs.house, id) {
-                    self.remark(Ctx::HousePlace, None, None);
+                    self.remark_about(Ctx::HousePlace, ItemRef::Decor(id), None);
                     self.quest_event(QuestMetric::DecorPlaced, 1, today);
                 }
             }
@@ -172,12 +172,20 @@ impl Core {
         self.quest_event(QuestMetric::OutfitChanges, 1, today);
     }
 
+    fn worn_changed_to(&mut self, item: ItemRef, today: Date) {
+        self.remark_about(Ctx::WearChange, item, None);
+        self.quest_event(QuestMetric::OutfitChanges, 1, today);
+    }
+
     fn use_item(&mut self, item: ItemRef, today: Date) {
         let giant_before = self.memory.garden.giant;
         match economy::use_item(&mut self.memory, item, &mut self.rng) {
             UseOutcome::Used => {
+                if let ItemRef::Seed(plant) = item {
+                    self.remark_say(format!("Mùa tới Giọt gieo hạt {} nha, chờ cây này chín đã!", plant.name_vi()), item);
+                }
                 if matches!(item, ItemRef::Fertilizer(_)) {
-                    self.remark(Ctx::FertilizerUsed, None, None);
+                    self.remark_about(Ctx::FertilizerUsed, item, None);
                     let giant = self.memory.garden.giant;
                     if giant > giant_before {
                         self.earn(economy::EarnSource::GiantStage, today);
@@ -190,7 +198,7 @@ impl Core {
                     self.earn(economy::EarnSource::Sticker, today);
                 }
                 let found = u32::try_from(self.memory.stickers.owned.len()).unwrap_or(u32::MAX);
-                self.remark(Ctx::StickerNew, Some(found), None);
+                self.remark_about(Ctx::StickerNew, item, Some(found));
             }
             UseOutcome::NotOwned | UseOutcome::CannotNow => {}
         }
@@ -202,10 +210,11 @@ impl Core {
         }
         match item {
             ItemRef::Skin(_) => {
-                self.remark(Ctx::SkinChange, None, None);
+                self.remark_about(Ctx::SkinChange, item, None);
                 self.refresh_skin();
             }
-            ItemRef::Accessory(_) => self.worn_changed(today),
+            ItemRef::Accessory(_) => self.worn_changed_to(item, today),
+            ItemRef::Pot(_) => self.remark_say("Chậu mới xinh ghê, cây chắc thích lắm!".to_string(), item),
             _ => {}
         }
     }
@@ -221,7 +230,7 @@ impl Core {
     fn buy_item(&mut self, item: ItemRef, today: Date) {
         let facts = self.unlock_facts(today);
         if self.catalogs.shop.buy(&mut self.memory, &facts, today, item).is_ok() {
-            self.remark(Ctx::ShopBuy, None, None);
+            self.remark_about(Ctx::ShopBuy, item, None);
         }
     }
 }

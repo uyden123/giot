@@ -417,8 +417,10 @@ pub enum SocialShow {
     VisitHome { from: String },
     /// `from` asks us to raise `tree` together: [Trồng chung!] [Để sau].
     TreeInvite { from: String, tree: SharedTree },
-    /// One plain line (invite sent, someone joined, the tree grew ...).
+    /// One plain line (invite sent, someone refused, an act we could not do ...).
     News(String),
+    /// The shared tree grew a stage (`fruit` None: Giọt cheers) or ripened (`fruit`: Giọt holds up the one put in the basket).
+    Tree { text: String, fruit: Option<crate::garden::PlantKind> },
 }
 
 /// Our nickname as neighbors see it (the shared tree keys on it).

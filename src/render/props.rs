@@ -83,6 +83,17 @@ pub enum Prop {
     Snail { t: f32, dir: f32 },
     /// Small cannon standing on `at`, barrel aimed up and toward `dir` (+1 right, -1 left); `fired` is seconds since the shot (negative = loaded).
     Cannon { dir: f32, fired: f32 },
+    /// A thrown pillow centered on `at`, turned `angle` radians; `fade` 0..1 (a coworker's `pillow` tease).
+    Pillow { angle: f32, fade: f32 },
+    /// A water balloon centered on `at`; `squish` -0.2..0.2 wobbles it in flight; `fade` 0..1.
+    WaterBalloon { squish: f32, fade: f32 },
+    /// A feather centered on `at`, quill to tip along `angle`; `fade` 0..1 (`tickle`).
+    Feather { angle: f32, fade: f32 },
+    /// The dressing cloud around an actor standing on `at`: puffs in, churns with twinkles, bursts open at
+    /// `DRESS_CLOUD_BURST_S` and is gone `DRESS_CLOUD_FADE_S` later; `t` seconds since it started.
+    DressCloud { t: f32 },
+    /// Three stickers shooting up out of a torn pack at `at` and fading; `t` seconds since the tear.
+    StickerFly { t: f32 },
 }
 
 impl Prop {
@@ -179,6 +190,11 @@ pub fn bounds(spec: &PropSpec, scale: f32) -> RectF {
         Prop::PaperBoat { .. } => BOAT_EXTENT,
         Prop::Snail { .. } => SNAIL_EXTENT,
         Prop::Cannon { .. } => CANNON_EXTENT,
+        Prop::Pillow { angle, .. } => rotated_extent(PILLOW_BOX, (0.0, 0.0), angle),
+        Prop::WaterBalloon { .. } => BALLOON_W_EXTENT,
+        Prop::Feather { angle, .. } => rotated_extent(FEATHER_BOX, (0.0, 0.0), angle),
+        Prop::DressCloud { .. } => DRESS_CLOUD_EXTENT,
+        Prop::StickerFly { .. } => STICKER_FLY_EXTENT,
     };
     RectF::new(
         spec.at.x + r.left * scale - AA_PAD_PX,
@@ -230,6 +246,11 @@ pub fn draw(pm: &mut PixmapMut<'_>, spec: &PropSpec, origin: PointF, scale: f32)
         Prop::PaperBoat { t } => draw_paper_boat(&mut ink, t),
         Prop::Snail { t, dir } => draw_snail(&mut ink, t, dir),
         Prop::Cannon { dir, fired } => draw_cannon(&mut ink, dir, fired),
+        Prop::Pillow { angle, fade } => draw_pillow(&mut ink, angle, fade),
+        Prop::WaterBalloon { squish, fade } => draw_water_balloon(&mut ink, squish, fade),
+        Prop::Feather { angle, fade } => draw_feather(&mut ink, angle, fade),
+        Prop::DressCloud { t } => draw_dress_cloud(&mut ink, t),
+        Prop::StickerFly { t } => draw_sticker_fly(&mut ink, t),
     }
 }
 
@@ -1882,6 +1903,190 @@ fn draw_cannon(ink: &mut Ink<'_, '_>, dir: f32, fired: f32) {
     }
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// 0.4.1 staged actions (`show::fx`): what a coworker throws, the dressing cloud and the stickers out of a pack.
+
+const PILLOW_BOX: RectF = RectF::new(-24.0, -18.0, 24.0, 18.0);
+
+/// Puffy pillow: pinched corners with tassels, edges bulging out, a seam and a soft fold.
+fn draw_pillow(ink: &mut Ink<'_, '_>, angle: f32, fade_k: f32) {
+    if fade_k <= 0.0 {
+        return;
+    }
+    let mut p = ink.with(ink.ts.pre_rotate(angle.to_degrees()));
+    let (w, h, bulge) = (19.0, 12.5, 5.5);
+    let body = |k: f32| {
+        let (w, h, b) = (w * k, h * k, bulge * k);
+        let mut pb = PathBuilder::new();
+        pb.move_to(-w, -h);
+        pb.quad_to(0.0, -h - b, w, -h);
+        pb.quad_to(w + b, 0.0, w, h);
+        pb.quad_to(0.0, h + b, -w, h);
+        pb.quad_to(-w - b, 0.0, -w, -h);
+        pb.close();
+        pb.finish()
+    };
+    let (cloth, ink_c) = (rgba(255, 228, 238, 255), rgba(196, 116, 150, 255));
+    p.fill_outlined(body(1.0), fade(cloth, fade_k), fade(ink_c, fade_k), 1.4);
+    p.fill(ellipse(4.0, 5.0, 14.0, 6.0), fade(rgba(236, 170, 198, 150), fade_k));
+    p.fill(ellipse(-7.0, -5.0, 8.0, 3.6), fade(rgba(255, 255, 255, 200), fade_k));
+    p.stroke(body(0.74), fade(rgba(214, 140, 172, 170), fade_k), 0.9);
+    for (x, y) in [(-w, -h), (w, -h), (w, h), (-w, h)] {
+        p.fill_outlined(circle(x * 1.08, y * 1.12, 2.4), fade(rgba(255, 196, 120, 255), fade_k), fade(rgba(190, 120, 60, 255), fade_k), 0.8);
+    }
+}
+
+const BALLOON_W_EXTENT: RectF = RectF::new(-18.0, -18.0, 18.0, 28.0);
+
+/// Round blue water balloon with a knot and a curl of string; the water inside shows as a darker belly.
+fn draw_water_balloon(ink: &mut Ink<'_, '_>, squish: f32, fade_k: f32) {
+    if fade_k <= 0.0 {
+        return;
+    }
+    let q = squish.clamp(-0.25, 0.25);
+    let (rx, ry) = (11.5 * (1.0 + q), 12.5 * (1.0 - q));
+    let line = fade(rgba(40, 112, 196, 255), fade_k);
+    ink.fill_outlined(poly3((-2.6, ry + 3.6), (2.6, ry + 3.6), (0.0, ry - 0.6)), fade(rgba(80, 160, 236, 255), fade_k), line, 0.9);
+    ink.stroke(quad((0.0, ry + 3.6), (4.0, ry + 7.0), (-1.0, ry + 9.5)), fade(rgba(120, 140, 170, 255), fade_k), 0.9);
+    ink.fill_outlined(ellipse(0.0, 0.0, rx, ry), fade(rgba(122, 196, 255, 235), fade_k), line, 1.3);
+    ink.fill(ellipse(1.5, 0.35 * ry, 0.75 * rx, 0.5 * ry), fade(rgba(70, 150, 230, 120), fade_k));
+    ink.fill(ellipse(-0.38 * rx, -0.42 * ry, 0.26 * rx, 0.2 * ry), fade(rgba(255, 255, 255, 230), fade_k));
+    ink.fill(circle(0.3 * rx, -0.55 * ry, 1.2), fade(rgba(255, 255, 255, 200), fade_k));
+}
+
+fn poly3(a: (f32, f32), b: (f32, f32), c: (f32, f32)) -> Option<Path> {
+    let mut pb = PathBuilder::new();
+    pb.move_to(a.0, a.1);
+    pb.line_to(b.0, b.1);
+    pb.line_to(c.0, c.1);
+    pb.close();
+    pb.finish()
+}
+
+const FEATHER_SIZE: f32 = 1.4;
+const FEATHER_BOX: RectF = RectF::new(-20.0 * FEATHER_SIZE, -8.0 * FEATHER_SIZE, 20.0 * FEATHER_SIZE, 8.0 * FEATHER_SIZE);
+
+/// Soft white feather with a blue tip: the vane curves around a quill running from -x (quill) to +x (tip).
+fn draw_feather(ink: &mut Ink<'_, '_>, angle: f32, fade_k: f32) {
+    if fade_k <= 0.0 {
+        return;
+    }
+    let mut p = ink.with(ink.ts.pre_rotate(angle.to_degrees()).pre_scale(FEATHER_SIZE, FEATHER_SIZE));
+    let mut vane = PathBuilder::new();
+    vane.move_to(-12.0, 0.0);
+    vane.cubic_to(-8.0, -7.5, 8.0, -7.0, 18.0, -0.5);
+    vane.cubic_to(9.0, 6.5, -6.0, 6.5, -12.0, 0.0);
+    vane.close();
+    p.fill_outlined(vane.finish(), fade(rgba(250, 252, 255, 250), fade_k), fade(rgba(150, 170, 205, 255), fade_k), 1.0);
+    let mut tip = PathBuilder::new();
+    tip.move_to(8.0, -4.6);
+    tip.cubic_to(12.0, -4.0, 16.0, -2.2, 18.0, -0.5);
+    tip.cubic_to(15.0, 2.0, 11.0, 3.6, 8.0, 4.0);
+    tip.quad_to(10.0, 0.0, 8.0, -4.6);
+    tip.close();
+    p.fill(tip.finish(), fade(rgba(150, 200, 255, 230), fade_k));
+    for x in [-6.0f32, -1.0, 4.0] {
+        p.stroke(segment((x, 0.0), (x + 3.5, -4.8)), fade(rgba(190, 205, 230, 220), fade_k), 0.7);
+        p.stroke(segment((x, 0.0), (x + 3.5, 4.6)), fade(rgba(190, 205, 230, 220), fade_k), 0.7);
+    }
+    p.stroke(quad((-19.0, 0.6), (0.0, -0.8), (17.0, -0.4)), fade(rgba(140, 150, 175, 255), fade_k), 1.1);
+}
+
+/// When the dressing cloud bursts open (seconds after it starts) and how long the burst takes to clear.
+pub const DRESS_CLOUD_BURST_S: f32 = 1.15;
+pub const DRESS_CLOUD_FADE_S: f32 = 0.45;
+const DRESS_CLOUD_C: (f32, f32) = (0.0, -68.0);
+/// Puffs around the cloud's middle: (angle, distance, radius).
+const DRESS_PUFFS: [(f32, f32, f32); 9] = [
+    (0.0, 50.0, 28.0),
+    (0.7, 52.0, 26.0),
+    (1.4, 56.0, 30.0),
+    (2.1, 52.0, 27.0),
+    (2.8, 50.0, 28.0),
+    (3.5, 54.0, 26.0),
+    (4.2, 56.0, 31.0),
+    (4.9, 50.0, 29.0),
+    (5.6, 52.0, 27.0),
+];
+const DRESS_CLOUD_EXTENT: RectF = RectF::new(-122.0, -194.0, 122.0, 58.0);
+
+/// Pastel cloud with twinkles that hides whoever stands inside; it churns, then bursts outward and fades.
+fn draw_dress_cloud(ink: &mut Ink<'_, '_>, t: f32) {
+    let grow = ease_out_back(clamp01(t / 0.3));
+    let burst = clamp01((t - DRESS_CLOUD_BURST_S) / DRESS_CLOUD_FADE_S);
+    if grow <= 0.0 || burst >= 1.0 {
+        return;
+    }
+    let alpha = 1.0 - burst * burst;
+    let spread = 1.0 + 0.35 * ease_out_cubic(burst);
+    let (cx, cy) = DRESS_CLOUD_C;
+    let core_r = 46.0 * grow * spread;
+    ink.fill(ellipse(cx, cy, core_r, core_r * 1.12), fade(rgba(246, 240, 255, 250), alpha));
+    for (i, (a, dist, r)) in DRESS_PUFFS.into_iter().enumerate() {
+        let wob = 3.0 * (t * 7.0 + i as f32 * 1.3).sin();
+        let ang = a + 0.35 * t;
+        let (x, y) = (cx + (dist + wob) * spread * grow * ang.cos(), cy + (dist * 1.15 + wob) * spread * grow * ang.sin());
+        let rr = (r + 1.5 * (t * 5.0 + i as f32).cos()) * grow;
+        ink.fill(circle(x + 2.0, y + 3.0, rr), fade(rgba(205, 190, 236, 200), alpha));
+        ink.fill_outlined(circle(x, y, rr), fade(rgba(252, 248, 255, 255), alpha), fade(rgba(196, 176, 232, 200), alpha), 1.2);
+        ink.fill(circle(x - 0.35 * rr, y - 0.35 * rr, 0.3 * rr), fade(rgba(255, 255, 255, 220), alpha));
+    }
+    ink.fill(ellipse(cx, cy, core_r * 0.9, core_r), fade(rgba(252, 248, 255, 255), alpha));
+    let twinkles = [(-30.0f32, -40.0f32, 0.0f32), (26.0, -30.0, 0.4), (-8.0, 22.0, 0.8), (34.0, 18.0, 1.2), (-38.0, 6.0, 1.6)];
+    for (x, y, ph) in twinkles {
+        let k = (PI * ((t * 1.6 + ph) % 1.0)).sin();
+        let size = (4.0 + 4.0 * k) * grow;
+        ink.fill(sparkle(cx + x * spread, cy + y * spread, size), fade(rgba(255, 214, 92, 255), alpha * (0.4 + 0.6 * k)));
+    }
+    // Two hearts and a bow twirl out of the top while it churns.
+    for (i, hue) in [rgba(255, 120, 160, 255), rgba(140, 170, 255, 255)].into_iter().enumerate() {
+        let u = ((t * 0.9 + i as f32 * 0.5) % 1.0) * (1.0 - burst);
+        let (x, y) = (cx + (if i == 0 { -1.0 } else { 1.0 }) * (20.0 + 26.0 * u), cy - 60.0 * grow - 40.0 * u);
+        let mut pb = PathBuilder::new();
+        let r = 4.0 * grow;
+        pb.move_to(x, y + r * 1.2);
+        pb.cubic_to(x - r * 2.0, y - r * 0.2, x - r * 0.8, y - r * 1.6, x, y - r * 0.5);
+        pb.cubic_to(x + r * 0.8, y - r * 1.6, x + r * 2.0, y - r * 0.2, x, y + r * 1.2);
+        pb.close();
+        ink.fill(pb.finish(), fade(hue, alpha * (1.0 - u)));
+    }
+}
+
+/// Stickers out of a pack: (launch velocity x, y) logical px/s, spin rad/s, art kind.
+const STICKERS: [(f32, f32, f32, u8); 3] = [(-62.0, -230.0, -2.6, 0), (4.0, -275.0, 1.4, 1), (66.0, -225.0, 2.9, 2)];
+const STICKER_GRAVITY: f32 = 210.0;
+const STICKER_LIFE_S: f32 = 1.5;
+const STICKER_FLY_EXTENT: RectF = RectF::new(-118.0, -196.0, 118.0, 18.0);
+
+/// Three die-cut stickers (a star, a heart, a drop) shoot up, turn and fade.
+fn draw_sticker_fly(ink: &mut Ink<'_, '_>, t: f32) {
+    if !(0.0..STICKER_LIFE_S).contains(&t) {
+        return;
+    }
+    let pop = 0.3 + 0.7 * ease_out_back(clamp01(t / 0.25));
+    let alpha = 1.0 - smoothstep(STICKER_LIFE_S - 0.45, STICKER_LIFE_S, t);
+    for (vx, vy, spin, kind) in STICKERS {
+        let (x, y) = (vx * t, vy * t + 0.5 * STICKER_GRAVITY * t * t);
+        let mut p = ink.with(ink.ts.pre_translate(x, y).pre_rotate((spin * t).to_degrees()).pre_scale(pop, pop));
+        let card = RectF::new(-10.0, -10.0, 10.0, 10.0);
+        p.fill(rounded_rect(&card.translate(1.2, 1.6), 4.0), fade(rgba(60, 50, 90, 60), alpha));
+        p.fill_outlined(rounded_rect(&card, 4.0), fade(rgba(255, 255, 255, 255), alpha), fade(rgba(190, 196, 214, 255), alpha), 1.0);
+        match kind {
+            0 => p.fill_outlined(sparkle(0.0, 0.0, 7.0), fade(rgba(255, 206, 60, 255), alpha), fade(rgba(204, 140, 20, 255), alpha), 0.8),
+            1 => {
+                let mut pb = PathBuilder::new();
+                pb.move_to(0.0, 6.0);
+                pb.cubic_to(-9.0, -1.0, -4.0, -8.0, 0.0, -3.0);
+                pb.cubic_to(4.0, -8.0, 9.0, -1.0, 0.0, 6.0);
+                pb.close();
+                p.fill_outlined(pb.finish(), fade(rgba(255, 110, 150, 255), alpha), fade(rgba(190, 50, 90, 255), alpha), 0.8);
+            }
+            _ => p.fill_outlined(teardrop(0.0, 2.0, 4.6), fade(rgba(110, 190, 255, 255), alpha), fade(rgba(40, 120, 200, 255), alpha), 0.8),
+        }
+        p.fill(circle(-5.0, -5.5, 1.4), fade(rgba(255, 255, 255, 230), alpha));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1948,6 +2153,11 @@ mod tests {
                 Prop::PaperBoat { t },
                 Prop::Snail { t, dir: if i % 2 == 0 { 1.0 } else { -1.0 } },
                 Prop::Cannon { dir: if i % 2 == 0 { 1.0 } else { -1.0 }, fired: if i < 6 { -1.0 } else { f * SMOKE_S * 1.2 } },
+                Prop::Pillow { angle: lerp(-PI, PI, f), fade: lerp(0.3, 1.0, f) },
+                Prop::WaterBalloon { squish: lerp(-0.25, 0.25, f), fade: lerp(0.3, 1.0, f) },
+                Prop::Feather { angle: lerp(-PI, PI, f), fade: lerp(0.3, 1.0, f) },
+                Prop::DressCloud { t: 0.04 + f * (DRESS_CLOUD_BURST_S + DRESS_CLOUD_FADE_S) * 0.95 },
+                Prop::StickerFly { t: f * STICKER_LIFE_S * 0.98 },
             ]);
         }
         v
@@ -2251,6 +2461,8 @@ mod tests {
             row("scene_b", &[Prop::Balloon { t: 0.0, hue: 0 }, Prop::Balloon { t: 1.0, hue: 3 }, Prop::Balloon { t: 2.0, hue: 4 }, Prop::Kite { t: 0.0 }, Prop::Kite { t: 2.0 }, Prop::ShootingStar { t: 0.2, angle: 0.4 }, Prop::ShootingStar { t: 0.7, angle: 0.4 }, Prop::Flash { t: 0.05 }, Prop::Flash { t: 0.2 }], true);
             row("scene_c", &[Prop::Snowman { build: 0.2 }, Prop::Snowman { build: 0.55 }, Prop::Snowman { build: 0.8 }, Prop::Snowman { build: 1.0 }, Prop::Towel, Prop::Sun { t: 0.0 }, Prop::Lantern { t: 0.0 }, Prop::Lantern { t: 1.0 }, Prop::Cake { lit: 0.0 }, Prop::Cake { lit: 1.0 }], true);
             row("scene_d", &[Prop::FallingLeaves { t: 0.5 }, Prop::FallingLeaves { t: 2.0 }, Prop::LiXi { t: 0.0 }, Prop::LiXi { t: 1.5 }, Prop::Snowfall { t: 2.0 }, Prop::Firework { t: 0.1, seed: 1 }, Prop::Firework { t: 0.5, seed: 2 }, Prop::Firework { t: 1.2, seed: 3 }], false);
+            row("staged", &[Prop::Pillow { angle: 0.0, fade: 1.0 }, Prop::Pillow { angle: 0.8, fade: 1.0 }, Prop::WaterBalloon { squish: 0.0, fade: 1.0 }, Prop::WaterBalloon { squish: 0.2, fade: 1.0 }, Prop::Feather { angle: 0.0, fade: 1.0 }, Prop::Feather { angle: -0.6, fade: 1.0 }, Prop::StickerFly { t: 0.15 }, Prop::StickerFly { t: 0.6 }], false);
+            row("dress_cloud", &[Prop::DressCloud { t: 0.12 }, Prop::DressCloud { t: 0.5 }, Prop::DressCloud { t: 0.9 }, Prop::DressCloud { t: 1.25 }, Prop::DressCloud { t: 1.45 }], true);
             row("scene_e", &[Prop::CloudBeam { t: 0.0, fade: 1.0 }, Prop::CloudBeam { t: 1.0, fade: 0.5 }, Prop::Puddle { rise: 0.0 }, Prop::Puddle { rise: 0.5 }, Prop::Puddle { rise: 1.0 }, Prop::Vine { top: far(40.0, -200.0) }, Prop::Vine { top: far(-60.0, -160.0) }], false);
         }
     }

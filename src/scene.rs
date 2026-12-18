@@ -77,6 +77,44 @@ pub enum SceneAction {
     Blush,
     /// Sparkle burst around the subject (`Particle::Sparkle` burst) [1 s].
     Sparkle,
+    /// A pillow flies in from the side, bonks the head and drops to the floor; dizzy stars (a coworker's `pillow`) [2.2 s].
+    Bonk,
+    /// A water balloon bursts on the head, drops rain down, then Giọt shakes herself dry (`splash`) [2.6 s].
+    Soak,
+    /// A feather sweeps in and tickles; a giggle fit (`tickle`) [2.4 s].
+    Tickle,
+    /// A paper plane glides in, taps the head and lands beside Giọt (`plane`) [2.4 s].
+    PlaneHit,
+    /// Wind up and throw a pillow off toward the screen edge (`Pose::Toss`) [1.4 s].
+    ThrowPillow,
+    /// Throw a water balloon [1.4 s].
+    ThrowBalloon,
+    /// Blow a feather off on its way [1.4 s].
+    ThrowFeather,
+    /// Throw a paper plane [1.4 s].
+    ThrowPlane,
+    /// Run off the nearest side edge of the work area; Giọt is gone after it (blocking) [1.6 s].
+    RunOff,
+    /// A puff of dressing cloud hides Giọt, bursts and shows the new look, then a turn to show it off [2.6 s].
+    Dress,
+    /// Arm out with a camera, flash (`Pose::Selfie`) [1.6 s].
+    Selfie,
+    /// Walk to the pot (shown) and sprinkle fertilizer from a sack over it; sparkle (blocking) [3 s].
+    Fertilize,
+    /// Hold a seed up for everyone to see [1.2 s].
+    ShowSeed,
+    /// Hop with a shopping bag, coins fly [1.8 s].
+    Shop,
+    /// Tear a sticker pack open: confetti and three stickers flying up [2.2 s].
+    OpenPack,
+    /// The pot and the house shown; Giọt hops in carrying a parcel, sparkle [1.8 s].
+    Carry,
+    /// The pot shown with a sparkle; Giọt claps beside it [1.2 s].
+    PotShine,
+    /// Both arms up, hopping, confetti (`Pose::Cheer`) [1.6 s].
+    Cheer,
+    /// Hold up the ripe fruit of the shared tree (`ShowFruit` of the coworker show) [1.8 s].
+    ShowFruit,
 }
 
 /// Props a scene step can raise on the prop layer for the length of the step (`prop = "cake"`): the four that had art but no way to appear, and the 0.2.0 additions.

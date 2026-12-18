@@ -159,7 +159,7 @@ impl Core {
         let before = (tree.stage(), tree.seasons());
         if tree.water(&me) && (tree.stage(), tree.seasons()) != before && tree.seasons() == before.1 && self.cfg.lan_active() {
             let line = format!("Cây {} chung lớn thêm một chút rồi nè!", tree.plant_now().name_vi());
-            self.queue_social(SocialShow::News(line));
+            self.queue_social(SocialShow::Tree { text: line, fruit: None });
         }
         self.settle_tree_harvests();
     }
@@ -185,7 +185,7 @@ impl Core {
         }
         let last = picked.last().map_or("cây", |p| p.name_vi());
         let line = format!("Cây {last} chung chín rồi! Cả nhóm cùng hái, Giọt bỏ một quả vào giỏ. Giờ cả nhóm gieo cây {} mới nha.", tree.plant_now().name_vi());
-        self.queue_social(SocialShow::News(line));
+        self.queue_social(SocialShow::Tree { text: line, fruit: picked.last().copied() });
         self.save();
     }
 
