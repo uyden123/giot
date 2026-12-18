@@ -2033,6 +2033,46 @@ fn a_seed_and_a_new_pot_each_get_a_line_and_their_own_moment() {
     assert!(h.until(20, |w| bubble_has(w, "Chậu mới") && w.show.as_ref().is_some_and(|s| s.test_pot())), "the new pot shown");
 }
 
+fn overlay_is(w: &World, action: crate::scene::SceneAction) -> bool {
+    w.show.as_ref().and_then(|s| s.test_overlay()) == Some(action)
+}
+
+#[test]
+fn a_tree_invitation_flies_off_as_a_paper_plane_and_leaving_the_tree_waves_it_goodbye() {
+    use crate::coworker::CoworkerAct;
+    use crate::render::props::Prop;
+    use crate::scene::SceneAction;
+    let (mut h, _) = room_with_minh();
+    h.world.coworker(CoworkerAct::InviteTree { to: "Minh".into() }, h.now(), h.mono());
+    assert!(h.until(20, |w| bubble_has(w, "rủ Minh trồng cây") && has_prop(w, |p| matches!(p, Prop::PaperPlane { .. }))), "the invitation is thrown");
+    assert!(h.until(60, |w| w.show.is_none()));
+    assert!(h.world.core.memory.coworker.tree.is_some());
+    h.world.coworker(CoworkerAct::LeaveTree, h.now(), h.mono());
+    h.world.coworker(CoworkerAct::LeaveTree, h.now(), h.mono());
+    assert!(h.world.core.memory.coworker.tree.is_none());
+    assert!(h.until(20, |w| bubble_has(w, "rời cây") && overlay_is(w, SceneAction::Wave)), "she waves the tree goodbye");
+}
+
+#[test]
+fn an_act_that_cannot_be_done_has_giot_look_around_for_the_coworker() {
+    use crate::coworker::CoworkerAct;
+    let (mut h, _) = room_with_minh();
+    h.world.coworker(CoworkerAct::Visit { to: "Hoa".into() }, h.now(), h.mono());
+    assert!(h.until(20, |w| bubble_has(w, "Hoa vừa offline") && overlay_is(w, crate::scene::SceneAction::LookAround)));
+}
+
+#[test]
+fn letting_giot_arrange_the_house_has_her_carry_a_parcel() {
+    let mut h = Harness::new(Config::default(), settled_memory(MONDAY), at(MONDAY, 10, 0), 5);
+    h.clock_jump();
+    assert!(h.until(120, |w| w.show.is_none() && w.pending.is_none()));
+    h.world.core.memory.scheduler.next_remind = Some(h.now().add_seconds(3 * 3600));
+    h.world.apply_panel_action(PanelAction::AutoHouse, MONDAY);
+    h.world.flush_remarks();
+    assert!(h.until(20, |w| bubble_has(w, "tự sắp xếp")));
+    assert!(h.until(10, |w| w.show.as_ref().and_then(|s| s.test_look()).and_then(|l| l.0) == Some(crate::character::HeldProp::Parcel)));
+}
+
 /// Draws every layer of this frame (but the panel) into `canvas` at `region`'s offset, scaled by `k`, with its cell origin at `cell`.
 fn paint_frame(h: &mut Harness, out: &FrameOutput, canvas: &mut tiny_skia::Pixmap, region: RectF, cell: (f32, f32), k: f32) {
     for spec in out.layers.iter().filter(|l| l.visible && l.id != LayerId::Panel) {
@@ -2114,6 +2154,10 @@ fn staged_filmstrips() {
         h.world.core.memory.wallet.dew = 5_000;
         h.world.apply_panel_action(PanelAction::Buy(item), MONDAY);
     }, 8, 250);
+    filmstrip("fx_invite", lan.clone(), |h| { h.world.coworker(CoworkerAct::InviteTree { to: "Minh".into() }, h.now(), h.mono()); }, 8, 220);
+    filmstrip("fx_quest_new", Config::default(), |h| h.world.core.remark(crate::dialogue::Ctx::QuestNew, None, None), 9, 220);
+    filmstrip("fx_pomo_start", Config::default(), |h| h.world.core.remark(crate::dialogue::Ctx::PomoStart, None, None), 9, 220);
+    filmstrip("fx_auto_house", Config::default(), |h| h.world.apply_panel_action(PanelAction::AutoHouse, MONDAY), 8, 250);
     filmstrip("fx_selfie", Config::default(), |h| {
         let m = &mut h.world.core.memory;
         m.unlock_accessory(hat);

@@ -6,7 +6,7 @@ use super::talk::{Beat, BeatText, Completion, Cursor};
 use super::{Role, Show, Task};
 use crate::character::expression::{Expression, Particle};
 use crate::character::CharacterId;
-use crate::coworker::{SocialShow, TeaseKind};
+use crate::coworker::{NewsKind, SocialShow, TeaseKind};
 use crate::dialogue::{split_bubbles, Ctx};
 use crate::scene::{ChoiceEffect, SceneAction};
 use crate::tuning::BUBBLE_MAX_CHARS;
@@ -89,7 +89,16 @@ impl Show {
                 b.choices = vec![("Trồng chung!".to_string(), Some(ChoiceEffect::TreeJoin)), ("Để sau".to_string(), None)];
                 vec![b]
             }
-            SocialShow::News(text) => vec![say(text, SceneAction::None, Some(Expression::Happy))],
+            SocialShow::News { text, kind } => {
+                let (action, expr) = match kind {
+                    NewsKind::Refused => (SceneAction::LookAround, Expression::Curious),
+                    NewsKind::InviteSent => (SceneAction::ThrowPlane, Expression::Happy),
+                    NewsKind::Joined => (SceneAction::Clap, Expression::Elated),
+                    NewsKind::Busy => (SceneAction::LookAround, Expression::Sad),
+                    NewsKind::Left => (SceneAction::Wave, Expression::Sad),
+                };
+                vec![say(text, action, Some(expr))]
+            }
             SocialShow::Tree { text, fruit: None } => vec![say(text, SceneAction::Cheer, Some(Expression::Happy))],
             SocialShow::Tree { text, fruit: Some(_) } => vec![say(text, SceneAction::ShowFruit, Some(Expression::Elated))],
         };

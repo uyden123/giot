@@ -883,7 +883,9 @@ fn apply_overlay(d: &mut ActorDirective, expr: &mut Expression, dissolve: &mut f
         | SceneAction::Carry
         | SceneAction::PotShine
         | SceneAction::Cheer
-        | SceneAction::ShowFruit => {}
+        | SceneAction::ShowFruit
+        | SceneAction::ReadNote
+        | SceneAction::Focus => {}
     }
 }
 

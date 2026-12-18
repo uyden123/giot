@@ -1,6 +1,7 @@
 //! What Giọt does while she says a remark (docs/arch/architecture.md § Show/director/scene contract, Remarks): a new look is
 //! revealed out of a dressing cloud, a saved outfit gets a selfie, fertilizer is poured over the pot, a sticker pack is torn
-//! open, a purchase is carried home in a bag, new furniture in a parcel, a new pot shines, a finished quest gets a cheer.
+//! open, a purchase is carried home in a bag, new furniture in a parcel, a new pot shines, a finished quest gets a cheer,
+//! today's quests are read from the notebook and a Pomodoro starts with Giọt bent over her book.
 
 use super::social::act;
 use super::talk::{Beat, BeatText};
@@ -29,6 +30,9 @@ pub(super) fn action_of(remark: &Remark) -> (SceneAction, u32) {
         (_, Ctx::StickerNew | Ctx::UpdateFound) => (SceneAction::Sparkle, 0),
         (_, Ctx::PerformUnlock) => (SceneAction::Spin, 0),
         (_, Ctx::PomoStop) => (SceneAction::Stretch, 0),
+        (_, Ctx::PomoStart) => (SceneAction::Focus, 0),
+        (_, Ctx::QuestNew) => (SceneAction::ReadNote, 0),
+        (_, Ctx::PetModeOff) => (SceneAction::Wave, 0),
         _ => (SceneAction::Jump, 0),
     }
 }
@@ -82,6 +86,9 @@ mod tests {
         assert_eq!(action_of(&remark(Ctx::ShopBuy, Some(hat))).0, SceneAction::Shop, "a purchase is carried home, not worn");
         assert_eq!(action_of(&remark(Ctx::OutfitSaved, None)).0, SceneAction::Selfie);
         assert_eq!(action_of(&remark(Ctx::QuestDone, None)).0, SceneAction::Cheer);
+        assert_eq!(action_of(&remark(Ctx::QuestNew, None)).0, SceneAction::ReadNote, "today's quests are read from the notebook");
+        assert_eq!(action_of(&remark(Ctx::PomoStart, None)).0, SceneAction::Focus);
+        assert_eq!(action_of(&remark(Ctx::PetModeOff, None)).0, SceneAction::Wave);
     }
 
     #[test]

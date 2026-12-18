@@ -111,7 +111,7 @@ impl World {
             }
             PanelAction::Coworker(act) => {
                 if let Some(why) = self.core.coworker_act(act, self.last_mono_ms) {
-                    self.core.queue_own(crate::coworker::SocialShow::News(why));
+                    self.core.queue_own(crate::coworker::SocialShow::news(why, crate::coworker::NewsKind::Refused));
                 }
                 self.social_ready(None);
             }
@@ -159,7 +159,10 @@ impl Core {
                     self.quest_event(QuestMetric::DecorPlaced, 1, today);
                 }
             }
-            PanelAction::AutoHouse => self.memory.house.set_auto(),
+            PanelAction::AutoHouse => {
+                self.memory.house.set_auto();
+                self.remark_say(Ctx::HousePlace, "Để Giọt tự sắp xếp nhà cho, xinh liền nè!".to_string(), None);
+            }
             PanelAction::Close | PanelAction::SaveSettings(_) | PanelAction::OpenConfigFile | PanelAction::CheckUpdate | PanelAction::InstallUpdate | PanelAction::OpenStickerBook | PanelAction::Coworker(_) => {}
         }
         self.after_progress(today);
@@ -182,7 +185,7 @@ impl Core {
         match economy::use_item(&mut self.memory, item, &mut self.rng) {
             UseOutcome::Used => {
                 if let ItemRef::Seed(plant) = item {
-                    self.remark_say(format!("Mùa tới Giọt gieo hạt {} nha, chờ cây này chín đã!", plant.name_vi()), item);
+                    self.remark_say(Ctx::Summon, format!("Mùa tới Giọt gieo hạt {} nha, chờ cây này chín đã!", plant.name_vi()), Some(item));
                 }
                 if matches!(item, ItemRef::Fertilizer(_)) {
                     self.remark_about(Ctx::FertilizerUsed, item, None);
@@ -214,7 +217,7 @@ impl Core {
                 self.refresh_skin();
             }
             ItemRef::Accessory(_) => self.worn_changed_to(item, today),
-            ItemRef::Pot(_) => self.remark_say("Chậu mới xinh ghê, cây chắc thích lắm!".to_string(), item),
+            ItemRef::Pot(_) => self.remark_say(Ctx::Summon, "Chậu mới xinh ghê, cây chắc thích lắm!".to_string(), Some(item)),
             _ => {}
         }
     }

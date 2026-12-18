@@ -530,7 +530,9 @@ impl Show {
             | SceneAction::Carry
             | SceneAction::PotShine
             | SceneAction::Cheer
-            | SceneAction::ShowFruit => self.start_staged(action, who, core),
+            | SceneAction::ShowFruit
+            | SceneAction::ReadNote
+            | SceneAction::Focus => self.start_staged(action, who, core),
         }
     }
 

@@ -65,9 +65,9 @@ impl Core {
         self.queue_remark(Remark { ctx, extra: LineExtra { number, ..LineExtra::default() }, item: Some(item), say: None });
     }
 
-    /// A literal remark about `item` (`Ctx::Summon` stands in for the ctx).
-    pub fn remark_say(&mut self, text: String, item: crate::economy::ItemRef) {
-        self.queue_remark(Remark { ctx: Ctx::Summon, extra: LineExtra::default(), item: Some(item), say: Some(text) });
+    /// A literal remark about `item`, or about what `ctx` stands for (it picks the animation when there is no item).
+    pub fn remark_say(&mut self, ctx: Ctx, text: String, item: Option<crate::economy::ItemRef>) {
+        self.queue_remark(Remark { ctx, extra: LineExtra::default(), item, say: Some(text) });
     }
 
     /// One remark per ctx (one per text for literal ones) waits at a time.

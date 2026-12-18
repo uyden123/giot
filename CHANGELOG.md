@@ -2,6 +2,14 @@
 
 All notable changes to Giọt are recorded here. Versions are bare semver (`0.1.0`, never `v0.1.0`); a version is minted only when a build is released.
 
+## [Unreleased]
+
+### Added
+- More of what happens is acted out: inviting a coworker to a shared tree sends the invitation off as a paper plane, someone joining gets a clap, leaving the tree waves it goodbye, and an act that cannot be done (the coworker went offline, the tree is full) has Giọt look around.
+- Today's new quests: Giọt sits down a moment and reads them from the notebook. A Pomodoro starts with her bent over her book, and pet mode off with a wave.
+- "Giọt tự sắp xếp" in the Nhà tab: she carries a parcel to the house and says so (before, nothing showed).
+- Every machine line has a pose: a low battery or a long uptime pants, a full battery cheers, an early start waves good morning, many screens have her look around.
+
 ## [0.4.1] - 2026-12-18
 
 ### Added

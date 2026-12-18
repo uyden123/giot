@@ -321,7 +321,23 @@ fn action_ms(action: SceneAction) -> u64 {
         | SceneAction::Carry
         | SceneAction::PotShine
         | SceneAction::Cheer
-        | SceneAction::ShowFruit => fx::duration_ms(action),
+        | SceneAction::ShowFruit
+        | SceneAction::ReadNote
+        | SceneAction::Focus => fx::duration_ms(action),
+    }
+}
+
+/// What Giọt does while she says a machine line: perks up when the charger goes in, trembles off the charger or at a dying
+/// battery, pants at a low one or a machine that has run for hours, cheers a full one, waves good morning, looks around many screens.
+fn machine_action(event: MachineEvent) -> SceneAction {
+    match event {
+        MachineEvent::PluggedIn => SceneAction::Sparkle,
+        MachineEvent::Unplugged | MachineEvent::BatteryCritical => SceneAction::Tremble,
+        MachineEvent::WorkingLate => SceneAction::Stretch,
+        MachineEvent::BatteryLow | MachineEvent::LongUptime => SceneAction::Pant,
+        MachineEvent::BatteryFull => SceneAction::Cheer,
+        MachineEvent::EarlyStart => SceneAction::Wave,
+        MachineEvent::ManyMonitors => SceneAction::LookAround,
     }
 }
 
@@ -605,7 +621,7 @@ impl Show {
         show
     }
 
-    /// A machine remark: Giọt pops in, says one `machine_say` line (the number the line wants in `{ly}`) and leaves; a few events add a short pose.
+    /// A machine remark: Giọt pops in, says one `machine_say` line (the number the line wants in `{ly}`) with a pose that fits it, and leaves.
     fn start_machine(&mut self, event: MachineEvent, core: &mut Core) {
         let (now, machine) = (self.now, core.machine_state);
         self.extra.machine = Some(event);
@@ -616,13 +632,7 @@ impl Show {
             MachineEvent::ManyMonitors => Some(u32::from(machine.monitors)),
             MachineEvent::PluggedIn | MachineEvent::Unplugged | MachineEvent::EarlyStart => None,
         };
-        let action = match event {
-            MachineEvent::PluggedIn => SceneAction::Sparkle,
-            MachineEvent::Unplugged | MachineEvent::BatteryCritical => SceneAction::Tremble,
-            MachineEvent::WorkingLate => SceneAction::Stretch,
-            _ => SceneAction::None,
-        };
-        let beat = Beat { action, ..Beat::line(CharacterId::Giot, Ctx::MachineSay) };
+        let beat = Beat { action: machine_action(event), ..Beat::line(CharacterId::Giot, Ctx::MachineSay) };
         self.push_script(Cursor::beats(vec![beat]), Completion::None, Role::Other);
         self.tasks.push_back(Task::Leave);
     }

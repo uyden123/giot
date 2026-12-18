@@ -402,6 +402,27 @@ pub enum CoworkerAct {
     LeaveTree,
 }
 
+/// What a `SocialShow::News` line is about.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NewsKind {
+    /// An act we could not do (the coworker went offline, the tree is full ...): Giọt looks around.
+    Refused,
+    /// Our tree invitation went out: Giọt sends it off as a paper plane.
+    InviteSent,
+    /// Someone joined our shared tree: Giọt claps.
+    Joined,
+    /// The one we invited raises another tree: Giọt looks around, a little sad.
+    Busy,
+    /// We left the shared tree: Giọt waves it goodbye.
+    Left,
+}
+
+impl SocialShow {
+    pub fn news(text: impl Into<String>, kind: NewsKind) -> SocialShow {
+        SocialShow::News { text: text.into(), kind }
+    }
+}
+
 /// A short appearance a social event asks for (`ShowRequest::Social`).
 #[derive(Clone, Debug, PartialEq)]
 pub enum SocialShow {
@@ -417,8 +438,8 @@ pub enum SocialShow {
     VisitHome { from: String },
     /// `from` asks us to raise `tree` together: [Trồng chung!] [Để sau].
     TreeInvite { from: String, tree: SharedTree },
-    /// One plain line (invite sent, someone refused, an act we could not do ...).
-    News(String),
+    /// One line about the coworker play; `kind` picks what Giọt does while she says it.
+    News { text: String, kind: NewsKind },
     /// The shared tree grew a stage (`fruit` None: Giọt cheers) or ripened (`fruit`: Giọt holds up the one put in the basket).
     Tree { text: String, fruit: Option<crate::garden::PlantKind> },
 }

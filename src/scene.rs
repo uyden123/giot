@@ -115,6 +115,10 @@ pub enum SceneAction {
     Cheer,
     /// Hold up the ripe fruit of the shared tree (`ShowFruit` of the coworker show) [1.8 s].
     ShowFruit,
+    /// Sit down for a moment and read the notebook (`Pose::Read` with a book) [1.8 s].
+    ReadNote,
+    /// Sit down, head bent over the work (`Pose::Focus`), determined [1.8 s].
+    Focus,
 }
 
 /// Props a scene step can raise on the prop layer for the length of the step (`prop = "cake"`): the four that had art but no way to appear, and the 0.2.0 additions.

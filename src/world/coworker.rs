@@ -3,7 +3,7 @@
 //! rules live in `coworker`; this file only decides and queues `SocialShow`s and `Effect::LanSend`s.
 
 use super::{Core, World};
-use crate::coworker::{self, CoworkerAct, SharedTree, SocialBody, SocialGate, SocialMsg, SocialShow, TeaseKind, EVERYONE, TEASE_COOLDOWN_MS, TREE_PLANTS, VISIT_AWAY_MS};
+use crate::coworker::{self, CoworkerAct, NewsKind, SharedTree, SocialBody, SocialGate, SocialMsg, SocialShow, TeaseKind, EVERYONE, TEASE_COOLDOWN_MS, TREE_PLANTS, VISIT_AWAY_MS};
 use crate::economy::EarnSource;
 use crate::quests::QuestMetric;
 use crate::director::ShowRequest;
@@ -215,7 +215,7 @@ impl Core {
                     self.queue_social(SocialShow::TreeInvite { from, tree });
                 }
             },
-            SocialBody::TreeBusy => self.queue_social(SocialShow::News(format!("{from} đang nuôi cây chung với nhóm khác rồi, rủ người khác nha."))),
+            SocialBody::TreeBusy => self.queue_social(SocialShow::news(format!("{from} đang nuôi cây chung với nhóm khác rồi, rủ người khác nha."), NewsKind::Busy)),
             SocialBody::Tree(theirs) => {
                 let c = &mut self.memory.coworker;
                 let Some(mine) = c.tree.as_mut() else {
@@ -251,7 +251,7 @@ impl Core {
                 if changed {
                     c.invited.retain(|n| !joined.contains(n));
                     for nick in joined.into_iter().filter(|n| *n != me) {
-                        self.queue_social(SocialShow::News(format!("{nick} đã vào trồng cây {plant} chung với Giọt rồi!")));
+                        self.queue_social(SocialShow::news(format!("{nick} đã vào trồng cây {plant} chung với Giọt rồi!"), NewsKind::Joined));
                     }
                     self.settle_tree_harvests();
                 }
@@ -358,7 +358,7 @@ impl Core {
                 self.note(format!("Bạn → {to}: Rủ trồng cây chung"));
                 self.save();
                 self.send_social(&to, SocialBody::TreeInvite { owner: tree.owner.clone(), seed: tree.seed, plant: tree.plant });
-                self.queue_own(SocialShow::News(format!("Giọt đã rủ {to} trồng cây {} chung, chờ {to} gật đầu nha!", tree.plant_now().name_vi())));
+                self.queue_own(SocialShow::news(format!("Giọt đã rủ {to} trồng cây {} chung, chờ {to} gật đầu nha!", tree.plant_now().name_vi()), NewsKind::InviteSent));
                 None
             }
             // Two clicks: the first only turns the button into "Bấm lần nữa để rời".
@@ -368,11 +368,15 @@ impl Core {
             }
             CoworkerAct::LeaveTree => {
                 let c = &mut self.memory.coworker;
+                let plant = c.tree.as_ref().map(|t| t.plant_now().name_vi());
                 c.left_tree = c.tree.take().map(|t| (t.owner, t.seed));
                 c.tree_harvested = 0;
                 c.tree_unsynced = false;
                 c.invited.clear();
                 self.save();
+                if let Some(plant) = plant {
+                    self.queue_own(SocialShow::news(format!("Giọt rời cây {plant} chung rồi. Tạm biệt cây nha, tạm biệt cả nhóm!"), NewsKind::Left));
+                }
                 None
             }
         }
@@ -413,7 +417,7 @@ impl World {
     pub fn coworker(&mut self, act: CoworkerAct, now: LocalDateTime, mono_ms: u64) -> Vec<Effect> {
         self.core.day_step(now);
         if let Some(why) = self.core.coworker_act(act, mono_ms) {
-            self.core.queue_own(SocialShow::News(why));
+            self.core.queue_own(SocialShow::news(why, NewsKind::Refused));
         }
         self.social_ready(None);
         self.sync(now);

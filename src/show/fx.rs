@@ -44,7 +44,7 @@ pub(super) fn duration_ms(action: SceneAction) -> u64 {
         SceneAction::Selfie | SceneAction::Cheer => 1_600,
         SceneAction::Fertilize => FERTILIZE_WALK_MS + 2_200,
         SceneAction::ShowSeed | SceneAction::PotShine => 1_200,
-        SceneAction::Shop | SceneAction::Carry | SceneAction::ShowFruit => 1_800,
+        SceneAction::Shop | SceneAction::Carry | SceneAction::ShowFruit | SceneAction::ReadNote | SceneAction::Focus => 1_800,
         SceneAction::OpenPack => 2_200,
         _ => 0,
     }
@@ -69,6 +69,8 @@ pub(super) fn bursts(action: SceneAction) -> &'static [(Particle, u64)] {
         SceneAction::PotShine => &[(Particle::Heart, 600)],
         SceneAction::Cheer => &[(Particle::Confetti, 0)],
         SceneAction::ShowFruit => &[(Particle::Sparkle, 500), (Particle::Heart, 1_100)],
+        SceneAction::ReadNote => &[(Particle::Question, 500), (Particle::Sparkle, 1_200)],
+        SceneAction::Focus => &[(Particle::Sparkle, 1_300)],
         _ => &[],
     }
 }
@@ -340,6 +342,20 @@ pub(super) fn apply(d: &mut ActorDirective, expr: &mut Expression, dissolve: &mu
             d.feet = feet.offset(0.0, -lift);
             *expr = Expression::Elated;
         }
+        // Both sit for a moment with the book; the last fifth stands back up so the line after starts on her feet.
+        SceneAction::ReadNote | SceneAction::Focus => {
+            let p = clamp01(t / dur);
+            if p < 0.85 {
+                let phase = cycle(1.2);
+                d.pose = if action == SceneAction::ReadNote { Pose::Read { phase } } else { Pose::Focus { phase } };
+                d.held = Some(HeldProp::Book);
+            }
+            *expr = match action {
+                SceneAction::ReadNote if p < 0.4 => Expression::Curious,
+                SceneAction::ReadNote => Expression::Happy,
+                _ => Expression::Determined,
+            };
+        }
         _ => return false,
     }
     true
@@ -357,6 +373,24 @@ mod tests {
         let (mut expr, mut dissolve, mut props) = (Expression::Neutral, 0.0, Vec::new());
         assert!(apply(&mut d, &mut expr, &mut dissolve, &mut props, action, t, duration_ms(action) as f32 / 1000.0, side, H));
         (d, expr, dissolve, props)
+    }
+
+    #[test]
+    fn reading_the_quests_and_starting_a_pomodoro_sit_with_the_book_then_stand_up() {
+        for action in [SceneAction::ReadNote, SceneAction::Focus] {
+            let (d, ..) = run(action, 0.6, 1.0);
+            assert!(matches!(d.pose, Pose::Read { .. } | Pose::Focus { .. }), "{action:?} sits");
+            assert_eq!(d.held, Some(HeldProp::Book));
+            let (d, ..) = run(action, 1.75, 1.0);
+            assert_eq!(d.held, None, "{action:?} ends on her feet with the cup back");
+        }
+    }
+
+    #[test]
+    fn every_machine_event_has_a_pose() {
+        for event in crate::machine::MachineEvent::ALL {
+            assert_ne!(crate::show::machine_action(event), SceneAction::None, "{event:?}");
+        }
     }
 
     const STAGED: [SceneAction; 19] = [
