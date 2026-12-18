@@ -2,7 +2,7 @@
 
 All notable changes to Giọt are recorded here. Versions are bare semver (`0.1.0`, never `v0.1.0`); a version is minted only when a build is released.
 
-## [Unreleased]
+## [0.4.1] - 2026-12-18
 
 ### Added
 - A coworker's tease now plays out on your screen before the line: a pillow flies in and bonks Giọt (she sees stars and gets dizzy), a water balloon bursts on her head and soaks her, a feather tickles her until she giggles, a paper plane glides in and taps her head. Teasing someone (or teasing back) shows Giọt winding up and throwing the pillow, balloon, feather or plane off the screen.

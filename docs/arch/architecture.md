@@ -1,6 +1,6 @@
 # Giọt architecture and behavior contract
 
-> updated 2026-12-18 · 0.4.0 + unreleased
+> updated 2026-12-18 · 0.4.1
 
 Giọt is a lib + bin crate on one UI thread with a blocking `GetMessageW` loop. Every decision and every per-frame simulation step is a pure function (no Win32, no clock reads, no fs) so it can be unit-tested; the Win32 shell only gathers snapshots, calls the core, renders the layers the core asks for, and executes the returned `Effect`s. Every visible thing is its own per-pixel-alpha layered window. Everything that moves is dt-based, so motion looks the same at any `[behavior] fps` from 30 to 100. Dialogue, scenes, story, quiz and the config template are embedded TOML with closed vocabularies, so a typo fails a test instead of shipping.
 

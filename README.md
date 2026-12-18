@@ -10,13 +10,14 @@
 [![Rust](https://img.shields.io/badge/Rust-stable-DEA584?logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![Release](https://img.shields.io/github/v/release/uyden123/giot)](https://github.com/uyden123/giot/releases/latest)
 
-[Tải về](https://github.com/uyden123/giot/releases/latest) · [Hướng dẫn cài đặt](#tải-về-và-cài-đặt) · [Có gì mới ở 0.4.0](#có-gì-mới-ở-040) · [Câu hỏi thường gặp](#câu-hỏi-thường-gặp)
+[Tải về](https://github.com/uyden123/giot/releases/latest) · [Hướng dẫn cài đặt](#tải-về-và-cài-đặt) · [Có gì mới ở 0.4.1](#có-gì-mới-ở-041) · [Câu hỏi thường gặp](#câu-hỏi-thường-gặp)
 
 </div>
 
 ## Mục lục
 
 - [Giới thiệu](#giới-thiệu)
+- [Có gì mới ở 0.4.1](#có-gì-mới-ở-041)
 - [Có gì mới ở 0.4.0](#có-gì-mới-ở-040)
 - [Có gì mới ở 0.3.3](#có-gì-mới-ở-033)
 - [Có gì mới ở 0.3.2](#có-gì-mới-ở-032)
@@ -55,6 +56,18 @@ Giọt là một app nhỏ chạy nền ở khay đồng hồ. Đến giờ uố
 - Biết điều: tự im lặng khi bạn đang trình chiếu, chơi game, khóa máy, ngoài giờ làm hoặc nghỉ trưa.
 - Nhắc theo giờ làm của bạn: ngày làm việc, ca, giờ nghỉ trưa, chu kỳ nhắc và mục tiêu số ly đều chỉnh được.
 - Có tính cách: nhiều cách xuất hiện, cảm xúc, một khu vườn, một ngôi nhà nhỏ, trò chơi, một câu chuyện nhiều mùa và nhiều nhân vật phụ.
+
+## Có gì mới ở 0.4.1
+
+Giọt diễn ra những gì xảy ra thay vì chỉ nói một câu.
+
+| Nhóm | Nội dung |
+|---|---|
+| Bị trêu | Gối bay tới bộp vào đầu làm Giọt chóng mặt, bóng nước nổ ướt sũng, lông vũ cù đến cười khúc khích, máy bay giấy lượn tới chạm đầu. Xong mới đến câu thoại và nút [Trêu lại!]. |
+| Đi trêu, sang chơi | Giọt lấy đà ném gối, bóng nước, lông vũ hay máy bay ra khỏi màn hình. Sang chỗ đồng nghiệp thì vẫy tay rồi chạy vụt ra mép màn hình, về thì thở hổn hển. |
+| Cây chung | Lên giai đoạn mới thì Giọt reo mừng, thu hoạch thì giơ quả hái được ra khoe. |
+| Sổ tay | Mặc phụ kiện hay đổi skin: đám mây lấp lánh che Giọt rồi Giọt xoay ra trong bộ mới. Bón phân: Giọt đi tới chậu đổ bao phân. Mở gói sticker: sticker bay tung ra. Mua đồ có túi mua sắm, lưu bộ đồ thì chụp selfie, chậu mới sáng lên, đồ trang trí đến trong thùng hàng. |
+| Khác | Xong nhiệm vụ, cây lên khổng lồ, thành tựu mới hay tìm ra trứng: Giọt reo mừng ngay tại chỗ nếu đang trên màn hình. |
 
 ## Có gì mới ở 0.4.0
 
@@ -173,11 +186,11 @@ Icon ở khay đồng hồ: ly đầy dần theo số ly hôm nay, có chữ "z"
 
 Yêu cầu: Windows 10 hoặc 11, bản 64 bit (x64). Không cần quyền quản trị.
 
-1. Mở trang [Releases](https://github.com/uyden123/giot/releases/latest) và tải `giot-0.4.0-windows-x64.zip` (hoặc chỉ file `giot.exe` nếu bạn không cần `HUONG-DAN.txt`). Nên tải thêm `SHA256SUMS.txt` nếu muốn kiểm tra file.
+1. Mở trang [Releases](https://github.com/uyden123/giot/releases/latest) và tải `giot-0.4.1-windows-x64.zip` (hoặc chỉ file `giot.exe` nếu bạn không cần `HUONG-DAN.txt`). Nên tải thêm `SHA256SUMS.txt` nếu muốn kiểm tra file.
 2. (Tùy chọn) Kiểm tra file tải về có nguyên vẹn không. Mở PowerShell trong thư mục chứa file đã tải rồi chạy:
 
    ```powershell
-   Get-FileHash .\giot-0.4.0-windows-x64.zip -Algorithm SHA256
+   Get-FileHash .\giot-0.4.1-windows-x64.zip -Algorithm SHA256
    Get-Content .\SHA256SUMS.txt
    ```
 
