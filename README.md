@@ -10,13 +10,14 @@
 [![Rust](https://img.shields.io/badge/Rust-stable-DEA584?logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![Release](https://img.shields.io/github/v/release/uyden123/giot)](https://github.com/uyden123/giot/releases/latest)
 
-[Tải về](https://github.com/uyden123/giot/releases/latest) · [Hướng dẫn cài đặt](#tải-về-và-cài-đặt) · [Có gì mới ở 0.3.3](#có-gì-mới-ở-033) · [Câu hỏi thường gặp](#câu-hỏi-thường-gặp)
+[Tải về](https://github.com/uyden123/giot/releases/latest) · [Hướng dẫn cài đặt](#tải-về-và-cài-đặt) · [Có gì mới ở 0.4.0](#có-gì-mới-ở-040) · [Câu hỏi thường gặp](#câu-hỏi-thường-gặp)
 
 </div>
 
 ## Mục lục
 
 - [Giới thiệu](#giới-thiệu)
+- [Có gì mới ở 0.4.0](#có-gì-mới-ở-040)
 - [Có gì mới ở 0.3.3](#có-gì-mới-ở-033)
 - [Có gì mới ở 0.3.2](#có-gì-mới-ở-032)
 - [Có gì mới ở 0.3.1](#có-gì-mới-ở-031)
@@ -54,6 +55,20 @@ Giọt là một app nhỏ chạy nền ở khay đồng hồ. Đến giờ uố
 - Biết điều: tự im lặng khi bạn đang trình chiếu, chơi game, khóa máy, ngoài giờ làm hoặc nghỉ trưa.
 - Nhắc theo giờ làm của bạn: ngày làm việc, ca, giờ nghỉ trưa, chu kỳ nhắc và mục tiêu số ly đều chỉnh được.
 - Có tính cách: nhiều cách xuất hiện, cảm xúc, một khu vườn, một ngôi nhà nhỏ, trò chơi, một câu chuyện nhiều mùa và nhiều nhân vật phụ.
+
+## Có gì mới ở 0.4.0
+
+Bản nâng cấp hình ảnh: mọi thứ Giọt vẽ lên màn hình giờ có chung một nguồn sáng, có bóng đổ và có chiều sâu. Ảnh ở phần [Hình ảnh](#hình-ảnh) là của bản này.
+
+| Nhóm | Nội dung |
+|---|---|
+| Giọt | Trông như nước thật: lõi sáng, phần bụng đậm hơn, ánh nước lăn tăn, viền sáng ở phía có đèn. Tay chân tròn có khối, ly thủy tinh có mặt nước nghiêng theo khi sóng sánh, mắt sâu hơn với hai đốm sáng. |
+| Ánh sáng | Mọi thứ cùng một nguồn sáng từ góc trên bên trái và có bóng mềm dưới chân. Màu cảnh đổi theo giờ: buổi sáng mát, chiều vàng ấm, tối xanh dịu; Tết ấm hơn, mùa đông mát hơn. Bong bóng thoại và sổ tay giữ nguyên màu để dễ đọc. |
+| Khu vườn | Cây khổng lồ mỗi loài một dáng riêng (tán tròn, ô dù, giàn nho, tầng bonsai, giàn dưa hấu...) và không có hai cây cùng loài nào giống hệt nhau. |
+| Nhân vật phụ | Trà Sữa có ly bóng và trân châu óng ánh, Cục Đá trông như băng thật, Mây Mẹ là đám mây bồng có bóng ở đáy. |
+| Bong bóng, chữ | Bong bóng thoại bật ra từ đuôi và có bóng mềm, nút nổi lên khi rê chuột. Chữ đậm và dễ đọc hơn. |
+| Hiệu ứng | Tim, lấp lánh, sao và xu phát sáng; hạt nảy ra khi xuất hiện; tiếp đất bắn tung giọt nước; mỗi ly nước bắn ra vài giọt. |
+| Sổ tay | Hiện đúng món đồ: skin và phụ kiện mặc thử trên một Giọt nhỏ (Giọt vẫy tay khi bạn rê chuột vào), chậu, hạt giống, lọ phân bón, đồ trang trí; món chưa có là bóng xám. Đổi tab có hiệu ứng trượt, giọt sương đếm lên, tab Hàng xóm có tranh khi chưa có ai. |
 
 ## Có gì mới ở 0.3.3
 
@@ -130,13 +145,13 @@ Khu vườn: mỗi ly nước là một lần tưới.
 
 <img src="docs/images/garden.png" alt="Các loại cây trong vườn qua từng giai đoạn" width="720">
 
-Cây lớn thành khổng lồ nếu bạn chưa thu hoạch (từ trái sang phải: cây nhỏ đến các giai đoạn khổng lồ, ví dụ táo, tre và cây kim tiền):
+Cây lớn thành khổng lồ nếu bạn chưa thu hoạch, mỗi loài một dáng (từ trái sang phải: cây nhỏ đến các giai đoạn khổng lồ, ví dụ táo, nho và bonsai thông):
 
 <img src="docs/images/giant.png" alt="Cây khổng lồ qua các giai đoạn" width="560">
 
-"Sổ tay của Giọt": các tab Túi đồ, Vườn và Nhiệm vụ:
+"Sổ tay của Giọt": các tab Trang trí, Vườn và Cửa hàng:
 
-<img src="docs/images/panel.png" alt="Sổ tay của Giọt với các tab Túi đồ, Vườn và Nhiệm vụ" width="720">
+<img src="docs/images/panel.png" alt="Sổ tay của Giọt với các tab Trang trí, Vườn và Cửa hàng" width="720">
 
 40 phụ kiện để Giọt đội, đeo và cầm:
 
@@ -158,11 +173,11 @@ Icon ở khay đồng hồ: ly đầy dần theo số ly hôm nay, có chữ "z"
 
 Yêu cầu: Windows 10 hoặc 11, bản 64 bit (x64). Không cần quyền quản trị.
 
-1. Mở trang [Releases](https://github.com/uyden123/giot/releases/latest) và tải `giot-0.3.3-windows-x64.zip` (hoặc chỉ file `giot.exe` nếu bạn không cần `HUONG-DAN.txt`). Nên tải thêm `SHA256SUMS.txt` nếu muốn kiểm tra file.
+1. Mở trang [Releases](https://github.com/uyden123/giot/releases/latest) và tải `giot-0.4.0-windows-x64.zip` (hoặc chỉ file `giot.exe` nếu bạn không cần `HUONG-DAN.txt`). Nên tải thêm `SHA256SUMS.txt` nếu muốn kiểm tra file.
 2. (Tùy chọn) Kiểm tra file tải về có nguyên vẹn không. Mở PowerShell trong thư mục chứa file đã tải rồi chạy:
 
    ```powershell
-   Get-FileHash .\giot-0.3.3-windows-x64.zip -Algorithm SHA256
+   Get-FileHash .\giot-0.4.0-windows-x64.zip -Algorithm SHA256
    Get-Content .\SHA256SUMS.txt
    ```
 
@@ -615,6 +630,8 @@ Giọt không có tài khoản và mặc định không kết nối Internet. Ch
 Cách đo (bản 0.2.0, Windows 11): chạy `giot.exe --demo-mood happy` và đọc số liệu của tiến trình mỗi giây trong 100 giây bằng `Get-Process` (WorkingSet64, PrivateMemorySize64, TotalProcessorTime). "Đang hiện" là lúc Giọt ở trên màn hình. "Đang ẩn" là 60 giây cuối, sau khi Giọt rút đi và app đã trả lại bộ nhớ. Dung lượng là kích thước file `giot.exe` trong bản phát hành.
 
 Các số trên không gồm chế độ thú cưng. Chế độ thú cưng (mặc định tắt) giữ hoạt ảnh chạy liên tục nên tốn thêm CPU: ước tính vài phần trăm của một nhân ở 15 khung hình mỗi giây, chưa đo. `fps` trong `[behavior]` càng cao thì lúc Giọt hiện ra càng mượt và càng tốn CPU.
+
+Bảng trên đo trên bản 0.2.0 và chưa đo lại. Từ 0.4.0, mỗi khung hình vẽ Giọt và bong bóng thoại tốn khoảng 1,5 đến 1,7 lần so với 0.3.3, còn cây khổng lồ thì nhẹ hơn (đo từng hình vẽ bằng `cargo test --release --test draw_cost -- --ignored --nocapture`).
 
 ## Chế độ demo
 

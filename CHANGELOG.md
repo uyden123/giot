@@ -2,6 +2,19 @@
 
 All notable changes to Giọt are recorded here. Versions are bare semver (`0.1.0`, never `v0.1.0`); a version is minted only when a build is released.
 
+## [0.4.0] - 2026-12-18
+
+### Changed
+- Giọt looks like water: a light core and a deeper belly, a slow caustic and a sheen, a rim lit on the light side, shaded arms and legs with round hands and feet, a glass cup whose water tilts as it sloshes, and deeper eyes with two catchlights (on every character).
+- One light from the upper left for everything, and soft shadows on the ground: under Giọt, the visitor, the cast, the pot, the house and props, fading as they leave the ground.
+- The world follows the time of day: cool in the morning, golden late in the afternoon, dim blue at night, a little warmer in Tết week and cooler in winter. Bubbles, cards and the notebook keep their colors.
+- Giant plants: each tree-like kind grows its own shape (a dome, an umbrella, a pergola of grapes, a bonsai's tiers, a teepee of melons and nine more) from a few large leaf masses with the fruit on them, and no two plants of one kind look alike.
+- Trà Sữa has a glossy cup and shiny pearls, Cục Đá looks like ice, and Mây Mẹ is a fluffy cloud with a shaded underside.
+- Bubbles and paper cards have a soft shadow, a new bubble pops out of its tail, and a hovered button lifts. Text in bubbles, cards and the notebook is firmer and easier to read.
+- Hearts, sparkles, stars and coins glow and pop in, a landing splashes a crown of drops, droplets stretch as they fly, each drink sheds a few drops, and an elated Giọt or a golden day glows softly.
+- The notebook shows the items themselves: skins and accessories on a small Giọt (who waves when you point at her), pots, seeds as their fruit, fertilizer jars and decorations, and the item's gray silhouette while it is locked. Tabs slide when switched, the dew counts up, and "Hàng xóm" has a drawing while no coworker is there.
+- Drawing cost: a giant plant draws faster than in 0.3.3; Giọt and a bubble take about 1.5 to 1.7 times as long per frame.
+
 ## [0.3.3] - 2026-12-17
 
 ### Fixed
