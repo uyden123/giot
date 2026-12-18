@@ -75,13 +75,25 @@ pub enum Item {
 }
 
 /// A tab laid out in logical px, origin at the content's top-left, scrolling vertically.
+/// The first `pinned` items stay put at the top (`pinned_h` tall) while the rest scrolls under them.
 #[derive(Clone, Debug, Default)]
 pub struct Page {
     pub items: Vec<Item>,
     pub height: f32,
+    pub pinned: usize,
+    pub pinned_h: f32,
 }
 
 impl Page {
+    /// The scroll that applies to item `index`: none for pinned items.
+    fn scroll_of(&self, index: usize, scroll: f32) -> f32 {
+        if index < self.pinned {
+            0.0
+        } else {
+            scroll
+        }
+    }
+
     /// The hint of the widget at item `index`, for the footer line.
     pub fn hint(&self, index: usize) -> Option<&str> {
         match self.items.get(index) {
@@ -123,11 +135,19 @@ pub struct TileSpec {
 pub struct Flow {
     items: Vec<Item>,
     y: f32,
+    pinned: usize,
+    pinned_h: f32,
 }
 
 impl Flow {
     pub fn new() -> Flow {
-        Flow { items: Vec::new(), y: 4.0 }
+        Flow { items: Vec::new(), y: 4.0, pinned: 0, pinned_h: 0.0 }
+    }
+
+    /// Everything laid out so far stays at the top of the window while the rest scrolls under it.
+    pub fn pin(&mut self) {
+        self.pinned = self.items.len();
+        self.pinned_h = self.y;
     }
 
     pub fn y(&self) -> f32 {
@@ -264,7 +284,7 @@ impl Flow {
 
     pub fn finish(mut self) -> Page {
         self.y += 8.0;
-        Page { items: std::mem::take(&mut self.items), height: self.y }
+        Page { items: std::mem::take(&mut self.items), height: self.y, pinned: self.pinned, pinned_h: self.pinned_h }
     }
 }
 
@@ -299,11 +319,33 @@ pub fn placed_widgets(page: &Page, content: RectF, scroll: f32, k: f32) -> Vec<P
 }
 
 /// Paints `page` into `content` (layer px), which the caller clips by drawing into a pixmap of exactly that size.
+/// The pinned items stay at the top: what scrolls up under them is erased (the paper beneath the sheet shows through) and a faint line marks the edge.
 #[allow(clippy::too_many_arguments)]
 pub fn draw_page(pm: &mut PixmapMut<'_>, page: &Page, content: RectF, scroll: f32, k: f32, hover: Option<usize>, caret_visible: bool, fonts: &mut Fonts) {
+    let pinned = page.pinned.min(page.items.len());
+    draw_items(pm, page, pinned..page.items.len(), content, scroll, k, hover, caret_visible, fonts);
+    if pinned == 0 {
+        return;
+    }
+    if scroll > 0.5 {
+        let band_bottom = content.top + page.pinned_h * k;
+        if let Some(r) = tiny_skia::Rect::from_ltrb(0.0, 0.0, pm.width() as f32, band_bottom) {
+            let paint = tiny_skia::Paint { blend_mode: tiny_skia::BlendMode::Clear, ..tiny_skia::Paint::default() };
+            pm.fill_rect(r, &paint, tiny_skia::Transform::identity(), None);
+        }
+        let ts = theme::frame_ts(k, content.left, content.top);
+        if let Some(p) = theme::hand_line(PointF::new(2.0, page.pinned_h - 2.0), PointF::new(CONTENT_W - 2.0, page.pinned_h - 2.0), 91, 0.6) {
+            crate::render::stroke(pm, &p, theme::color(INK_SOFT, 90), 0.9, ts);
+        }
+    }
+    draw_items(pm, page, 0..pinned, content, 0.0, k, hover, caret_visible, fonts);
+}
+
+#[allow(clippy::too_many_arguments)]
+fn draw_items(pm: &mut PixmapMut<'_>, page: &Page, range: std::ops::Range<usize>, content: RectF, scroll: f32, k: f32, hover: Option<usize>, caret_visible: bool, fonts: &mut Fonts) {
     let (top, bottom) = (content.top - 90.0 * k, content.bottom + 10.0 * k);
     let at = |x: f32, y: f32| (content.left + x * k, content.top + (y - scroll) * k);
-    for (index, item) in page.items.iter().enumerate() {
+    for (index, item) in page.items.iter().enumerate().skip(range.start).take(range.len()) {
         match item {
             Item::Heading { y, text, tone } => {
                 let (px, py) = at(0.0, *y);
@@ -407,6 +449,7 @@ fn draw_neighbors(pm: &mut PixmapMut<'_>, origin: PointF, w: f32, h: f32) {
 }
 
 pub fn placed_widget(page: &Page, index: usize, content: RectF, scroll: f32, k: f32) -> Option<Placed> {
+    let scroll = page.scroll_of(index, scroll);
     match page.items.get(index)? {
         Item::Widget { rect, kind, enabled, .. } => Some(Placed {
             rect: RectF::new(content.left + rect.left * k, content.top + (rect.top - scroll) * k, content.left + rect.right * k, content.top + (rect.bottom - scroll) * k),
@@ -420,24 +463,25 @@ pub fn placed_widget(page: &Page, index: usize, content: RectF, scroll: f32, k: 
 
 /// The item index and action of the enabled widget under `p`, if the point is inside the visible content window.
 pub fn click_target(page: &Page, content: RectF, scroll: f32, k: f32, p: PointF) -> Option<(usize, Act)> {
-    if !content.contains(p) {
-        return None;
-    }
-    let placed = placed_widgets(page, content, scroll, k);
-    let at = widgets::hit(&placed, p)?;
-    let w = placed[at];
-    match page.items.get(w.index)? {
-        Item::Widget { act, enabled: true, .. } => Some((w.index, act.clone())),
+    let index = widget_under(page, content, scroll, k, p)?;
+    match page.items.get(index)? {
+        Item::Widget { act, enabled: true, .. } => Some((index, act.clone())),
         _ => None,
     }
 }
 
 /// The item index of the widget under `p` for hover, enabled or not.
 pub fn hover_target(page: &Page, content: RectF, scroll: f32, k: f32, p: PointF) -> Option<usize> {
+    widget_under(page, content, scroll, k, p)
+}
+
+/// The topmost visible widget under `p`: inside the pinned band only pinned widgets count, since the rest is hidden under it.
+fn widget_under(page: &Page, content: RectF, scroll: f32, k: f32, p: PointF) -> Option<usize> {
     if !content.contains(p) {
         return None;
     }
-    let placed = placed_widgets(page, content, scroll, k);
+    let in_band = p.y < content.top + page.pinned_h * k;
+    let placed: Vec<Placed> = placed_widgets(page, content, scroll, k).into_iter().filter(|w| !in_band || w.index < page.pinned).collect();
     widgets::hit(&placed, p).map(|i| placed[i].index)
 }
 

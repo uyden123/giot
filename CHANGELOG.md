@@ -10,6 +10,9 @@ All notable changes to Giọt are recorded here. Versions are bare semver (`0.1.
 - "Giọt tự sắp xếp" in the Nhà tab: she carries a parcel to the house and says so (before, nothing showed).
 - Every machine line has a pose: a low battery or a long uptime pants, a full battery cheers, an early start waves good morning, many screens have her look around.
 
+### Changed
+- In the notebook's Cài đặt tab, the Lưu button and the note above it stay at the top while the settings scroll under them, so a change can be saved without scrolling back up.
+
 ## [0.4.1] - 2026-12-18
 
 ### Added

@@ -601,9 +601,36 @@ mod tests {
         let page = tabs::page(Tab::Settings, &w.view(), p);
         let item = page.items.iter().position(|i| matches!(i, tabs::Item::Widget { act: tabs::Act::Field(f), .. } if *f == index)).expect("control");
         let tabs::Item::Widget { rect, .. } = &page.items[item] else { unreachable!() };
-        p.scroll[tab_index(Tab::Settings)] = widgets::clamp_scroll(rect.top - 20.0, page.height, CONTENT.height());
+        p.scroll[tab_index(Tab::Settings)] = widgets::clamp_scroll(rect.top - page.pinned_h - 20.0, page.height, CONTENT.height());
         let placed = tabs::placed_widget(&page, item, scaled(CONTENT, 1.0), p.scroll[tab_index(Tab::Settings)], 1.0).expect("placed");
         (index, placed.rect)
+    }
+
+    #[test]
+    fn settings_save_row_stays_pinned_and_shields_what_scrolls_under_it() {
+        let w = World::rich();
+        let mut p = Panel::new(0);
+        p.switch_to(Tab::Settings);
+        p.edits = vec![(5, SettingValue::Int(60))];
+        let page = tabs::page(Tab::Settings, &w.view(), &p);
+        assert!(page.pinned > 0 && page.pinned_h > 60.0 && page.pinned_h < 140.0, "{} {}", page.pinned, page.pinned_h);
+        let save = page.items.iter().position(|i| matches!(i, tabs::Item::Widget { act: tabs::Act::Do(PanelAction::SaveSettings(_)), .. })).expect("save");
+        assert!(save < page.pinned);
+        let content = scaled(CONTENT, 1.0);
+        let scroll = widgets::clamp_scroll(400.0, page.height, CONTENT.height());
+        assert!(scroll > 100.0);
+        let at_top = tabs::placed_widget(&page, save, content, 0.0, 1.0).expect("placed").rect;
+        let scrolled = tabs::placed_widget(&page, save, content, scroll, 1.0).expect("placed").rect;
+        assert_eq!(at_top, scrolled, "the save button does not move when the page scrolls");
+        let hit = tabs::click_target(&page, content, scroll, 1.0, scrolled.center()).expect("save is clickable while scrolled");
+        assert!(matches!(hit.1, tabs::Act::Do(PanelAction::SaveSettings(_))));
+        for i in page.pinned..page.items.len() {
+            let Some(w) = tabs::placed_widget(&page, i, content, scroll, 1.0) else { continue };
+            if w.rect.top < content.top + page.pinned_h - 1.0 && w.rect.bottom > content.top + 2.0 {
+                let p = PointF::new(w.rect.center().x, (w.rect.top.max(content.top) + 1.0).min(content.top + page.pinned_h - 1.0));
+                assert!(tabs::click_target(&page, content, scroll, 1.0, p).is_none_or(|(j, _)| j < page.pinned), "item {i} hidden under the band took a click");
+            }
+        }
     }
 
     #[test]

@@ -95,6 +95,7 @@ pub fn page(view: &PanelView<'_>, panel: &Panel) -> Page {
     } else {
         f.note("Bấm - và + để chỉnh số, bấm ô BẬT hoặc TẮT để đổi. Chỉnh xong bấm Lưu.", Tone::Soft);
     }
+    f.pin();
 
     let mut last_section = "";
     for (index, field) in FIELDS.iter().enumerate() {
