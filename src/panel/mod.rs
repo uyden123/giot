@@ -4,6 +4,7 @@
 
 pub mod tabs;
 pub mod theme;
+pub mod thumb;
 pub mod widgets;
 
 use crate::config::Config;
@@ -174,6 +175,26 @@ pub struct Panel {
     /// The tab or close stamp under the mouse (`header_widgets` index).
     pub hover_head: Option<usize>,
     pub opened_ms: u64,
+    /// Time of the last `update`, which stamps the motions it starts.
+    clock_ms: u64,
+    /// The page slides in from this side (-1 left, 1 right) since this time after a tab switch.
+    slide: Option<(f32, u64)>,
+    dew: Option<DewCount>,
+}
+
+/// The dew total in the footer counts up (or down) to a new value instead of jumping.
+#[derive(Clone, Copy, Debug)]
+struct DewCount {
+    from: u32,
+    to: u32,
+    at_ms: u64,
+}
+
+impl DewCount {
+    fn shown(&self, now_ms: u64) -> u32 {
+        let u = crate::anim::ease_out_cubic(now_ms.saturating_sub(self.at_ms) as f32 / DEW_COUNT_MS);
+        (self.from as f32 + (self.to as f32 - self.from as f32) * u).round() as u32
+    }
 }
 
 // Layout in logical px (the layer is `PANEL_W_LOGICAL x PANEL_H_LOGICAL`).
@@ -186,6 +207,10 @@ const TABS_PER_ROW: usize = 5;
 const CLOSE_INDEX: usize = 10;
 const WHEEL_STEP: f32 = 54.0;
 const CARET_BLINK_MS: u64 = 530;
+const TAB_SLIDE_MS: f32 = 180.0;
+/// How far a new page slides in from, logical px.
+const TAB_SLIDE_PX: f32 = 18.0;
+const DEW_COUNT_MS: f32 = 650.0;
 const DEFAULT_HINT: &str = "Rê chuột vào một món để xem nó làm gì.";
 
 /// Layer px per logical px for a layer of `w x h` px.
@@ -219,7 +244,7 @@ fn scaled(r: RectF, k: f32) -> RectF {
 
 impl Panel {
     pub fn new(now_ms: u64) -> Panel {
-        Panel { tab: Tab::Inventory, scroll: [0.0; 10], edits: Vec::new(), focus_field: None, caret: 0, hover: None, hover_head: None, opened_ms: now_ms }
+        Panel { tab: Tab::Inventory, scroll: [0.0; 10], edits: Vec::new(), focus_field: None, caret: 0, hover: None, hover_head: None, opened_ms: now_ms, clock_ms: now_ms, slide: None, dew: None }
     }
 
     fn scroll_mut(&mut self) -> &mut f32 {
@@ -227,14 +252,25 @@ impl Panel {
     }
 
     fn switch_to(&mut self, tab: Tab) {
+        if tab != self.tab {
+            let side = if tab_index(tab) > tab_index(self.tab) { 1.0 } else { -1.0 };
+            self.slide = Some((side, self.clock_ms));
+        }
         self.tab = tab;
         self.focus_field = None;
         self.hover = None;
     }
 
     /// Handles this frame's events (mouse in screen px, `rect` = the panel's screen rect) and returns the actions.
-    pub fn update(&mut self, events: &[PanelEvent], view: &PanelView<'_>, rect: RectI, _scale: f32, _now_ms: u64) -> Vec<PanelAction> {
+    pub fn update(&mut self, events: &[PanelEvent], view: &PanelView<'_>, rect: RectI, _scale: f32, now_ms: u64) -> Vec<PanelAction> {
         let k = unit(rect.width() as f32, rect.height() as f32);
+        self.clock_ms = now_ms;
+        let dew = view.memory.wallet.dew;
+        self.dew = match self.dew {
+            Some(d) if d.to == dew => Some(d),
+            Some(d) => Some(DewCount { from: d.shown(now_ms), to: dew, at_ms: now_ms }),
+            None => Some(DewCount { from: dew, to: dew, at_ms: now_ms }),
+        };
         let mut actions = Vec::new();
         for ev in events {
             match *ev {
@@ -376,14 +412,24 @@ impl Panel {
         theme::draw_paper(pm, ts, theme::PAPER_RECT);
         let blink_on = (now_ms.saturating_sub(self.opened_ms) / CARET_BLINK_MS).is_multiple_of(2);
         if let Some(mut sheet) = tiny_skia::Pixmap::new(content.width().round() as u32, content.height().round() as u32) {
-            let window = RectF::new(0.0, 0.0, sheet.width() as f32, sheet.height() as f32);
+            let (dx, opacity) = self.slide_at(now_ms);
+            let window = RectF::new(0.0, 0.0, sheet.width() as f32, sheet.height() as f32).translate(dx * k, 0.0);
             tabs::draw_page(&mut sheet.as_mut(), &page, window, scroll, k, self.hover, blink_on, fonts);
-            pm.draw_pixmap(content.left.round() as i32, content.top.round() as i32, sheet.as_ref(), &tiny_skia::PixmapPaint::default(), tiny_skia::Transform::identity(), None);
+            let paint = tiny_skia::PixmapPaint { opacity, ..tiny_skia::PixmapPaint::default() };
+            pm.draw_pixmap(content.left.round() as i32, content.top.round() as i32, sheet.as_ref(), &paint, tiny_skia::Transform::identity(), None);
         }
         theme::draw_paper_border(pm, ts);
         self.draw_header(pm, ts, k, view, fonts);
         widgets::draw_scrollbar(pm, scaled(SCROLL_TRACK, k), page.height, CONTENT.height(), scroll, theme::TAPE_MUSTARD);
-        self.draw_footer(pm, &page, view, k, fonts);
+        self.draw_footer(pm, &page, view, k, now_ms, fonts);
+    }
+
+    /// The page's sideways offset (logical px) and opacity while it slides in after a tab switch.
+    fn slide_at(&self, now_ms: u64) -> (f32, f32) {
+        let Some((side, at)) = self.slide else { return (0.0, 1.0) };
+        let u = (now_ms.saturating_sub(at) as f32 / TAB_SLIDE_MS).min(1.0);
+        let rest = 1.0 - crate::anim::ease_out_cubic(u);
+        (side * TAB_SLIDE_PX * rest, 1.0 - 0.6 * rest)
     }
 
     fn draw_header(&self, pm: &mut PixmapMut<'_>, ts: tiny_skia::Transform, k: f32, _view: &PanelView<'_>, fonts: &mut Fonts) {
@@ -400,9 +446,9 @@ impl Panel {
         }
     }
 
-    fn draw_footer(&self, pm: &mut PixmapMut<'_>, page: &tabs::Page, view: &PanelView<'_>, k: f32, fonts: &mut Fonts) {
+    fn draw_footer(&self, pm: &mut PixmapMut<'_>, page: &tabs::Page, view: &PanelView<'_>, k: f32, now_ms: u64, fonts: &mut Fonts) {
         let ts = theme::frame_ts(k, 0.0, 0.0);
-        let dew = format!("{}", view.memory.wallet.dew);
+        let dew = format!("{}", self.dew.map_or(view.memory.wallet.dew, |d| d.shown(now_ms)));
         let dew_w = theme::text_w(fonts, Face::UiBold, 13.0, k, &dew) / k;
         let right = CONTENT.right - 2.0;
         theme::icon(pm, ts, Icon::Drop, right - dew_w - 12.0, 555.0, 7.0, theme::INK, theme::TAPE_TEAL);

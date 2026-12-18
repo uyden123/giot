@@ -57,6 +57,21 @@ pub fn draw_decor(pm: &mut PixmapMut<'_>, key: &str, at: &Placement, base: Point
     pen.piece(&Placement { decor: DecorId(index as u8), slot: at.slot }, seed, if t.is_finite() { t.max(0.0) } else { 0.0 });
 }
 
+/// One decoration by itself standing on `feet` (a notebook picture): shelf pieces on their little board, wall pieces lifted to stand
+/// on the same line as floor pieces.
+pub fn draw_decor_alone(pm: &mut PixmapMut<'_>, id: DecorId, feet: PointF, scale: f32) {
+    let (Some(ts), Some(art)) = (local(feet, scale), ART.get(usize::from(id.0))) else { return };
+    let lift = if art.spot == Spot::Wall { -DECOR_ART_H * 0.5 } else { 0.0 };
+    let mut pen = Pen { pm, ts: ts.pre_translate(0.0, lift) };
+    if art.spot == Spot::Shelf {
+        pen.rect(-11.0, 0.0, 22.0, 3.0, 1.2, WOOD_L);
+    }
+    (art.draw)(&mut pen, &Look { t: 1.3, v: 0 });
+}
+
+/// Height of a typical decoration piece, logical px.
+pub const DECOR_ART_H: f32 = 30.0;
+
 /// The art key of the decoration with this id (the table order is `assets/house.toml`'s); empty for an id past the table.
 pub fn key_of(id: DecorId) -> &'static str {
     ART.get(usize::from(id.0)).map_or("", |a| a.key)
@@ -252,9 +267,10 @@ const WINDOW_H: f32 = 34.0;
 
 fn draw_house(p: &mut Pen, view: &HouseView, t: f32) {
     let pal = &PALETTES[(view.seed % 4) as usize];
-    let dim = |c: Col| if view.night { mix(c, DUSK, 0.3) } else { c };
+    // The world's time-of-day grade already darkens the house at night; this only adds the dusk tint, so it stays light.
+    let dim = |c: Col| if view.night { mix(c, DUSK, 0.12) } else { c };
     let (wall, roof, door) = (dim(pal.wall), dim(pal.roof), dim(pal.door));
-    p.ell(0.0, 1.0, 92.0, 5.0, al(INK, 46));
+    super::kit::contact_shadow(p.pm, p.ts, 0.0, -1.0, 96.0, 6.0, 0.45);
     draw_chimney(p, t, roof);
     p.poly(&[(-78.0, 0.0), (78.0, 0.0), (78.0, -84.0), (0.0, -130.0), (-78.0, -84.0)], wall);
     for i in 1..6 {

@@ -4,6 +4,7 @@ use super::{owned_tile, Act, Flow, Page, TileSpec, Tone};
 use crate::character::accessory::{AccessoryKind, Slot};
 use crate::economy::ItemRef;
 use crate::panel::theme::{tint, Icon};
+use crate::panel::thumb::Thumb;
 use crate::panel::{PanelAction, PanelView};
 use crate::skins::SkinId;
 use crate::wardrobe::{name_vi, slot_name_vi, OUTFITS_MAX};
@@ -22,7 +23,8 @@ pub fn page(view: &PanelView<'_>) -> Page {
             if m.inventory.skins.contains(s) {
                 owned_tile(ItemRef::Skin(*s), view, 0, m.inventory.skin == *s, body)
             } else {
-                TileSpec { label: s.name_vi().to_string(), count: 0, worn: false, icon: Icon::Drop, tint: body, act: Act::None, enabled: false, hint: "Chưa có màu này. Tìm trong Cửa hàng hoặc nhận thưởng nha.".to_string() }
+                let thumb = Thumb::of(ItemRef::Skin(*s), m.inventory.skin);
+                TileSpec { label: s.name_vi().to_string(), count: 0, worn: false, icon: Icon::Drop, tint: body, thumb, act: Act::None, enabled: false, hint: "Chưa có màu này. Tìm trong Cửa hàng hoặc nhận thưởng nha.".to_string() }
             }
         })
         .collect();

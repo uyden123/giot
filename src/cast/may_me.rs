@@ -6,7 +6,7 @@ use crate::anim::clamp01;
 use crate::character::face::{self, FaceGeom};
 use crate::character::{BodyAnchors, Character, CharacterId, DrawParams, HitRegions};
 use crate::geom::{PointF, RectF};
-use crate::render;
+use crate::render::{self, kit};
 use std::f32::consts::TAU;
 use tiny_skia::{GradientStop, LinearGradient, Paint, Path, PathBuilder, PixmapMut, Point, SpreadMode, Transform};
 
@@ -15,6 +15,7 @@ const FACE_INK: [u8; 3] = [92, 106, 148];
 const WHITE: [u8; 3] = [255, 255, 255];
 const SHADE: [u8; 3] = [212, 224, 244];
 const SEAM: [u8; 3] = [200, 214, 238];
+const UNDERSIDE: [u8; 3] = [206, 214, 242];
 const HAND_INK: [u8; 3] = [126, 148, 192];
 const HAND_SHADE: [u8; 3] = [192, 208, 238];
 const HAND_SHADOW: [u8; 3] = [178, 196, 230];
@@ -22,6 +23,8 @@ const HAND_SHADOW: [u8; 3] = [178, 196, 230];
 /// (cx, cy, r) puffs over a flat rounded base, logical px.
 const PUFFS: [(f32, f32, f32); 6] =
     [(-58.0, -34.0, 27.0), (-28.0, -60.0, 33.0), (16.0, -66.0, 34.0), (54.0, -40.0, 28.0), (-2.0, -40.0, 38.0), (32.0, -32.0, 30.0)];
+/// The big middle puff the face sits on.
+const FACE_PUFF: usize = 4;
 const BASE: RectF = RectF::new(-80.0, -42.0, 80.0, 0.0);
 const BASE_R: f32 = 21.0;
 const TOP: f32 = -100.0;
@@ -154,6 +157,14 @@ fn paint(pm: &mut PixmapMut<'_>, feet: PointF, p: &DrawParams<'_>) {
     let paint = cloud_paint(sat);
     for blob in blobs(&rig, 0.0) {
         pm.fill_path(&blob, &paint, tiny_skia::FillRule::Winding, rig.ts, None);
+    }
+    // Each puff is a lit ball: white where the light hits, cool lavender underneath, and the front puffs' edges show over the back ones.
+    let (white, under) = (tone(WHITE, 1.0, sat), tone(UNDERSIDE, 1.0, sat));
+    // The face puff last, so no other puff's edge crosses the face.
+    for &(x, y, r) in PUFFS.iter().enumerate().filter(|(i, _)| *i != FACE_PUFF).chain([(FACE_PUFF, &PUFFS[FACE_PUFF])]).map(|(_, p)| p) {
+        if let Some(puff) = render::circle(x, y, r) {
+            kit::fill_with(pm, &puff, kit::sphere_shader(x, y, r, white, white, under), rig.ts);
+        }
     }
     let shine = tone(SEAM, 0.9 * p.expr.gloss.clamp(0.0, 1.0), sat);
     for (cx, cy, r, from, to) in [(-28.0, -60.0, 24.0, 3.55, 4.35), (16.0, -66.0, 25.0, 4.25, 4.75)] {

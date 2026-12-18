@@ -585,6 +585,7 @@ impl Show {
                 }
                 if a == Answer::Drank && (!scripted || high_five) {
                     g.burst(Particle::Heart, now);
+                    g.burst(Particle::Droplet, now);
                 }
                 self.say(core, CharacterId::Giot, ctx, BubbleStyle::Speech);
             }

@@ -850,6 +850,45 @@ fn screen_review() {
     }
 }
 
+/// The garden view at four times of day, each world layer graded the way `World::render` grades it at that hour:
+/// `GIOT_SHEET_DIR=<dir> cargo test --lib daylight_review -- --ignored`.
+#[test]
+#[ignore]
+fn daylight_review() {
+    let mut memory = settled_memory(MONDAY);
+    memory.profile.affection = 700;
+    let mut h = Harness::new(Config::default(), memory, at(MONDAY, 12, 0), 61);
+    h.clock_jump();
+    h.world.pending = Some(ShowRequest::GardenView);
+    let mut shot = None;
+    for n in 0..1_500 {
+        if !h.world.wants_frames() {
+            break;
+        }
+        let out = h.frame();
+        if n > 90 && [LayerId::Garden, LayerId::Giot].iter().all(|id| out.layers.iter().any(|l| l.id == *id)) {
+            shot = Some(out);
+            break;
+        }
+    }
+    let out = shot.expect("garden and Giọt on screen together");
+    for (name, minute) in [("0700", 420), ("1200", 720), ("1730", 1050), ("2100", 1260)] {
+        for (bg, backdrop) in [("dark", (60, 70, 90)), ("light", (226, 232, 240))] {
+            let mut screen = tiny_skia::Pixmap::new(1920, 1080).expect("screen size");
+            screen.fill(tiny_skia::Color::from_rgba8(backdrop.0, backdrop.1, backdrop.2, 255));
+            for spec in &out.layers {
+                let mut pm = tiny_skia::Pixmap::new(spec.rect.width() as u32, spec.rect.height() as u32).expect("layer size");
+                h.world.render(spec.id, &mut pm.as_mut(), &mut h.fonts);
+                if takes_daylight(spec.id) {
+                    crate::render::kit::Grade::at(minute).apply(&mut pm.as_mut());
+                }
+                screen.draw_pixmap(spec.rect.left, spec.rect.top, pm.as_ref(), &tiny_skia::PixmapPaint::default(), tiny_skia::Transform::identity(), None);
+            }
+            crate::render::save_png_sheet(&screen, &format!("daylight_{name}_{bg}")).expect("sheet written");
+        }
+    }
+}
+
 /// Whole-screen composites of preview shows (visitor and name tag, a cast scene, a face with a particle); writes into `$GIOT_SHEET_DIR`.
 #[test]
 #[ignore]

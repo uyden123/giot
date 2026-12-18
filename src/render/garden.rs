@@ -103,6 +103,13 @@ pub fn bounds_giant(base: PointF, scale: f32, giant: f32, work_height_px: f32) -
 }
 
 /// `base` = bottom-center of the pot in pixmap px. A giant fills the pixmap's height above `base` (the layer is `bounds_giant`), up to its nominal height.
+/// Just the pot in style `pot`, standing on `base`: the notebook's picture of it.
+pub fn draw_pot_alone(pm: &mut PixmapMut<'_>, pot: crate::pots::PotId, base: PointF, scale: f32) {
+    if let Some(ts) = local(base, scale) {
+        draw_pot_style(pm, ts, pot, 0.0);
+    }
+}
+
 pub fn draw(pm: &mut PixmapMut<'_>, view: &PotView, base: PointF, scale: f32) {
     let Some(ts) = local(base, scale) else { return };
     let gr = Grow::new(view);
@@ -402,8 +409,8 @@ fn taper(len: f32) -> f32 {
     clamp01(len / 6.0)
 }
 
-/// Light falls from the upper left (0.3.0 art): a surface whose normal points this way is lit.
-const LIGHT: (f32, f32) = (-0.6, -0.8);
+// Light falls from the upper left (the kit's one light): a surface whose normal points this way is lit.
+use super::kit::LIGHT;
 
 /// `c` lighter toward a warm white (`k` > 0) or darker (`k` < 0), alpha kept.
 fn tone(c: Color, k: f32) -> Color {
@@ -462,14 +469,20 @@ fn leaf(pm: &mut PixmapMut<'_>, ts: Transform, at: (f32, f32), angle: f32, len: 
     }
 }
 
-/// How a canopy's leaves look: base color, leaf length and width as fractions of the canopy's smaller half axis, and a salt for the stamp positions.
+/// How a canopy's leaves look: base color, leaf length and width as fractions of the canopy's smaller half axis, a salt for the stamp
+/// positions, the longest leaf in px, and whether the mass under the leaves is shaded as a ball (`lit`) or flat.
 #[derive(Clone, Copy, Debug)]
 struct Foliage {
     rgb: [u8; 3],
     len: f32,
     wid: f32,
     salt: usize,
+    max: f32,
+    lit: bool,
 }
+
+/// The longest leaf of a stage plant's canopy, px.
+const LEAF_MAX: f32 = 11.0;
 
 /// A 0.3.0 canopy: twigs reaching into it, a shadowed mass with a thin outline, then leaves stamped over every blob (back leaves darker,
 /// front ones lit from the upper left). `blobs` are (x, y, half x, half y) in units of `half`; `twigs` grow from that point.
@@ -484,9 +497,14 @@ fn canopy(pm: &mut PixmapMut<'_>, ts: Transform, gr: &Grow, c: (f32, f32), half:
         let (bc, r) = at(b);
         ellipse_at(pm, ts, bc, (r.0 * 0.84 + 1.0, r.1 * 0.84 + 1.0), 0.0, None, base.ink);
     }
+    let reach = half.0.max(half.1);
+    let body = look.lit.then(|| super::kit::sphere_shader(c.0, c.1, reach, tone(base.fill, -0.04), tone(base.fill, -0.3), super::kit::shade(tone(base.fill, -0.4), 0.3)));
     for b in blobs {
         let (bc, r) = at(b);
-        ellipse_at(pm, ts, bc, (r.0 * 0.84, r.1 * 0.84), 0.0, None, tone(base.fill, -0.32));
+        match (&body, render::ellipse(bc.0, bc.1, r.0 * 0.84, r.1 * 0.84)) {
+            (Some(shader), Some(path)) => super::kit::fill_with(pm, &path, shader.clone(), ts),
+            _ => ellipse_at(pm, ts, bc, (r.0 * 0.84, r.1 * 0.84), 0.0, None, tone(base.fill, -0.32)),
+        }
     }
     if let Some((from, bark, w)) = twigs.filter(|t| t.2 > 0.2) {
         for (i, b) in blobs.iter().enumerate().take(5) {
@@ -497,8 +515,7 @@ fn canopy(pm: &mut PixmapMut<'_>, ts: Transform, gr: &Grow, c: (f32, f32), half:
         }
     }
     let unit = half.0.min(half.1);
-    let len = (unit * look.len).clamp(1.5, 11.0);
-    let reach = half.0.max(half.1);
+    let len = (unit * look.len).clamp(1.5, look.max);
     for layer in 0..2 {
         for (bi, b) in blobs.iter().enumerate() {
             let (bc, r) = at(b);
@@ -603,10 +620,12 @@ fn hash01(i: usize, k: u32) -> f32 {
     (h & 0xFFFF) as f32 / 65_535.0
 }
 
+fn pot_shadow(pm: &mut PixmapMut<'_>, ts: Transform, x: f32, half_w: f32) {
+    super::kit::contact_shadow(pm, ts, x, -2.0, half_w + 4.0, 4.6, 0.5);
+}
+
 fn draw_pot(pm: &mut PixmapMut<'_>, ts: Transform) {
-    if let Some(shadow) = render::ellipse(0.0, -2.2, 36.0, 3.2) {
-        render::fill(pm, &shadow, Color::from_rgba8(40, 30, 30, 36), ts);
-    }
+    pot_shadow(pm, ts, 0.0, 36.0);
     let ink = col(POT_INK, 1.0);
     if let Some(body) = rounded_poly(&[(-25.0, 0.0), (25.0, 0.0), (31.0, -40.0), (-31.0, -40.0)], 5.0) {
         let stops = vec![GradientStop::new(0.0, col(POT_LIGHT, 1.0)), GradientStop::new(0.55, col(POT, 1.0)), GradientStop::new(1.0, col(POT_DARK, 1.0))];
@@ -774,9 +793,7 @@ fn draw_pot_style(pm: &mut PixmapMut<'_>, ts: Transform, pot: crate::pots::PotId
     }
     let sp = pot_spec(pot.0);
     let (shadow_x, shadow_rx) = if pot.0 == 15 { (-12.0, 44.0) } else { (0.0, sp.shoulder.max(sp.foot) + 11.0) };
-    if let Some(shadow) = render::ellipse(shadow_x, -2.2, shadow_rx, 3.2) {
-        render::fill(pm, &shadow, Color::from_rgba8(40, 30, 30, 36), ts);
-    }
+    pot_shadow(pm, ts, shadow_x, shadow_rx);
     let ink = col(sp.ink, 1.0);
     if sp.pats.iter().any(|p| matches!(p, Pat::Teapot)) {
         return draw_teapot(pm, ts, &sp);
@@ -1191,6 +1208,15 @@ fn main_fruit(kind: PlantKind, gr: &Grow) -> Option<Fruit> {
     f.filter(|f| f.rx > 0.0 && f.ry > 0.0)
 }
 
+/// The kind's ripe fruit by itself, standing on `feet` and about `h` px tall (a seed packet's picture in the notebook).
+pub fn draw_fruit_alone(pm: &mut PixmapMut<'_>, kind: PlantKind, feet: PointF, h: f32) {
+    let grown = PotView { plant: kind, growth: 6.0, ..PotView::default() };
+    let Some(f) = main_fruit(kind, &Grow::new(&grown)) else { return };
+    let k = 0.8 * h / (2.0 * f.rx.max(f.ry));
+    let ts = Transform::from_translate(feet.x, feet.y - 0.5 * h).pre_scale(k, k).pre_translate(-f.c.0, -f.c.1);
+    draw_fruit_as(pm, ts, kind, &f, 1.0, false);
+}
+
 /// One ripe-or-ripening fruit; `ripe` 0 green .. 1 ready.
 pub(crate) fn draw_fruit(pm: &mut PixmapMut<'_>, ts: Transform, kind: PlantKind, f: &Fruit, ripe: f32) {
     draw_fruit_as(pm, ts, kind, f, ripe, false);
@@ -1415,7 +1441,7 @@ fn draw_orange(pm: &mut PixmapMut<'_>, ts: Transform, gr: &Grow) {
     draw_seedling(pm, ts, gr, trunk.b, 2.2);
     let (c, r) = orange_canopy(gr);
     let blobs = CANOPY.map(|(x, y, k)| (x, y, k, k));
-    let look = Foliage { rgb: [78, 158, 62], len: 0.3, wid: 0.58, salt: 1 };
+    let look = Foliage { rgb: [78, 158, 62], len: 0.3, wid: 0.58, salt: 1, max: LEAF_MAX, lit: false };
     canopy(pm, ts, gr, c, (r, r), &blobs, look, Some((trunk.b, bark, 2.0 * gr.ramp(2.6, 4.2))));
     let bloom = gr.bloom((3.8, 4.6), (4.6, 5.3), (5.3, 5.9));
     for &(sx, sy) in &BLOSSOM_SPOTS {
@@ -2296,7 +2322,7 @@ fn draw_apple(pm: &mut PixmapMut<'_>, ts: Transform, gr: &Grow) {
     }
     draw_seedling(pm, ts, gr, trunk.b, 2.2);
     let (c, r) = apple_canopy(gr);
-    let look = Foliage { rgb: [96, 170, 70], len: 0.3, wid: 0.62, salt: 2 };
+    let look = Foliage { rgb: [96, 170, 70], len: 0.3, wid: 0.62, salt: 2, max: LEAF_MAX, lit: false };
     canopy(pm, ts, gr, c, (r, r), &APPLE_BLOBS, look, Some((trunk.b, bark, 1.8 * gr.ramp(2.6, 4.2))));
     let bloom = gr.bloom((3.6, 4.4), (4.4, 5.1), (5.2, 5.8));
     for &(sx, sy) in BLOSSOM_SPOTS.iter().enumerate().filter(|(i, _)| gr.keeps(i + 90)).map(|(_, spot)| spot) {
@@ -2507,7 +2533,7 @@ fn draw_mango(pm: &mut PixmapMut<'_>, ts: Transform, gr: &Grow) {
     if rx > 0.3 {
         let deep = gr.leaf(LEAF_DEEP);
         let lobes = [(0.0f32, 0.0f32, 1.0f32, 1.0f32), (-0.5, -0.45, 0.62, 0.55), (0.5, -0.4, 0.6, 0.55), (0.0, -0.75, 0.55, 0.45)];
-        let look = Foliage { rgb: [70, 146, 66], len: 0.55, wid: 0.3, salt: 3 };
+        let look = Foliage { rgb: [70, 146, 66], len: 0.55, wid: 0.3, salt: 3, max: LEAF_MAX, lit: false };
         canopy(pm, ts, gr, c, (rx, ry), &lobes, look, Some((trunk.b, bark, 1.8 * gr.ramp(2.6, 4.2))));
         for i in 0..9usize {
             if gr.keeps(i + 180) {
@@ -3179,10 +3205,12 @@ const LIMBS: usize = 12;
 const GIANT_BODY_SCALE: f32 = 3.2;
 const BODY_HEIGHT: f32 = BOX_H + SOIL.1;
 
+mod crown;
+use crown::Crown;
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Form {
-    Tree,
-    Vine,
+    Crown(Crown),
     Culms,
     Arms,
     Heads,
@@ -3190,7 +3218,6 @@ enum Form {
     Pads,
     Caps,
     Shards,
-    Tufts,
 }
 
 #[derive(Clone, Copy)]
@@ -3211,26 +3238,26 @@ const fn gs(form: Form, limb: [u8; 3], limb_ink: [u8; 3], leaf: [u8; 3], bloom: 
 fn giant_spec(kind: PlantKind) -> GiantSpec {
     let green = [96, 176, 104];
     match kind {
-        PlantKind::Watermelon => gs(Form::Vine, STEM, OUT, LEAF, YELLOW, AMBER, 5),
-        PlantKind::Orange => gs(Form::Tree, WOOD, WOOD_INK, LEAF_DEEP, WHITE, YELLOW, 5),
-        PlantKind::Strawberry => gs(Form::Vine, STEM, OUT, LEAF, WHITE, YELLOW, 5),
+        PlantKind::Watermelon => gs(Form::Crown(Crown::Teepee), STEM, OUT, LEAF, YELLOW, AMBER, 5),
+        PlantKind::Orange => gs(Form::Crown(Crown::Oval), WOOD, WOOD_INK, [62, 140, 70], WHITE, YELLOW, 5),
+        PlantKind::Strawberry => gs(Form::Crown(Crown::Tower), STEM, OUT, [88, 178, 84], WHITE, YELLOW, 5),
         PlantKind::Sunflower => gs(Form::Heads, STEM, OUT, LEAF, YELLOW, [140, 92, 46], 13),
         PlantKind::Cactus => gs(Form::Arms, green, OUT, green, [255, 128, 176], [255, 222, 120], 8),
-        PlantKind::Tomato => gs(Form::Tree, STEM, OUT, LEAF, YELLOW, AMBER, 5),
-        PlantKind::Chili => gs(Form::Tree, STEM, OUT, LEAF_DEEP, WHITE, YELLOW, 5),
-        PlantKind::Rose => gs(Form::Tree, [112, 150, 76], OUT, LEAF_DEEP, RED, YELLOW, 5),
-        PlantKind::Apple => gs(Form::Tree, WOOD, WOOD_INK, LEAF, PINK, YELLOW, 5),
+        PlantKind::Tomato => gs(Form::Crown(Crown::Staked), STEM, OUT, [96, 168, 72], YELLOW, AMBER, 5),
+        PlantKind::Chili => gs(Form::Crown(Crown::Vase), STEM, OUT, LEAF_DEEP, WHITE, YELLOW, 5),
+        PlantKind::Rose => gs(Form::Crown(Crown::Fountain), [112, 150, 76], OUT, [70, 130, 72], RED, YELLOW, 5),
+        PlantKind::Apple => gs(Form::Crown(Crown::Dome), WOOD, WOOD_INK, LEAF, PINK, YELLOW, 5),
         PlantKind::Bamboo => gs(Form::Culms, [150, 204, 92], [70, 112, 50], LEAF_DEEP, [214, 226, 126], [236, 196, 84], 5),
-        PlantKind::PeachBlossom => gs(Form::Tree, [120, 80, 60], WOOD_INK, LEAF, PINK, YELLOW, 5),
+        PlantKind::PeachBlossom => gs(Form::Crown(Crown::Blossom), [120, 80, 60], WOOD_INK, LEAF, PINK, YELLOW, 5),
         PlantKind::Lotus => gs(Form::Pads, STEM, OUT, LEAF_DEEP, PINK, YELLOW, 8),
-        PlantKind::Mango => gs(Form::Tree, WOOD, WOOD_INK, LEAF_DEEP, [255, 236, 160], AMBER, 5),
-        PlantKind::Pineapple => gs(Form::Tufts, [120, 172, 70], OUT, [104, 172, 72], [236, 150, 60], YELLOW, 6),
-        PlantKind::GrapeVine => gs(Form::Vine, [140, 100, 70], WOOD_INK, LEAF, [210, 240, 170], YELLOW, 5),
+        PlantKind::Mango => gs(Form::Crown(Crown::Umbrella), WOOD, WOOD_INK, [58, 132, 76], [255, 236, 160], AMBER, 5),
+        PlantKind::Pineapple => gs(Form::Crown(Crown::Rosette), [120, 172, 70], OUT, [96, 164, 112], [236, 150, 60], YELLOW, 6),
+        PlantKind::GrapeVine => gs(Form::Crown(Crown::Pergola), [140, 100, 70], WOOD_INK, [120, 184, 76], [210, 240, 170], YELLOW, 5),
         PlantKind::CoconutPalm => gs(Form::Fronds, BARK, WOOD_INK, LEAF, YELLOW, AMBER, 5),
-        PlantKind::BonsaiPine => gs(Form::Tree, [110, 80, 56], WOOD_INK, [64, 132, 84], [216, 200, 120], AMBER, 5),
-        PlantKind::MoneyTree => gs(Form::Tree, [140, 110, 70], WOOD_INK, [96, 180, 90], YELLOW, AMBER, 5),
+        PlantKind::BonsaiPine => gs(Form::Crown(Crown::Tiers), [110, 80, 56], WOOD_INK, [64, 132, 84], [216, 200, 120], AMBER, 5),
+        PlantKind::MoneyTree => gs(Form::Crown(Crown::Braid), [140, 110, 70], WOOD_INK, [110, 188, 92], YELLOW, AMBER, 5),
         PlantKind::Mushroom => gs(Form::Caps, CREAM, [176, 150, 118], LEAF, WHITE, YELLOW, 5),
-        PlantKind::FourLeafClover => gs(Form::Tufts, STEM, OUT, LEAF, WHITE, PINK, 7),
+        PlantKind::FourLeafClover => gs(Form::Crown(Crown::Meadow), STEM, OUT, LEAF, WHITE, PINK, 7),
         PlantKind::CrystalPlant => gs(Form::Shards, SKY, [64, 80, 150], LEAF, SKY, WHITE, 5),
     }
 }
@@ -3289,7 +3316,12 @@ impl Giant {
 
     fn crown(&self, gr: &Grow) -> (f32, f32) {
         let frond_rise = if self.spec.form == Form::Fronds { (36.0 + 16.0 * self.p).min(self.reach() * 0.9) + 12.0 } else { 0.0 };
-        (self.tip_sway(gr, 1.0), lerp(SOIL.1, -(self.h - 44.0 - frond_rise), self.lead_k()))
+        (self.tip_sway(gr, 1.0) + self.lean(gr), lerp(SOIL.1, -(self.h - 44.0 - frond_rise), self.lead_k()))
+    }
+
+    /// How far the top leans sideways, logical px: the plant's seed picks the side and the amount.
+    fn lean(&self, gr: &Grow) -> f32 {
+        (hash01(950, gr.seed) * 2.0 - 1.0) * self.reach() * 0.16 * self.lead_k()
     }
 
     fn tip_sway(&self, gr: &Grow, share: f32) -> f32 {
@@ -3315,14 +3347,7 @@ impl Giant {
         let axis = |f: f32| SOIL.1 - self.body_h() * f;
         let slot = ((i / 2) as f32 + 0.5) / 6.0;
         match self.spec.form {
-            Form::Tree => {
-                let (a, b) = ((0.0, axis(0.2 + 0.5 * lv)), (side * reach * (0.34 + 0.66 * (1.0 - 0.5 * lv)) * (0.8 + 0.2 * hv) + sway, up(h * 0.3)));
-                Curve { a, c: (a.0 + (b.0 - a.0) * 0.6, a.1 + (b.1 - a.1) * 0.15), b }
-            }
-            Form::Vine => {
-                let (a, b) = ((0.0, axis(0.05 + 0.2 * lv)), (side * reach * (0.45 + 0.55 * hv) + sway * 0.5, -(h * 0.12 + (top - h * 0.12) * lv * lv)));
-                Curve { a, c: (a.0 + (b.0 - a.0) * 0.85, a.1 - 6.0), b }
-            }
+            Form::Crown(_) => Curve { a: SOIL, c: SOIL, b: SOIL },
             Form::Culms => {
                 let x = side * (8.0 + (reach - 6.0) * slot);
                 let b = (x + side * (4.0 + 10.0 * hv) + sway, up(h * 0.42));
@@ -3340,10 +3365,6 @@ impl Giant {
             Form::Pads => {
                 let (a, b) = ((side * (6.0 + 16.0 * hv), SOIL.1), (side * reach * (0.18 + 0.7 * hv) + sway * 0.3, -(h * 0.1 + (top * 0.75 - h * 0.1) * lv)));
                 Curve { a, c: (b.0 * 0.3, (a.1 + b.1) * 0.55), b }
-            }
-            Form::Tufts => {
-                let (a, b) = ((side * 3.0, SOIL.1), (side * reach * (0.2 + 0.65 * hv) + sway * 0.4, -(h * 0.14 + (top * 0.8 - h * 0.14) * lv)));
-                Curve { a, c: (a.0, (a.1 + b.1) * 0.6), b }
             }
             Form::Caps => {
                 let x = side * (10.0 + (reach - 10.0) * slot);
@@ -3392,6 +3413,10 @@ fn limb_brush(gr: &Grow, gi: &Giant) -> Brush {
 
 /// Everything of a giant that stands behind the scaled plant: the leader and the stalks of the limbs.
 fn giant_back(pm: &mut PixmapMut<'_>, ts: Transform, gr: &Grow, gi: &Giant) {
+    if let Form::Crown(c) = gi.spec.form {
+        crown::back(pm, ts, gr, gi, c);
+        return;
+    }
     let brush = limb_brush(gr, gi);
     giant_ground(pm, ts, gr, gi);
     let lead = gi.leader(gr);
@@ -3465,20 +3490,7 @@ fn saguaro_stroke(pm: &mut PixmapMut<'_>, ts: Transform, path: &Path, width: f32
     }
 }
 
-/// A rounded leaf cluster of radius `r`: dark underside, mid body, light top and a few rim leaves.
-fn puff(pm: &mut PixmapMut<'_>, ts: Transform, c: (f32, f32), r: f32, rgb: [u8; 3]) {
-    let under = mix(rgb, OUT, 0.55);
-    ellipse_at(pm, ts, (c.0, c.1 + r * 0.24), (r, r * 0.78), 0.0, None, col(under, 1.0));
-    ellipse_at(pm, ts, c, (r * 0.95, r * 0.76), 0.0, None, col(mix(rgb, OUT, 0.15), 1.0));
-    ellipse_at(pm, ts, (c.0 - r * 0.1, c.1 - r * 0.28), (r * 0.66, r * 0.42), 0.0, None, col(mix(rgb, WHITE, 0.26), 1.0));
-    ellipse_at(pm, ts, (c.0 - r * 0.22, c.1 - r * 0.38), (r * 0.3, r * 0.17), 0.0, None, col(mix(rgb, WHITE, 0.5), 0.8));
-    let brush = Brush { fill: col(rgb, 1.0), ink: col(under, 1.0) };
-    for a in [-1.4f32, -0.7, 0.0, 0.7, 1.4] {
-        leaf(pm, ts, toward(c, a, r * 0.62), a, r * 0.55, r * 0.24, brush);
-    }
-}
-
-/// The layers that stand behind everything else: a bamboo grove, lotus pads, a tuft's leaves, a crystal glow.
+/// The layers that stand behind everything else: a bamboo grove, lotus pads, a crystal glow.
 fn giant_ground(pm: &mut PixmapMut<'_>, ts: Transform, gr: &Grow, gi: &Giant) {
     let (p, reach) = (gi.p, gi.reach());
     let leaves = gr.leaf(gi.spec.leaf);
@@ -3519,22 +3531,6 @@ fn giant_ground(pm: &mut PixmapMut<'_>, ts: Transform, gr: &Grow, gi: &Giant) {
                 lotus_pad(pm, ts, ((2.0 * hx - 1.0) * (reach - rx * 0.5).max(0.0), SOIL.1 - 1.0 - 9.0 * hy), rx, rx * 0.38, 0.06 * (hx - 0.5), leaves);
             }
         }
-        Form::Tufts => {
-            let n = (7.0 + p) as usize;
-            for k in 0..n {
-                let hv = hash01(k + 580, gr.seed);
-                let a = -1.45 + 2.9 * k as f32 / (n as f32 - 1.0) + 0.1 * (hv - 0.5);
-                let len = ((24.0 + 9.0 * p) * (0.75 + 0.4 * hv) * smooth(clamp01(p * 1.4))).min(reach * 0.95);
-                let from = (a * 4.0, SOIL.1);
-                if kind_is_clover(gi.kind) {
-                    let tip = toward(from, a, len);
-                    stalk(pm, ts, segment(from, tip), 2.2 + 0.3 * p, limb_brush(gr, gi));
-                    clover_leaf(pm, ts, tip, a * 0.5 + 0.785, (7.0 + 1.8 * p) * smooth(clamp01(p * 1.4)), leaves);
-                } else {
-                    leaf(pm, ts, from, a, len, len * 0.13, leaves);
-                }
-            }
-        }
         Form::Shards => {
             let glow = smooth(clamp01(p / 1.5));
             for (k, a) in [(1.0f32, 0.1f32), (0.7, 0.1), (0.4, 0.1)] {
@@ -3543,62 +3539,6 @@ fn giant_ground(pm: &mut PixmapMut<'_>, ts: Transform, gr: &Grow, gi: &Giant) {
             }
         }
         _ => {}
-    }
-}
-
-/// Leaf clusters along every limb, the crown and the leader, so a tree reads as a crown rather than bare sticks.
-fn giant_foliage(pm: &mut PixmapMut<'_>, ts: Transform, gr: &Grow, gi: &Giant) {
-    if !matches!(gi.spec.form, Form::Tree | Form::Vine | Form::Tufts) {
-        return;
-    }
-    let rgb = mix(gr.sheen(gi.spec.leaf, 0.3, 0.0), WILT, 0.45 * gr.droop);
-    let p = gi.p;
-    let lead = gi.leader(gr);
-    if matches!(gi.spec.form, Form::Tree | Form::Vine) {
-        let k = smooth(clamp01((p - 1.0) / 1.0));
-        for (n, u) in [0.5f32, 0.65, 0.8].into_iter().enumerate() {
-            let side = if n % 2 == 0 { -1.0 } else { 1.0 };
-            puff(pm, ts, add(lead.at(u * gi.lead_k()), (side * (6.0 + 2.4 * p), 0.0)), (10.0 + 3.6 * p) * k, rgb);
-        }
-    }
-    for i in 0..LIMBS {
-        let g = gi.grown(i);
-        if g <= 0.0 {
-            continue;
-        }
-        let c = gi.limb(gr, i);
-        for (n, u) in [0.35f32, 0.55, 0.75, 1.0].into_iter().enumerate() {
-            let hv = hash01(i * 4 + n + 600, gr.seed);
-            let r = (9.0 + 4.0 * p) * (0.75 + 0.4 * hv) * (0.7 + 0.3 * u) * g;
-            puff(pm, ts, add(c.at(u * g), ((hv - 0.5) * r * 0.8, -r * 0.1)), r, rgb);
-        }
-    }
-    let open = gi.crown_open();
-    if open > 0.0 {
-        let (cx, cy) = gi.crown(gr);
-        let ring = 8.0 + 3.0 * p;
-        for k in 0..7 {
-            let a = k as f32 * TAU / 7.0 + 0.4;
-            let r = (13.0 + 4.0 * p) * open * (0.8 + 0.2 * hash01(k + 640, gr.seed));
-            puff(pm, ts, (cx + a.cos() * ring * open, cy + 4.0 * open + a.sin() * ring * 0.55 * open), r, rgb);
-        }
-        puff(pm, ts, (cx, cy - 2.0 * open), (16.0 + 4.6 * p) * open, rgb);
-    }
-    if p >= 4.4 && matches!(gi.spec.form, Form::Tree | Form::Vine) {
-        let k = smooth(clamp01((p - 4.4) / 0.8));
-        let at = add(gi.limb(gr, 4).at(0.75 * gi.grown(4)), (0.0, -3.0 * k));
-        ellipse_at(pm, ts, at, (9.0 * k, 3.6 * k), 0.0, Some(ink_brush(BARK, WOOD_INK)), col(BARK, 1.0));
-        for dx in [-3.5f32, 0.0, 3.5] {
-            ellipse_at(pm, ts, (at.0 + dx * k, at.1 - 2.6 * k), (2.3 * k, 3.0 * k), 0.0, None, col([190, 230, 245], 1.0));
-        }
-    }
-    if p >= 5.0 {
-        let k = smooth(clamp01((p - 5.0) / 0.8));
-        for i in (0..LIMBS).step_by(3) {
-            let g = gi.grown(i);
-            let at = add(gi.limb(gr, i).at(0.9 * g), (3.0, -(5.0 + 1.5 * p)));
-            star(pm, ts, at, (2.2 + (gr.t * 3.0 + i as f32).sin()).max(0.5) * k * g, col(WHITE, 0.9));
-        }
     }
 }
 
@@ -3695,13 +3635,17 @@ fn giant_shard(pm: &mut PixmapMut<'_>, ts: Transform, gr: &Grow, a: (f32, f32), 
 
 /// The leaves, flowers and fruit that grow in front of the scaled plant, stage by stage.
 fn giant_front(pm: &mut PixmapMut<'_>, ts: Transform, gr: &Grow, gi: &Giant, fruit: &Fruit) {
+    if let Form::Crown(c) = gi.spec.form {
+        crown::front(pm, ts, gr, gi, c, fruit);
+        giant_crown(pm, ts, gr, gi, fruit);
+        return;
+    }
     let leaves = gr.leaf(gi.spec.leaf);
     let brush = limb_brush(gr, gi);
     let p = gi.p;
     let form = gi.spec.form;
     let (fruit_k, flower_k) = (smooth(clamp01((p - 2.2) / 1.0)), smooth(clamp01((p - 1.4) / 1.0)));
     let fruit_size = gi.fruit_size(fruit, 0.9 + 0.3 * p, 24.0) * fruit_k;
-    giant_foliage(pm, ts, gr, gi);
     for i in 0..LIMBS {
         let g = gi.grown(i);
         if g <= 0.0 {
@@ -3713,7 +3657,7 @@ fn giant_front(pm: &mut PixmapMut<'_>, ts: Transform, gr: &Grow, gi: &Giant, fru
         let side = if odd { 1.0 } else { -1.0 };
         let leaf_len = (9.0 + 2.2 * p) * g * if form == Form::Heads { 1.6 } else { 1.0 };
         let pairs = 2 + (p * 0.7) as usize;
-        if !matches!(form, Form::Caps | Form::Shards | Form::Fronds | Form::Arms) {
+        if !matches!(form, Form::Caps | Form::Shards | Form::Fronds | Form::Arms | Form::Pads) {
             for j in 0..pairs {
                 let u = g * (0.3 + 0.7 * (j + 1) as f32 / pairs as f32);
                 let (at, ang) = (c.at(u), c.angle_at(u));
@@ -3727,23 +3671,12 @@ fn giant_front(pm: &mut PixmapMut<'_>, ts: Transform, gr: &Grow, gi: &Giant, fru
             }
         }
         match form {
-            Form::Tree | Form::Vine | Form::Arms | Form::Tufts if kind_is_clover(gi.kind) => {
-                clover_leaf(pm, ts, tip, 0.785 + gr.jitter(i as f32), (6.0 + 1.5 * p) * g, leaves);
-                if odd && flower_k > 0.0 {
-                    let r = (4.0 + 0.8 * p) * flower_k;
-                    ellipse_at(pm, gr.swing(ts), (tip.0, tip.1 - 7.0 * g), (r, r), 0.0, Some(ink_brush(WHITE, [150, 150, 120])), col(WHITE, 1.0));
-                }
-            }
-            Form::Tree | Form::Vine | Form::Arms | Form::Tufts => {
+            Form::Crown(_) => {}
+            Form::Arms => {
                 if odd && flower_k > 0.0 {
                     big_flower(pm, gr.swing(ts), gr, gi, tip, (5.0 + 1.4 * p) * flower_k * g);
                 } else if !odd && fruit_size > 0.0 {
-                    let hang = matches!(form, Form::Tree | Form::Vine);
-                    let dy = fruit.ry * fruit_size * if hang { 0.9 } else { -0.7 };
-                    if hang {
-                        string(pm, ts, tip, (tip.0, tip.1 + dy * 0.4));
-                    }
-                    fruit_art(pm, ts, gr, gi, (tip.0, tip.1 + dy), fruit, fruit_size * g);
+                    fruit_art(pm, ts, gr, gi, (tip.0, tip.1 - fruit.ry * fruit_size * 0.7), fruit, fruit_size * g);
                 }
             }
             Form::Heads => {
@@ -3790,26 +3723,7 @@ fn giant_front(pm: &mut PixmapMut<'_>, ts: Transform, gr: &Grow, gi: &Giant, fru
                 }
             }
         }
-        let nest_r = (9.0 + 4.0 * p) * 0.85 * g;
-        if form == Form::Tree && fruit_size > 0.0 && p >= 2.8 {
-            fruit_art(pm, ts, gr, gi, add(c.at(0.75 * g), (side * nest_r * 0.25, nest_r * 0.35)), fruit, fruit_size * 0.55 * g);
-        }
-        if matches!(form, Form::Tree | Form::Vine | Form::Tufts) && !kind_is_clover(gi.kind) && flower_k > 0.0 && !odd {
-            big_flower(pm, gr.swing(ts), gr, gi, add(c.at(0.55 * g), (-side * nest_r * 0.2, -nest_r * 0.15)), (3.6 + 1.0 * p) * flower_k * g);
-        }
-        if form == Form::Vine && p >= 1.2 {
-            let k = smooth(clamp01((p - 1.2) / 0.8)) * g;
-            let from = c.at(0.5 * g);
-            let end = add(from, (side * 5.0 * k, (22.0 + 8.0 * p) * k));
-            let end = (end.0, end.1.min(SOIL.1 - 8.0));
-            let strand = Curve { a: from, c: add(from, (-side * 10.0 * k, 12.0 * k)), b: end };
-            stalk(pm, ts, strand.path_to(1.0), 1.6, brush);
-            for a in [-0.9f32, 0.9] {
-                leaf(pm, ts, strand.at(0.6), a + 1.57 * side, 8.0 * k, 4.0 * k, leaves);
-            }
-            ellipse_at(pm, ts, add(end, (0.0, 2.5 * k)), (2.5 * k, 2.5 * k), 0.0, Some(brush), col(WHITE, 0.0));
-        }
-        if p >= 3.4 && !matches!(form, Form::Caps | Form::Shards | Form::Fronds | Form::Arms) {
+        if p >= 3.4 && !matches!(form, Form::Caps | Form::Shards | Form::Fronds | Form::Arms | Form::Pads) {
             let k = smooth(clamp01((p - 3.4) / 0.9)) * g;
             let from = c.at(0.55 * g);
             let twig = Curve { a: from, c: add(from, (side * 8.0 * k, -12.0 * k)), b: add(from, (-side * 6.0 * k, -26.0 * k)) };
@@ -3821,14 +3735,7 @@ fn giant_front(pm: &mut PixmapMut<'_>, ts: Transform, gr: &Grow, gi: &Giant, fru
                 fruit_art(pm, ts, gr, gi, add(twig.b, (0.0, -fruit.ry * fruit_size * 0.35 * k)), fruit, fruit_size * 0.5 * k);
             }
         }
-        if p >= 4.6 && i % 3 == 0 && matches!(form, Form::Tree | Form::Vine) {
-            let k = smooth(clamp01((p - 4.6) / 0.8)) * g;
-            let from = c.at(0.8 * g);
-            let size = fruit_size * 0.6 * k;
-            string(pm, ts, from, (from.0, from.1 + 22.0 * k));
-            fruit_art(pm, ts, gr, gi, (from.0, from.1 + 22.0 * k + fruit.ry * size), fruit, size);
-        }
-        if p >= 3.8 && !matches!(form, Form::Caps | Form::Shards | Form::Fronds | Form::Arms) {
+        if p >= 3.8 && !matches!(form, Form::Caps | Form::Shards | Form::Fronds | Form::Arms | Form::Pads) {
             let k = smooth(clamp01((p - 3.8) / 0.8)) * g;
             let at = c.at(0.9 * g);
             for a in [-1.1f32, -0.55, 0.0, 0.55, 1.1] {
@@ -3839,10 +3746,6 @@ fn giant_front(pm: &mut PixmapMut<'_>, ts: Transform, gr: &Grow, gi: &Giant, fru
     giant_crown(pm, ts, gr, gi, fruit);
 }
 
-fn kind_is_clover(kind: PlantKind) -> bool {
-    kind == PlantKind::FourLeafClover
-}
-
 /// The top of the leader: the biggest fruit or flower, with a glow and orbiting stars at the last stages.
 fn giant_crown(pm: &mut PixmapMut<'_>, ts: Transform, gr: &Grow, gi: &Giant, fruit: &Fruit) {
     let open = gi.crown_open();
@@ -3850,6 +3753,7 @@ fn giant_crown(pm: &mut PixmapMut<'_>, ts: Transform, gr: &Grow, gi: &Giant, fru
         return;
     }
     let (cx, cy) = gi.crown(gr);
+    let cy = if gi.spec.form == Form::Crown(Crown::Rosette) { cy + crown::ROSETTE_DROP } else { cy };
     let p = gi.p;
     let leaves = gr.leaf(gi.spec.leaf);
     let size = gi.fruit_size(fruit, 1.0 + 0.4 * p, 34.0) * open;
@@ -3887,14 +3791,14 @@ fn giant_crown(pm: &mut PixmapMut<'_>, ts: Transform, gr: &Grow, gi: &Giant, fru
             }
             big_flower(pm, gr.swing(ts), gr, gi, (cx, cy - 6.0 * open), 5.0 * open);
         }
-        _ if kind_is_clover(gi.kind) => {
+        Form::Crown(Crown::Meadow) => {
             clover_leaf(pm, ts, (cx, cy), 0.785, (9.0 + 2.4 * p) * open, leaves);
         }
         _ => {
             for a in [-1.2f32, -0.6, 0.0, 0.6, 1.2] {
                 leaf(pm, ts, (cx, cy + 6.0 * open), a, (13.0 + 2.6 * p) * open, (6.0 + 1.0 * p) * open, leaves);
             }
-            let hang = if gi.spec.form == Form::Arms { -0.6 } else { 0.5 };
+            let hang = if matches!(gi.spec.form, Form::Arms | Form::Crown(Crown::Rosette)) { -0.6 } else { 0.5 };
             fruit_art(pm, ts, gr, gi, (cx, cy + fruit.ry * size * hang), fruit, size);
         }
     }
@@ -4275,11 +4179,12 @@ mod tests {
         PotView { butterfly: true, sparkle: Some(0.4), t: 1.7, fx: busy_fx(), ..looked(kind, 5.6, 11, RareVariant::None) }
     }
 
-    /// Fingerprints of the 0.3.0 art (lit leaves, leaf canopies, shaded fruit); update them only for a deliberate change of the plant art.
+    /// Fingerprints of the 0.3.0 art (lit leaves, leaf canopies, shaded fruit) on a pot with the kit's contact shadow; update them only for a
+    /// deliberate change of the plant or pot art.
     const GOLDEN: [u64; 21] = [
-        0x9adc21fafd47446c, 0x159a65001089eeca, 0xfa8eb9d5b8a5b09b, 0xbd3c54d2316a4be0, 0xd0f6701f713d4594, 0x28bd48576a013a8b, 0x94de43a37cd8c7b6,
-        0x7073a09413159060, 0xd7031b8fee5022f6, 0x93737d6566cc9695, 0x2836a1abad92c8ec, 0x89731a2108173a00, 0x594e41caa3408fce, 0x0b7e091dcbba04b1,
-        0x3d13622b595adc58, 0xccfe06a54ac4ac46, 0xc9d955276c78b54a, 0x15a74b62edf56a20, 0xdb2d247d0f92629c, 0xbe6db00fe3e6a34f, 0x67169a88ecb384c0,
+        0xdfcc0e163bac09af, 0x551d0015bbaab381, 0xc7fbe5da62928830, 0x1c89c4ffb1d714fb, 0xba45ea56e686a4e7, 0x1d33bb61a6a53ea0, 0xe3f5eb51d74257c5,
+        0xadd87b4b0a380b7b, 0x37f2d227cb28ff05, 0x663052c9360e92be, 0x56263f080f3d6a2f, 0xd7874ef51a680e1b, 0x1fecbb51a4236ced, 0x5841732dfcac9662,
+        0x33304a75a6858003, 0x5939c61002586c15, 0x50ce77d27d2f0c01, 0x0ebb651df67a7e3b, 0x8ad04c3264ded01f, 0x81dbe9680f6c1b0c, 0x9788e3ec5e7db2db,
     ];
 
     #[test]
@@ -4436,6 +4341,26 @@ mod tests {
         for kind in PlantKind::ALL {
             giant_sheet(kind);
         }
+    }
+
+    /// Review sheet: every kind at the top stage for four seeds side by side (scale 0.35), one row per kind.
+    #[test]
+    #[ignore]
+    fn garden_giant_seeds() {
+        let (scale, seeds) = (0.35, [1u32, 2, 3, 4]);
+        let rows: Vec<Vec<Pixmap>> = PlantKind::ALL
+            .into_iter()
+            .map(|kind| seeds.iter().map(|&seed| paint_giant(&PotView { giant: 6.0, ..looked(kind, 6.0, seed, RareVariant::None) }, scale).0).collect())
+            .collect();
+        let (cw, ch) = (rows[0][0].width(), rows[0][0].height());
+        let mut sheet = Pixmap::new(cw * seeds.len() as u32, ch * rows.len() as u32).expect("sheet");
+        sheet.fill(Color::from_rgba8(236, 240, 244, 255));
+        for (r, row) in rows.iter().enumerate() {
+            for (c, pm) in row.iter().enumerate() {
+                sheet.draw_pixmap((c as u32 * cw) as i32, (r as u32 * ch) as i32, pm.as_ref(), &tiny_skia::PixmapPaint::default(), Transform::identity(), None);
+            }
+        }
+        render::save_png_sheet(&sheet, "garden_giant_seeds").expect("sheet written");
     }
 
     /// Review sheet: every plant at the seven stages for seed 0, two other seeds, golden and rainbow; plus overviews, extras, held fruit and an interaction frame.

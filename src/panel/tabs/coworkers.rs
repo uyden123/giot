@@ -62,6 +62,7 @@ pub fn page(view: &PanelView<'_>) -> Page {
 
     f.heading("Đồng nghiệp đang online", 1);
     if !cw.lan_on {
+        f.neighbors_picture();
         f.note("Bật \"Sang nhà hàng xóm (LAN)\" và đặt Nickname trong Cài đặt để trêu, sang chơi và trồng cây chung với đồng nghiệp cùng mạng.", Tone::Soft);
         f.buttons(vec![("Tới Cài đặt".to_string(), "Mở các tùy chọn của Giọt".to_string(), Act::Goto(Tab::Settings), true)]);
         return f.finish();
@@ -71,6 +72,7 @@ pub fn page(view: &PanelView<'_>) -> Page {
         return f.finish();
     }
     if cw.neighbors.is_empty() {
+        f.neighbors_picture();
         f.note("Chưa thấy ai cùng mã phòng. Đồng nghiệp cần bật LAN, cùng Mã phòng, và dùng Giọt 0.2.0 trở lên (trêu và cây chung cần cả hai bên dùng 0.3.1 trở lên).", Tone::Soft);
         recent_section(&mut f, cw);
         return f.finish();

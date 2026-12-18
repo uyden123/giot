@@ -2,6 +2,7 @@
 //! Widgets are stateless; `Panel` holds hover, scroll and the text-field caret. Hand-drawn look comes from `theme::wobble`.
 
 use super::theme::{self, color, frame_ts, Icon, Rgb, INK, INK_SOFT, PAPER, PAPER_DIM, PAPER_EDGE, STAMP_RED, TAPES, TAPE_CORAL, TAPE_TEAL};
+use super::thumb::{self, Thumb};
 use crate::geom::{PointF, RectF};
 use crate::render::text::{Face, Fonts};
 use crate::render::{fill, stroke};
@@ -26,8 +27,8 @@ pub enum WidgetKind {
     TextField { focused: bool, caret: Option<usize> },
     /// A choice among a few labels, joined by `|` in the label.
     Choice { selected: usize, count: usize },
-    /// An item tile with a count badge and an optional "worn" stamp.
-    Tile { count: u32, worn: bool, icon: Icon, tint: Rgb },
+    /// An item tile with a count badge and an optional "worn" stamp; `thumb` replaces the stamp icon with the item's own picture.
+    Tile { count: u32, worn: bool, icon: Icon, tint: Rgb, thumb: Option<Thumb> },
     /// A small square slot (a sticker, a secret): `on` is found.
     Cell { on: bool, icon: Icon, tint: Rgb },
     /// A taped index tab at the top of the sheet.
@@ -196,7 +197,7 @@ pub fn draw_widget(pm: &mut PixmapMut<'_>, w: &Placed, label: &str, hover: bool,
                 pen.centred(pm, fonts, face, 12.0, INK, a, names.get(i).copied().unwrap_or(""), (r.left + r.right) * 0.5, 0.0, bh, cell - 8.0);
             }
         }
-        WidgetKind::Tile { count, worn, icon, tint } => {
+        WidgetKind::Tile { count, worn, icon, tint, thumb } => {
             let r = local.translate(0.0, if live { -1.5 } else { 0.0 });
             if w.enabled {
                 theme::card(pm, ts, &r, seed, if live { PAPER_EDGE } else { PAPER }, 0.0);
@@ -204,11 +205,18 @@ pub fn draw_widget(pm: &mut PixmapMut<'_>, w: &Placed, label: &str, hover: bool,
                 theme::dashed_box(pm, ts, &r, seed, INK_SOFT);
             }
             let (cx, cy) = (bw * 0.5, r.top + 26.0);
-            if w.enabled {
-                theme::stamp_ring(pm, ts, cx, cy, 19.0, seed, if worn { STAMP_RED } else { INK_SOFT }, 150);
-                theme::icon(pm, ts, icon, cx, cy, 13.0, INK, tint);
-            } else {
-                theme::icon(pm, ts, Icon::Lock, cx, cy, 11.0, INK_SOFT, PAPER_DIM);
+            match thumb {
+                Some(t) => {
+                    if worn {
+                        theme::stamp_ring(pm, ts, cx, cy, 21.0, seed, STAMP_RED, 150);
+                    }
+                    thumb::draw(pm, ts, t, cx, cy + 19.0, 36.0, (!w.enabled).then_some(INK_SOFT), live);
+                }
+                None if w.enabled => {
+                    theme::stamp_ring(pm, ts, cx, cy, 19.0, seed, if worn { STAMP_RED } else { INK_SOFT }, 150);
+                    theme::icon(pm, ts, icon, cx, cy, 13.0, INK, tint);
+                }
+                None => theme::icon(pm, ts, icon, cx, cy, 13.0, INK_SOFT, PAPER_DIM),
             }
             let ink = if w.enabled { INK } else { INK_SOFT };
             let mut lines = fonts.wrap(Face::Ui, 12.0 * k, label, (bw - 8.0) * k);

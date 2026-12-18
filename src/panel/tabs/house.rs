@@ -3,6 +3,7 @@
 use super::{fraction, unlock_vi, Act, Flow, Page, TileSpec, Tone};
 use crate::house::{DecorCategory, DecorId};
 use crate::panel::theme::{tint, Icon};
+use crate::panel::thumb::Thumb;
 use crate::panel::{PanelAction, PanelView};
 
 pub fn page(view: &PanelView<'_>) -> Page {
@@ -39,9 +40,9 @@ pub fn page(view: &PanelView<'_>) -> Page {
                 if state.unlocked.contains(&d.id) {
                     let placed = state.placed.iter().any(|p| p.decor == id);
                     let hint = if placed { format!("{}: đang đặt trong nhà. Bấm để cất đi.", d.name) } else { format!("{}: bấm để đặt vào nhà.", d.name) };
-                    TileSpec { label: d.name.clone(), count: 0, worn: placed, icon: Icon::Frame, tint: tint(usize::from(d.id)), act: Act::Do(PanelAction::PlaceDecor(id)), enabled: true, hint }
+                    TileSpec { label: d.name.clone(), count: 0, worn: placed, icon: Icon::Frame, tint: tint(usize::from(d.id)), thumb: Some(Thumb::Decor(id)), act: Act::Do(PanelAction::PlaceDecor(id)), enabled: true, hint }
                 } else {
-                    TileSpec { label: d.name.clone(), count: 0, worn: false, icon: Icon::Frame, tint: tint(usize::from(d.id)), act: Act::None, enabled: false, hint: format!("Chưa có. {}.", unlock_vi(d.unlock)) }
+                    TileSpec { label: d.name.clone(), count: 0, worn: false, icon: Icon::Frame, tint: tint(usize::from(d.id)), thumb: Some(Thumb::Decor(id)), act: Act::None, enabled: false, hint: format!("Chưa có. {}.", unlock_vi(d.unlock)) }
                 }
             })
             .collect();

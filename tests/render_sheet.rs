@@ -265,7 +265,7 @@ fn bubbles(fonts: &mut Fonts) {
             let placement = bubble::place(layout.size, anchor, speaker, work, scale);
             let r = placement.rect.to_rect_i();
             let mut piece = Pixmap::new(r.width().max(1) as u32, r.height().max(1) as u32).expect("bubble pixmap");
-            bubble::draw(&mut piece.as_mut(), spec, &layout, &placement, layout.chars, *hover, fonts);
+            bubble::draw(&mut piece.as_mut(), spec, &layout, &placement, layout.chars, *hover, 1.0, fonts);
             s.paste(&piece, PointF::new(r.left as f32, r.top as f32));
             s.caption(fonts, i, label);
         }

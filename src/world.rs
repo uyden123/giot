@@ -656,6 +656,11 @@ fn setting_index(section: &str, key: &str) -> Option<usize> {
     crate::settings::FIELDS.iter().position(|f| f.section == section && f.key == key)
 }
 
+/// Layers that stand in the world and take the time-of-day grade (docs/arch/architecture.md § Art kit, light and grade); bubbles, cards and the notebook keep their colors.
+pub(crate) fn takes_daylight(layer: LayerId) -> bool {
+    matches!(layer, LayerId::Giot | LayerId::Cast | LayerId::Visitor | LayerId::Garden | LayerId::House | LayerId::Prop | LayerId::Companion)
+}
+
 fn in_shift(cfg: &Config, now: LocalDateTime) -> bool {
     matches!(work_phase(&cfg.schedule, now), WorkPhase::Working | WorkPhase::Lunch)
 }
@@ -1111,6 +1116,9 @@ impl World {
                     show.render(layer, pm, fonts, &self.core);
                 }
             }
+        }
+        if takes_daylight(layer) {
+            crate::render::kit::Grade::at(u32::from(self.last_now.time.minutes())).seasoned(self.last_now.date).apply(pm);
         }
     }
 

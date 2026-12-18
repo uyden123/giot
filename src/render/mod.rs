@@ -3,6 +3,7 @@
 pub mod cards;
 pub mod garden;
 pub mod house;
+pub mod kit;
 pub mod particles;
 pub mod postcard;
 pub mod props;

@@ -5,6 +5,7 @@ use super::{capitalized, fraction, owned_tile, Act, Flow, Page, TileSpec, Tone};
 use crate::economy::ItemRef;
 use crate::garden::{PlantKind, GIANT_STAGES_MAX};
 use crate::panel::theme::{tint, Icon};
+use crate::panel::thumb::Thumb;
 use crate::panel::PanelView;
 use crate::pots::{PotId, POT_COUNT};
 
@@ -59,12 +60,12 @@ pub fn page(view: &PanelView<'_>) -> Page {
                     if tall > 0 {
                         hint.push_str(&format!(", cao nhất {tall} tầng"));
                     }
-                    TileSpec { label: p.name_vi().to_string(), count: e.count, worn: false, icon: Icon::Leaf, tint: tint(i), act: Act::None, enabled: true, hint }
+                    TileSpec { label: p.name_vi().to_string(), count: e.count, worn: false, icon: Icon::Leaf, tint: tint(i), thumb: Some(Thumb::Fruit(*p)), act: Act::None, enabled: true, hint }
                 }
-                None if p.is_secret() && !g.secrets.contains(p) => TileSpec { label: "???".to_string(), count: 0, worn: false, icon: Icon::Leaf, tint: tint(i), act: Act::None, enabled: false, hint: "Một loại cây bí mật, chưa ai thấy. Thỉnh thoảng nó mọc ra khi bạn chăm vườn đều.".to_string() },
+                None if p.is_secret() && !g.secrets.contains(p) => TileSpec { label: "???".to_string(), count: 0, worn: false, icon: Icon::Leaf, tint: tint(i), thumb: None, act: Act::None, enabled: false, hint: "Một loại cây bí mật, chưa ai thấy. Thỉnh thoảng nó mọc ra khi bạn chăm vườn đều.".to_string() },
                 None => {
                     let hint = if p.min_level() > 1 { format!("Chưa hái quả nào. Mở khi thân với Giọt tới bậc {}.", p.min_level()) } else { "Chưa hái quả nào.".to_string() };
-                    TileSpec { label: p.name_vi().to_string(), count: 0, worn: false, icon: Icon::Leaf, tint: tint(i), act: Act::None, enabled: false, hint }
+                    TileSpec { label: p.name_vi().to_string(), count: 0, worn: false, icon: Icon::Leaf, tint: tint(i), thumb: Some(Thumb::Fruit(*p)), act: Act::None, enabled: false, hint }
                 }
             }
         })

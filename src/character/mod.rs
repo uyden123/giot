@@ -231,6 +231,42 @@ pub struct DrawParams<'a> {
     pub alive: AliveFrame,
 }
 
+impl DrawParams<'static> {
+    /// Upright, neutral parameters: geometry queries and still pictures.
+    pub fn plain(pose: Pose, scale: f32, plumpness: f32) -> DrawParams<'static> {
+        DrawParams {
+            pose,
+            expr: expression::params(expression::Expression::Neutral),
+            t: 0.0,
+            look: PointF::default(),
+            blink: 0.0,
+            squash: 1.0,
+            rotation: 0.0,
+            flip_x: false,
+            plumpness,
+            accessories: &[],
+            held: None,
+            tint: None,
+            dissolve: 0.0,
+            scale,
+            talking: false,
+            leaving: false,
+            alive: AliveFrame::NEUTRAL,
+        }
+    }
+}
+
+/// Strength of the contact shadow under the feet: 1 standing, fading as the body lifts `lift` logical px off the ground line, `None`
+/// while the feet rest on nothing (sitting over an edge, hanging, held, falling, riding). The art does not know where the ground is, so the pose decides.
+pub fn ground_contact(pose: Pose, lift: f32) -> Option<f32> {
+    let airborne = matches!(
+        pose,
+        Pose::Sit { .. } | Pose::Hang | Pose::Held { .. } | Pose::Fall | Pose::Jump | Pose::Swing { .. } | Pose::Split { .. } | Pose::Skate { .. } | Pose::Puddle { .. } | Pose::Cartwheel { .. }
+    );
+    let lift = if lift.is_finite() { lift.max(0.0) } else { 0.0 };
+    (!airborne).then(|| crate::anim::clamp01(1.0 - lift / 70.0)).filter(|k| *k > 0.05)
+}
+
 /// Which part of an actor a point is on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Region {

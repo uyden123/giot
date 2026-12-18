@@ -350,6 +350,14 @@ impl ArmSpec {
     }
 }
 
+/// The contact shadow under a cast member standing on the ground, `half_w` logical px either side of the feet at rest.
+pub(super) fn draw_ground_shadow(pm: &mut PixmapMut<'_>, feet: PointF, rig: &Rig, p: &DrawParams<'_>, half_w: f32) {
+    if let Some(k) = crate::character::ground_contact(p.pose, rig.motion.lift) {
+        let ground = Transform::from_translate(feet.x, feet.y).pre_scale(rig.scale, rig.scale);
+        render::kit::contact_shadow(pm, ground, 0.0, -3.5, half_w * (1.0 - 0.3 * (1.0 - k)), 5.5, render::kit::CONTACT_ALPHA * k);
+    }
+}
+
 /// Local logical px (origin at the feet, y down) to pixmap px for one frame of one actor.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Rig {

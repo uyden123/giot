@@ -8,7 +8,7 @@ use crate::character::expression::Eyes;
 use crate::character::face::{self, FaceGeom};
 use crate::character::{BodyAnchors, Character, CharacterId, DrawParams, HitRegions};
 use crate::geom::{PointF, RectF};
-use crate::render;
+use crate::render::{self, kit};
 use tiny_skia::{GradientStop, LinearGradient, Paint, PathBuilder, PixmapMut, Point, SpreadMode, Transform};
 
 const INK: [u8; 3] = [122, 74, 44];
@@ -17,6 +17,7 @@ const TEA_DEEP: [u8; 3] = [212, 156, 104];
 const FOAM: [u8; 3] = [249, 233, 210];
 const PEARL: [u8; 3] = [74, 44, 32];
 const PEARL_INK: [u8; 3] = [46, 26, 18];
+const PEARL_LIT: [u8; 3] = [140, 96, 74];
 const LID: [u8; 3] = [253, 251, 247];
 const STRAW: [u8; 3] = [246, 142, 178];
 const STRAW_INK: [u8; 3] = [176, 70, 112];
@@ -112,6 +113,7 @@ impl Character for TraSua {
 
 fn paint(pm: &mut PixmapMut<'_>, feet: PointF, p: &DrawParams<'_>) {
     let rig = Rig::new(feet, p, 0.0);
+    super::draw_ground_shadow(pm, feet, &rig, p, 34.0);
     let ink = tone(INK, 1.0, p.expr.saturation);
     let arm_colors = (tone(TEA, 1.0, p.expr.saturation), ink);
     draw_arms(pm, &rig, &ARMS, false, ARM_W, arm_colors);
@@ -172,17 +174,27 @@ fn draw_cup(pm: &mut PixmapMut<'_>, rig: &Rig, p: &DrawParams<'_>) {
         None => paint.set_color(c(TEA, 1.0)),
     }
     pm.fill_path(&cup, &paint, tiny_skia::FillRule::Winding, rig.ts, None);
+    let gloss = p.expr.gloss.clamp(0.0, 1.0);
+    // Clear plastic: the lit side catches a sheen, the far side sinks into shade.
+    let across = vec![
+        GradientStop::new(0.0, kit::rgb(WHITE, 0.16 + 0.1 * gloss)),
+        GradientStop::new(0.3, kit::rgb(WHITE, 0.0)),
+        GradientStop::new(0.7, kit::rgb(kit::SHADOW_TINT, 0.0)),
+        GradientStop::new(1.0, kit::rgb(kit::SHADOW_TINT, 0.2)),
+    ];
+    if let Some(shader) = LinearGradient::new(Point::from_xy(-CUP_TOP_HW, 0.0), Point::from_xy(CUP_TOP_HW, 0.0), across, SpreadMode::Pad, Transform::identity()) {
+        kit::fill_with(pm, &cup, shader, rig.ts);
+    }
 
     for (x, y) in pearl_positions(p.t, rig.roll(), rig.motion.lift) {
         if let Some(pearl) = render::circle(x, y, PEARL_R) {
-            render::fill(pm, &pearl, c(PEARL, 1.0), rig.ts);
+            kit::fill_with(pm, &pearl, kit::sphere_shader(x, y, PEARL_R, c(PEARL_LIT, 1.0), c(PEARL, 1.0), c(PEARL_INK, 1.0)), rig.ts);
             render::stroke(pm, &pearl, c(PEARL_INK, 1.0), 1.0, rig.ts);
         }
-        if let Some(shine) = render::circle(x - 1.7, y - 1.9, 1.5) {
-            render::fill(pm, &shine, c(WHITE, 0.6), rig.ts);
+        if let Some(shine) = render::circle(x - 1.9, y - 2.1, 1.3) {
+            render::fill(pm, &shine, c(WHITE, 0.85), rig.ts);
         }
     }
-    let gloss = p.expr.gloss.clamp(0.0, 1.0);
     if let Some(stripe) = rounded_poly(&[(-30.0, -62.0), (-25.0, -62.0), (-19.5, -24.0), (-23.5, -24.0)], 2.5) {
         render::fill(pm, &stripe, c(WHITE, 0.4 * gloss), rig.ts);
     }

@@ -7,9 +7,9 @@ use super::expression::{Brows, Eyes, ExpressionParams, Mouth};
 use crate::anim::clamp01;
 use crate::geom::PointF;
 use crate::render::particles::shape;
-use crate::render::{fill, stroke};
+use crate::render::{fill, kit, stroke};
 use std::f32::consts::{PI, TAU};
-use tiny_skia::{Color, PathBuilder, PixmapMut, Transform};
+use tiny_skia::{Color, GradientStop, LinearGradient, PathBuilder, PixmapMut, Point, SpreadMode, Transform};
 
 /// Face layout in pixmap px.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -239,9 +239,28 @@ impl Face {
         let (rx, ry) = (0.8 * r, r);
         let (ox, oy) = (self.look.x * 0.2 * r, self.look.y * 0.15 * r);
         let cut = -ry + 2.0 * ry * lid;
-        self.fill_path(pm, shape::lidded_ellipse(ox, oy, rx, ry, cut), self.ink(1.0), ts);
+        if let Some(eye) = shape::lidded_ellipse(ox, oy, rx, ry, cut) {
+            let stops = vec![
+                GradientStop::new(0.0, self.ink(1.0)),
+                GradientStop::new(0.5, self.mix_ink(IRIS_GLOW, 0.22, 1.0)),
+                GradientStop::new(1.0, self.mix_ink(IRIS_GLOW, 0.6, 1.0)),
+            ];
+            match LinearGradient::new(Point::from_xy(0.0, oy - ry), Point::from_xy(0.0, oy + ry), stops, SpreadMode::Pad, Transform::identity()) {
+                Some(shader) => kit::fill_with(pm, &eye, shader, ts),
+                None => fill(pm, &eye, self.ink(1.0), ts),
+            }
+        }
+        let pupil = shape::lidded_ellipse(ox + self.look.x * 0.06 * r, oy - 0.06 * ry, 0.4 * rx, 0.46 * ry, cut);
+        self.fill_path(pm, pupil, self.ink(0.7), ts);
         let glow = shape::lidded_ellipse(ox + self.look.x * 0.05 * r, oy + 0.42 * ry, 0.6 * rx, 0.45 * ry, cut);
-        self.fill_path(pm, glow, self.mix_ink(IRIS_GLOW, 0.65, 0.9), ts);
+        self.fill_path(pm, glow, self.mix_ink(IRIS_GLOW, 0.72, 0.85), ts);
+        if cut < 0.1 * ry {
+            let mut ring = PathBuilder::new();
+            let (a0, a1) = (0.18 * PI, 0.82 * PI);
+            ring.move_to(ox + 0.8 * rx * a0.cos(), oy + 0.8 * ry * a0.sin());
+            shape::arc(&mut ring, ox, oy, 0.8 * rx, 0.8 * ry, a0, a1);
+            self.stroke_path(pm, ring, self.mix_ink(IRIS_GLOW, 0.9, 0.55), 0.07 * r, ts);
+        }
         if teary {
             self.fill_path(pm, shape::lidded_ellipse(ox, oy, rx, ry, cut.max(oy + 0.3 * ry)), self.c(TEAR_POOL, 0.5), ts);
             let mut pb = PathBuilder::new();

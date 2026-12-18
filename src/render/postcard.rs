@@ -738,7 +738,7 @@ mod tests {
                 let work = RectF::new(0.0, 0.0, sheet.width() as f32, sheet.height() as f32);
                 let p = bubble::place(l.size, PointF::new(card_box.center().x, card_box.top), card_box, work, scale);
                 let mut layer = Pixmap::new(p.rect.width() as u32, p.rect.height() as u32).unwrap();
-                bubble::draw(&mut layer.as_mut(), &strip, &l, &p, l.chars, None, &mut fonts);
+                bubble::draw(&mut layer.as_mut(), &strip, &l, &p, l.chars, None, 1.0, &mut fonts);
                 sheet.draw_pixmap(p.rect.left as i32, p.rect.top as i32, layer.as_ref(), &PixmapPaint::default(), Transform::identity(), None);
             }
             crate::render::save_png_sheet(&sheet, &format!("render_text_postcard_{scale}x")).unwrap();

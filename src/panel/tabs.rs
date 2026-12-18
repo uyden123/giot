@@ -13,6 +13,7 @@ pub mod shop;
 pub mod style;
 
 use super::theme::{self, Icon, Rgb, INK, INK_SOFT, STAMP_RED};
+use super::thumb::Thumb;
 use super::widgets::{self, Placed, WidgetKind};
 use super::{Panel, PanelAction, PanelView, Tab};
 use crate::economy::ItemRef;
@@ -28,6 +29,7 @@ pub const TILE_H: f32 = 84.0;
 const TILE_GAP: f32 = 6.0;
 const TILES_PER_ROW: usize = 5;
 const ROW_GAP: f32 = 6.0;
+const NEIGHBORS_H: f32 = 96.0;
 /// Characters of 12 px text that fit one line of the content.
 const WRAP_CHARS: usize = 66;
 
@@ -65,9 +67,11 @@ pub enum Item {
     Text { x: f32, y: f32, text: String, tone: Tone, size: f32, bold: bool, max_w: f32 },
     Widget { rect: RectF, kind: WidgetKind, label: String, hint: String, act: Act, enabled: bool },
     Bar { rect: RectF, frac: f32, tone: usize },
-    Icon { x: f32, y: f32, icon: Icon, tint: Rgb, faded: bool },
+    Icon { x: f32, y: f32, icon: Icon, tint: Rgb, faded: bool, thumb: Option<Thumb> },
     /// A potted plant drawn by `render::garden` in a `w x h` box (the shared tree).
     Plant { rect: RectF, plant: crate::garden::PlantKind, growth: f32, seed: u32 },
+    /// Two Giọts waving to each other over a sapling (the empty neighbor list).
+    Neighbors { rect: RectF },
 }
 
 /// A tab laid out in logical px, origin at the content's top-left, scrolling vertically.
@@ -109,6 +113,7 @@ pub struct TileSpec {
     pub worn: bool,
     pub icon: Icon,
     pub tint: Rgb,
+    pub thumb: Option<Thumb>,
     pub act: Act,
     pub enabled: bool,
     pub hint: String,
@@ -188,7 +193,7 @@ impl Flow {
             let (col, row) = (i % TILES_PER_ROW, i / TILES_PER_ROW);
             let x = 1.0 + col as f32 * (TILE_W + TILE_GAP);
             let dy = row as f32 * (TILE_H + TILE_GAP);
-            self.widget_at(x, dy, TILE_W, TILE_H, WidgetKind::Tile { count: t.count, worn: t.worn, icon: t.icon, tint: t.tint }, t.label, t.hint, t.act, t.enabled);
+            self.widget_at(x, dy, TILE_W, TILE_H, WidgetKind::Tile { count: t.count, worn: t.worn, icon: t.icon, tint: t.tint, thumb: t.thumb }, t.label, t.hint, t.act, t.enabled);
         }
         if n > 0 {
             self.y += n.div_ceil(TILES_PER_ROW) as f32 * (TILE_H + TILE_GAP) + 4.0;
@@ -216,9 +221,20 @@ impl Flow {
         self.y += size + 8.0;
     }
 
+    /// The empty-neighbors picture across the content width; the flow moves past it.
+    pub fn neighbors_picture(&mut self) {
+        self.items.push(Item::Neighbors { rect: RectF::from_xywh(CONTENT_W * 0.5 - 110.0, self.y, 220.0, NEIGHBORS_H) });
+        self.y += NEIGHBORS_H + ROW_GAP;
+    }
+
     /// A decorative stamp icon centred at `(x, dy from the flow)`.
     pub fn icon_at(&mut self, x: f32, dy: f32, icon: Icon, tint: Rgb, faded: bool) {
-        self.items.push(Item::Icon { x, y: self.y + dy, icon, tint, faded });
+        self.items.push(Item::Icon { x, y: self.y + dy, icon, tint, faded, thumb: None });
+    }
+
+    /// `item`'s own picture centred at `(x, dy from the flow)` (accessories tried on Giọt in `skin`), its stamp when it has none.
+    pub fn item_at(&mut self, x: f32, dy: f32, item: ItemRef, skin: crate::skins::SkinId, faded: bool) {
+        self.items.push(Item::Icon { x, y: self.y + dy, icon: item_icon(item), tint: theme::tint(0), faded, thumb: Thumb::of(item, skin) });
     }
 
     /// A row of height `h`: text on the left (fitted), buttons right-aligned. The flow moves past it.
@@ -326,14 +342,19 @@ pub fn draw_page(pm: &mut PixmapMut<'_>, page: &Page, content: RectF, scroll: f3
                     crate::render::stroke(pm, &p, theme::color(INK_SOFT, 220), 1.0, ts);
                 }
             }
-            Item::Icon { x, y, icon, tint, faded } => {
+            Item::Icon { x, y, icon, tint, faded, thumb } => {
                 let (px, py) = at(*x, *y);
                 if py < top || py > bottom {
                     continue;
                 }
                 let ts = theme::frame_ts(k, px, py);
-                theme::stamp_ring(pm, ts, 0.0, 0.0, 16.0, index as u32 + 5, if *faded { INK_SOFT } else { STAMP_RED }, if *faded { 110 } else { 170 });
-                theme::icon(pm, ts, *icon, 0.0, 0.0, 10.0, if *faded { INK_SOFT } else { INK }, *tint);
+                match thumb {
+                    Some(t) => super::thumb::draw(pm, ts, *t, 0.0, 19.0, 36.0, None, false),
+                    None => {
+                        theme::stamp_ring(pm, ts, 0.0, 0.0, 16.0, index as u32 + 5, if *faded { INK_SOFT } else { STAMP_RED }, if *faded { 110 } else { 170 });
+                        theme::icon(pm, ts, *icon, 0.0, 0.0, 10.0, if *faded { INK_SOFT } else { INK }, *tint);
+                    }
+                }
             }
             Item::Plant { rect, plant, growth, seed } => {
                 let (px, py) = at(rect.left, rect.top);
@@ -350,6 +371,13 @@ pub fn draw_page(pm: &mut PixmapMut<'_>, page: &Page, content: RectF, scroll: f3
                 };
                 crate::render::garden::draw(pm, &view, PointF::new(px + rect.width() * 0.5 * k, py + rect.height() * k), s);
             }
+            Item::Neighbors { rect } => {
+                let (px, py) = at(rect.left, rect.top);
+                if py + rect.height() * k < top || py > bottom {
+                    continue;
+                }
+                draw_neighbors(pm, PointF::new(px, py), rect.width() * k, rect.height() * k);
+            }
             Item::Widget { label, .. } => {
                 let w = placed_widget(page, index, content, scroll, k);
                 if let Some(mut w) = w {
@@ -362,6 +390,19 @@ pub fn draw_page(pm: &mut PixmapMut<'_>, page: &Page, content: RectF, scroll: f3
                 }
             }
         }
+    }
+}
+
+/// Two Giọts, one in another skin, waving across a sapling: the neighbor list is empty but the idea is visible.
+fn draw_neighbors(pm: &mut PixmapMut<'_>, origin: PointF, w: f32, h: f32) {
+    use crate::character::{expression, giot::GiotCharacter, Character, DrawParams, Pose};
+    let ground = origin.y + h - 4.0;
+    let s = h / 150.0;
+    let sapling = crate::render::garden::PotView { plant: crate::garden::PlantKind::Apple, growth: 1.6, freshness: 1.0, ..Default::default() };
+    crate::render::garden::draw(pm, &sapling, PointF::new(origin.x + 0.5 * w, ground), h * 0.62 / crate::garden::PLANT_BOX_H);
+    for (x, flip, skin, phase) in [(0.2, false, crate::skins::SkinId::Classic, 0.25), (0.8, true, crate::skins::SkinId::ALL[3], 0.65)] {
+        let p = DrawParams { expr: expression::params(expression::Expression::Happy), flip_x: flip, ..DrawParams::plain(Pose::Wave { phase }, s, 1.0) };
+        GiotCharacter::with_skin(skin).draw(pm, PointF::new(origin.x + x * w, ground), &p);
     }
 }
 
@@ -443,7 +484,8 @@ pub fn item_hint(item: ItemRef) -> &'static str {
 /// An owned item as a tile; consumables carry their count, the rest a "worn" check.
 pub fn owned_tile(item: ItemRef, view: &PanelView<'_>, count: u32, worn: bool, tint: Rgb) -> TileSpec {
     let act = if item.is_consumable() { PanelAction::Use(item) } else { PanelAction::Equip(item) };
-    TileSpec { label: item_label(item, view), count, worn, icon: item_icon(item), tint, act: Act::Do(act), enabled: true, hint: item_hint(item).to_string() }
+    let thumb = Thumb::of(item, view.memory.inventory.skin);
+    TileSpec { label: item_label(item, view), count, worn, icon: item_icon(item), tint, thumb, act: Act::Do(act), enabled: true, hint: item_hint(item).to_string() }
 }
 
 /// What it takes to earn something, in Vietnamese.
@@ -498,7 +540,7 @@ mod tests {
     #[test]
     fn a_grid_fills_five_to_a_row_and_advances_past_its_rows() {
         let mut flow = Flow::new();
-        let spec = |i: usize| TileSpec { label: i.to_string(), count: 0, worn: false, icon: Icon::Drop, tint: theme::tint(i), act: Act::None, enabled: true, hint: String::new() };
+        let spec = |i: usize| TileSpec { label: i.to_string(), count: 0, worn: false, icon: Icon::Drop, tint: theme::tint(i), thumb: None, act: Act::None, enabled: true, hint: String::new() };
         let before = flow.y();
         flow.grid((0..7).map(spec).collect());
         assert_eq!(flow.y() - before, 2.0 * (TILE_H + TILE_GAP) + 4.0);

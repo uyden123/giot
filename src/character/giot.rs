@@ -15,10 +15,10 @@ use crate::geom::{PointF, RectF};
 use crate::render::garden;
 use crate::render::particles::{self, shape};
 use crate::skins::{SkinId, SkinPalette, SkinPattern};
-use crate::render::{fill, rounded_rect, stroke};
+use crate::render::{fill, kit, rounded_rect, stroke};
 use crate::tuning::{GIOT_LOGICAL_HEIGHT, PLUMPNESS_MIN};
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
-use tiny_skia::{Color, GradientStop, Paint, Path, PathBuilder, PixmapMut, Point, RadialGradient, SpreadMode, Transform};
+use tiny_skia::{Color, GradientStop, Path, PathBuilder, PixmapMut, Point, RadialGradient, SpreadMode, Transform};
 
 const ART_W: f32 = 124.0;
 /// Room for a head accessory on a fully stretched Giọt (`MAX_STRETCH`) and for splats, held props and the ground cup.
@@ -123,10 +123,17 @@ impl Character for GiotCharacter {
             skin,
         };
 
+        if let (Mode::Body, Some(k)) = (rig.mode, super::ground_contact(p.pose, rig.lift)) {
+            let spread = tf.sx.clamp(0.8, 1.6) * (1.0 - 0.3 * (1.0 - k));
+            kit::contact_shadow(pm, tf.ground, 0.0, -1.5, 44.0 * spread, 7.0, kit::CONTACT_ALPHA * k * alpha);
+        }
         if let Some(e) = p.alive.ripple.filter(|e| e.is_finite()) {
             s.ripple(pm, clamp01(e / RIPPLE_S));
         }
         s.trail(pm, clamp01(finite_or(p.alive.trail, 0.0)));
+        if (shiny || expr.eyes == Eyes::Star) && rig.mode == Mode::Body {
+            s.halo(pm);
+        }
         match rig.mode {
             Mode::Split { phase } => s.split(pm, &rig, phase),
             Mode::Puddle { e } => {
@@ -1259,12 +1266,32 @@ impl Scene<'_> {
         }
     }
 
-    /// Ring on the ground after a landing, `e` 0..1 over its life.
+    /// After a landing, `e` 0..1 over its life: two rings spreading on the ground (a lit outer one, a deeper inner one) and a crown
+    /// of drops that jumps up from the splash and falls back.
     fn ripple(&self, pm: &mut PixmapMut<'_>, e: f32) {
         let rx = lerp(26.0, 92.0, ease_out_cubic(e));
-        if let Some(ring) = shape::ellipse_at(0.0, -2.0, rx, 0.16 * rx) {
-            stroke(pm, &ring, self.pal.rgb((140, 205, 255), 0.7 * (1.0 - e)), 2.6, self.tf.ground);
+        for (k, rgb, width, a) in [(1.0f32, (150, 212, 255), 2.6f32, 0.7f32), (0.7, (70, 150, 226), 1.8, 0.55)] {
+            if let Some(ring) = shape::ellipse_at(0.0, -2.0, rx * k, 0.16 * rx * k) {
+                stroke(pm, &ring, self.pal.rgb(rgb, a * (1.0 - e)), width, self.tf.ground);
+            }
         }
+        let jump = clamp01(e / 0.55);
+        if jump < 1.0 {
+            for i in 0..7 {
+                let ang = PI + PI * (i as f32 + 0.5) / 7.0;
+                let reach = 30.0 + 18.0 * jump;
+                let rise = 26.0 * 4.0 * jump * (1.0 - jump) * (0.7 + 0.3 * ((i * 5 % 7) as f32 / 6.0));
+                let (x, y) = (ang.cos() * reach, -2.0 + ang.sin() * reach * 0.16 - rise);
+                let r = 3.2 * (1.0 - 0.6 * jump);
+                fill_opt(pm, shape::teardrop(x, y, r, 2.2 * r, 0.2), self.pal.rgb((150, 215, 255), 0.9 * (1.0 - jump * jump)), self.tf.ground);
+            }
+        }
+    }
+
+    /// A soft light behind the body on a golden day or when elated.
+    fn halo(&self, pm: &mut PixmapMut<'_>) {
+        let pulse = 0.85 + 0.15 * (2.2 * self.t).sin();
+        kit::glow(pm, self.tf.ground, 0.0, -68.0, 92.0, [255, 238, 170], 0.42 * pulse * self.pal.alpha);
     }
 
     /// Droplets shed behind a fast-moving body, `strength` 0..1.
@@ -1467,29 +1494,43 @@ impl Scene<'_> {
         }
     }
 
+    /// Water, not plastic (docs/arch/architecture.md § Art kit, light and grade): a bright core near the light, a deeper belly, light that passes
+    /// through and pools in the lower far side (the caustic), a gloss on top and an outline that is lighter where the light hits.
     fn body(&self, pm: &mut PixmapMut<'_>, rig: &Rig, base: Transform) {
         let center = base.pre_translate(rig.body_c.x, rig.body_c.y);
         let tip = center.pre_rotate(rig.tip_angle.to_degrees());
         let Some(drop) = shape::teardrop(0.0, 0.0, BODY_R, TIP_LEN, TIP_BULGE) else { return };
         let r = BODY_R;
+        let pal = self.pal;
+        // One gradient only (each costs ~10x a solid fill and the body is redrawn every frame): the deep belly is its last stop,
+        // the light pools are stacked solid spots.
         let stops = vec![
-            GradientStop::new(0.0, self.pal.light),
-            GradientStop::new(0.5, self.pal.mid),
-            GradientStop::new(1.0, self.pal.deep),
+            GradientStop::new(0.0, kit::lift(pal.light, 0.32)),
+            GradientStop::new(0.3, kit::mix(pal.light, pal.mid, 0.5)),
+            GradientStop::new(0.66, pal.mid),
+            GradientStop::new(1.0, kit::mix(pal.deep, kit::shade(pal.deep, 0.4), 0.45)),
         ];
         let unrotate = Transform::from_rotate(-rig.tip_angle.to_degrees());
         let focus = Point::from_xy(-0.32 * r, -0.45 * r);
         match RadialGradient::new(focus, focus, 1.45 * r, stops, SpreadMode::Pad, unrotate) {
-            Some(shader) => {
-                let paint = Paint { shader, anti_alias: true, ..Paint::default() };
-                pm.fill_path(&drop, &paint, tiny_skia::FillRule::Winding, tip, None);
-            }
-            None => fill(pm, &drop, self.pal.mid, tip),
+            Some(shader) => kit::fill_with(pm, &drop, shader, tip),
+            None => fill(pm, &drop, pal.mid, tip),
         }
+        let g = self.gloss;
+        let drift = 0.05 * (0.9 * self.t).sin();
+        kit::soft_spot(pm, center, (0.24 + drift) * r, 0.46 * r, 0.44 * r, kit::fade(kit::lift(pal.light, 0.75), 0.55 * g.max(0.4)));
+        kit::soft_spot(pm, center, -0.36 * r, -0.44 * r, 0.38 * r, self.pal.white(0.38 * g));
         if let Some(look) = &self.skin {
             self.skin_pattern(pm, look, center);
         }
-        let g = self.gloss;
+        if g > 0.02 {
+            let mut caustic = PathBuilder::new();
+            let cr = 0.84 * r;
+            let (a0, a1) = (0.12 + drift, 1.25 + drift);
+            caustic.move_to(cr * a0.cos(), cr * a0.sin());
+            shape::arc(&mut caustic, 0.0, 0.0, cr, cr, a0, a1);
+            stroke_pb(pm, caustic, kit::fade(kit::lift(pal.light, 0.8), 0.85 * g), 4.8, center);
+        }
         if g > 0.02 {
             let mut streak = PathBuilder::new();
             let rr = 0.74 * r;
@@ -1504,13 +1545,13 @@ impl Scene<'_> {
             fill_opt(pm, shape::ellipse_at(-0.78 * r, 0.2 * r, 2.6, 2.6), self.pal.white(0.7 * g), center);
             let glint = tip.pre_translate(-0.24 * r, -1.08 * r).pre_rotate(-24.0);
             fill_opt(pm, shape::ellipse_at(0.0, 0.0, 2.8, 7.0), self.pal.white(0.8 * g), glint);
-            let mut low = PathBuilder::new();
-            let lr = 0.8 * r;
-            low.move_to(lr * 0.35f32.cos(), lr * 0.35f32.sin());
-            shape::arc(&mut low, 0.0, 0.0, lr, lr, 0.35, 1.2);
-            stroke_pb(pm, low, self.pal.white(0.38 * g), 4.0, center);
         }
-        stroke(pm, &drop, self.pal.rim, RIM_W, tip);
+        let (lit, dark) = (kit::mix(pal.rim, pal.mid, 0.68), kit::shade(pal.rim, 0.22));
+        stroke(pm, &drop, kit::mix(lit, dark, 0.7), RIM_W, tip);
+        let mut lit_arc = PathBuilder::new();
+        lit_arc.move_to(r * (0.86 * PI).cos(), r * (0.86 * PI).sin());
+        shape::arc(&mut lit_arc, 0.0, 0.0, r, r, 0.86 * PI, 1.22 * PI);
+        stroke_pb(pm, lit_arc, lit, RIM_W, tip);
     }
 
     fn face(&self, pm: &mut PixmapMut<'_>, rig: &Rig, base: Transform, expr: &ExpressionParams, look: PointF) {
@@ -1534,12 +1575,13 @@ impl Scene<'_> {
                 leg.line_to(f.at.x, f.at.y);
                 if let Some(path) = leg.finish() {
                     stroke(pm, &path, self.pal.rim, 8.0 + 2.0 * LIMB_RIM_W, base);
-                    stroke(pm, &path, self.pal.limb, 8.0, base);
+                    kit::shaded_stroke(pm, base, hip, f.at, 8.0, kit::lift(self.pal.limb, 0.38), self.pal.limb, kit::shade(self.pal.limb, 0.32));
                 }
             }
             let ts = base.pre_translate(f.at.x, f.at.y).pre_rotate(f.angle.to_degrees());
             if let Some(path) = shape::ellipse_at(0.0, 0.0, 11.5, 6.5) {
-                fill(pm, &path, self.pal.limb, ts);
+                let shader = kit::sphere_shader(0.0, -1.0, 11.0, kit::lift(self.pal.limb, 0.38), self.pal.limb, kit::shade(self.pal.limb, 0.4));
+                kit::fill_with(pm, &path, shader, ts);
                 stroke(pm, &path, self.pal.rim, LIMB_RIM_W, ts);
             }
         }
@@ -1547,35 +1589,34 @@ impl Scene<'_> {
 
     /// A hand reaching in front of the body shows only a forearm stub, so arms never cross the belly like a bar.
     fn arms(&self, pm: &mut PixmapMut<'_>, arms: &[Option<Arm>; 2], body_c: PointF, base: Transform, behind: bool) {
-        let path = |a: &Arm| {
+        let from = |a: &Arm| {
             let len = a.hand.dist(a.shoulder);
             let in_front = a.hand.dist(body_c) < BODY_R - 6.0 && len > FOREARM;
-            let from = if in_front {
+            if in_front {
                 let k = FOREARM / len;
                 pt(a.hand.x + (a.shoulder.x - a.hand.x) * k, a.hand.y + (a.shoulder.y - a.hand.y) * k)
             } else {
                 a.shoulder
-            };
-            let mut pb = PathBuilder::new();
-            pb.move_to(from.x, from.y);
-            pb.line_to(a.hand.x, a.hand.y);
-            pb.finish()
+            }
         };
         let hand_r = |a: &Arm| if a.palm { PALM_R } else { HAND_R };
         let layer = || arms.iter().flatten().filter(|a| a.behind == behind);
         for a in layer() {
-            if let Some(p) = path(a) {
-                stroke(pm, &p, self.pal.rim, ARM_W + 2.0 * LIMB_RIM_W, base);
-            }
+            let mut pb = PathBuilder::new();
+            let f = from(a);
+            pb.move_to(f.x, f.y);
+            pb.line_to(a.hand.x, a.hand.y);
+            stroke_pb(pm, pb, self.pal.rim, ARM_W + 2.0 * LIMB_RIM_W, base);
             fill_opt(pm, shape::ellipse_at(a.hand.x, a.hand.y, hand_r(a) + LIMB_RIM_W, hand_r(a) + LIMB_RIM_W), self.pal.rim, base);
         }
+        let (lit, dark) = (kit::lift(self.pal.limb, 0.38), kit::shade(self.pal.limb, 0.32));
         for a in layer() {
-            if let Some(p) = path(a) {
-                stroke(pm, &p, self.pal.limb, ARM_W, base);
-            }
+            kit::shaded_stroke(pm, base, from(a), a.hand, ARM_W, lit, self.pal.limb, dark);
             let r = hand_r(a);
-            fill_opt(pm, shape::ellipse_at(a.hand.x, a.hand.y, r, r), self.pal.limb, base);
-            fill_opt(pm, shape::ellipse_at(a.hand.x - 0.3 * r, a.hand.y - 0.35 * r, 0.3 * r, 0.22 * r), self.pal.white(0.55), base);
+            if let Some(p) = shape::ellipse_at(a.hand.x, a.hand.y, r, r) {
+                kit::fill_with(pm, &p, kit::sphere_shader(a.hand.x, a.hand.y, r, lit, self.pal.limb, dark), base);
+            }
+            fill_opt(pm, shape::ellipse_at(a.hand.x - 0.3 * r, a.hand.y - 0.35 * r, 0.3 * r, 0.22 * r), self.pal.white(0.6), base);
         }
     }
 
@@ -1700,9 +1741,22 @@ fn draw_item(pm: &mut PixmapMut<'_>, ts: Transform, kind: HeldProp, t: f32, pal:
                 fill(pm, p, pal.rgb(CUP_GLASS, 0.55), ts);
             }
             let lean = slosh.clamp(-0.5, 0.5) * 0.9 * w;
-            let water = poly(&[(-0.9 * w, -0.1 * h - lean), (0.9 * w, -0.1 * h + lean), (0.72 * w, 0.88 * h), (-0.72 * w, 0.88 * h)]);
-            fill_opt(pm, water, pal.rgb(WATER, 0.88), ts);
+            if let Some(water) = poly(&[(-0.9 * w, -0.1 * h - lean), (0.9 * w, -0.1 * h + lean), (0.72 * w, 0.88 * h), (-0.72 * w, 0.88 * h)]) {
+                let stops = vec![GradientStop::new(0.0, kit::lift(pal.rgb(WATER, 0.88), 0.25)), GradientStop::new(1.0, kit::shade(pal.rgb(WATER, 0.92), 0.22))];
+                if let Some(shader) = tiny_skia::LinearGradient::new(Point::from_xy(0.0, -0.1 * h), Point::from_xy(0.0, 0.88 * h), stops, SpreadMode::Pad, Transform::identity()) {
+                    kit::fill_with(pm, &water, shader, ts);
+                }
+                kit::inner_glow(pm, &water, ts, Transform::identity(), 0.25 * w, 0.62 * h, 0.55 * w, pal.white(0.55));
+            }
+            let mut refract = PathBuilder::new();
+            refract.move_to(0.6 * w, 0.05 * h);
+            refract.line_to(0.5 * w, 0.72 * h);
+            stroke_pb(pm, refract, pal.white(0.5), 1.4, ts);
             fill_opt(pm, shape::ellipse_at(0.0, -0.1 * h, 0.9 * w, 2.0), pal.rgb((190, 236, 255), 0.95), ts.pre_rotate_at(slosh.clamp(-0.5, 0.5).to_degrees(), 0.0, -0.1 * h));
+            let mut meniscus = PathBuilder::new();
+            meniscus.move_to(-0.9 * w, -0.1 * h - lean - 1.2);
+            meniscus.quad_to(0.0, -0.1 * h + 1.4, 0.9 * w, -0.1 * h + lean - 1.2);
+            stroke_pb(pm, meniscus, pal.white(0.75), 1.0, ts);
             if let Some(p) = &glass {
                 stroke(pm, p, pal.rgb(CUP_LINE, 1.0), 1.8, ts);
             }
@@ -1961,6 +2015,7 @@ fn draw_item(pm: &mut PixmapMut<'_>, ts: Transform, kind: HeldProp, t: f32, pal:
 #[cfg(test)]
 mod tests {
     use super::*;
+
     use crate::character::accessory::AccessoryKind;
     use crate::garden::PlantKind;
     use crate::character::expression::{params, Expression};
@@ -2098,7 +2153,7 @@ mod tests {
         pm.data().iter().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(*b)).wrapping_mul(0x0100_0000_01b3))
     }
 
-    const CLASSIC_GOLDEN: [u64; 3] = [593_261_627_190_885_851, 391_541_133_947_203_791, 9_082_328_110_199_095_766];
+    const CLASSIC_GOLDEN: [u64; 3] = [7_451_414_200_734_578_244, 14_827_144_496_096_918_654, 15_460_046_903_626_794_462];
 
     #[test]
     fn classic_skin_draws_the_stored_golden() {

@@ -81,6 +81,7 @@ impl Character for HatMua {
 
 fn paint(pm: &mut PixmapMut<'_>, feet: PointF, p: &DrawParams<'_>) {
     let rig = Rig::new(feet, p, 0.0);
+    super::draw_ground_shadow(pm, feet, &rig, p, 27.0);
     let t = finite_or(p.t, 0.0);
     let arm_colors = (tone(DROP_BOTTOM, 1.0, p.expr.saturation), tone(INK, 1.0, p.expr.saturation));
     draw_ripples(pm, &rig, p, t);

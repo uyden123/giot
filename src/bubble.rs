@@ -1,12 +1,13 @@
 //! Speech bubble: rounded body, tail toward the speaker, flips to stay on screen, word wrap, typewriter reveal, 0-3 buttons with hover, hit testing, and the visitor's name tag.
 //! Pure (fonts passed in).
 
+use crate::anim::{ease_in_out, ease_out_back};
 use crate::character::CharacterId;
 use crate::geom::{PointF, RectF};
 use crate::render::text::{Face, Fonts, TextStyle};
-use crate::render::{fill, rgba, rounded_rect, stroke};
+use crate::render::{fill, kit, rgba, rounded_rect, stroke};
 use crate::tuning::{BUBBLE_FONT_LOGICAL_PX, BUBBLE_MAX_WIDTH_LOGICAL, BUBBLE_READ_MIN_MS, BUBBLE_READ_MS_PER_CHAR, TYPEWRITER_CHARS_PER_S};
-use tiny_skia::{Color, Path, PathBuilder, PixmapMut, Transform};
+use tiny_skia::{Color, FilterQuality, Path, PathBuilder, Pixmap, PixmapMut, PixmapPaint, Transform};
 
 // Geometry in logical px (multiplied by the layout scale).
 const PAD_X: f32 = 14.0;
@@ -28,12 +29,13 @@ const BUTTON_PAD_X: f32 = 13.0;
 const BUTTON_MIN_W: f32 = 58.0;
 const BUTTON_GAP: f32 = 6.0;
 const BUTTONS_TOP_GAP: f32 = 9.0;
+/// A hovered button rises off its shadow by this much.
+const BUTTON_LIFT: f32 = 1.0;
 const TAIL_LEN: f32 = 13.0;
 const TAIL_HALF_W: f32 = 7.0;
 const SPEAKER_GAP: f32 = 3.0;
 /// Room kept around body and tail for the drop shadow and anti-aliasing.
-const SHADOW_MARGIN: f32 = 5.0;
-const SHADOW_DY: f32 = 2.5;
+const SHADOW_MARGIN: f32 = kit::PAPER_SHADOW_REACH;
 /// A side tail aims this fraction of the speaker's height below the anchor (the face, not the hair).
 const SIDE_TAIL_AIM: f32 = 0.25;
 const NAME_TAG_FONT_PX: f32 = 12.0;
@@ -43,8 +45,6 @@ const NAME_TAG_PAD_Y: f32 = 2.0;
 type Rgb = [u8; 3];
 const INK: Rgb = [45, 55, 78];
 const PAPER: Rgb = [255, 255, 255];
-const SHADOW: Rgb = [25, 55, 95];
-const SHADOW_ALPHA: u8 = 45;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BubbleStyle {
@@ -301,7 +301,23 @@ fn in_triangle(p: PointF, a: PointF, b: PointF, c: PointF) -> bool {
 }
 
 /// Draws into a pixmap the size of `placement.rect`; `revealed` = chars typed so far; buttons appear once fully typed.
-pub fn draw(pm: &mut PixmapMut<'_>, spec: &BubbleSpec, layout: &BubbleLayout, placement: &Placement, revealed: usize, hover: Option<usize>, fonts: &mut Fonts) {
+/// `pop` is the entrance phase (0 = just appeared, 1 = settled): the bubble grows out of its tail tip with a small overshoot that stays
+/// inside `SHADOW_MARGIN`.
+#[allow(clippy::too_many_arguments)]
+pub fn draw(pm: &mut PixmapMut<'_>, spec: &BubbleSpec, layout: &BubbleLayout, placement: &Placement, revealed: usize, hover: Option<usize>, pop: f32, fonts: &mut Fonts) {
+    if pop >= 1.0 {
+        return draw_settled(pm, spec, layout, placement, revealed, hover, fonts);
+    }
+    let Some(mut settled) = Pixmap::new(pm.width(), pm.height()) else { return };
+    draw_settled(&mut settled.as_mut(), spec, layout, placement, revealed, hover, fonts);
+    let tip = placement.tail_tip.offset(-placement.rect.left, -placement.rect.top);
+    let k = 0.82 + 0.18 * ease_out_back(pop);
+    let ts = Transform::from_translate(tip.x, tip.y).pre_scale(k, k).pre_translate(-tip.x, -tip.y);
+    let paint = PixmapPaint { opacity: ease_in_out(pop / 0.5), quality: FilterQuality::Bilinear, ..PixmapPaint::default() };
+    pm.draw_pixmap(0, 0, settled.as_ref(), &paint, ts, None);
+}
+
+fn draw_settled(pm: &mut PixmapMut<'_>, spec: &BubbleSpec, layout: &BubbleLayout, placement: &Placement, revealed: usize, hover: Option<usize>, fonts: &mut Fonts) {
     let s = layout.scale;
     let (ox, oy) = (placement.rect.left, placement.rect.top);
     let body = placement.body.translate(-ox, -oy);
@@ -312,7 +328,7 @@ pub fn draw(pm: &mut PixmapMut<'_>, spec: &BubbleSpec, layout: &BubbleLayout, pl
         BubbleStyle::Thought => thought_path(&body, placement.tail, tip, s),
     };
     if let Some(path) = outline {
-        fill(pm, &path, color(SHADOW, SHADOW_ALPHA), Transform::from_translate(0.0, SHADOW_DY * s));
+        kit::paper_shadow(pm, &path, Transform::identity(), s);
         match spec.style {
             BubbleStyle::Speech => {
                 fill(pm, &path, color(PAPER, 255), Transform::identity());
@@ -436,12 +452,15 @@ fn draw_buttons(pm: &mut PixmapMut<'_>, labels: &[String], layout: &BubbleLayout
     for (i, (rect, label)) in layout.buttons.iter().zip(labels).enumerate() {
         let r = rect.translate(body.left, body.top);
         let (px, label_w) = label_fit(fonts, label, r.width(), s);
-        let (face_rgb, edge, ink) = if hover == Some(i) { (accent, shade(accent, 0.75), PAPER) } else { (mix(accent, PAPER, 0.85), accent, shade(accent, 0.55)) };
+        let hovered = hover == Some(i);
+        let (face_rgb, edge, ink) = if hovered { (accent, shade(accent, 0.75), PAPER) } else { (mix(accent, PAPER, 0.85), accent, shade(accent, 0.55)) };
+        let lift = if hovered { BUTTON_LIFT * s } else { 0.0 };
         if let Some(path) = rounded_rect(&r, r.height() * 0.5) {
-            fill(pm, &path, color(shade(accent, 0.8), 70), Transform::from_translate(0.0, 1.5 * s));
-            fill(pm, &path, color(face_rgb, 255), Transform::identity());
-            stroke(pm, &path, color(edge, 255), 1.5 * s, Transform::identity());
+            fill(pm, &path, color(shade(accent, 0.8), if hovered { 95 } else { 70 }), Transform::from_translate(0.0, 1.5 * s));
+            fill(pm, &path, color(face_rgb, 255), Transform::from_translate(0.0, -lift));
+            stroke(pm, &path, color(edge, 255), 1.5 * s, Transform::from_translate(0.0, -lift));
         }
+        let r = r.translate(0.0, -lift);
         let x = (r.center().x - label_w * 0.5).round();
         let baseline = r.top + (r.height() - fonts.line_height(Face::UiBold, px)) * 0.5 + fonts.ascent(Face::UiBold, px);
         fonts.draw(pm, &TextStyle { face: Face::UiBold, px, color: color(ink, 255) }, label, PointF::new(x, baseline));
@@ -763,7 +782,7 @@ mod tests {
         let p = place(l.size, anchor, speaker, WORK, 1.0);
         let render = |revealed: usize, hover: Option<usize>, fonts: &mut Fonts| {
             let mut pm = Pixmap::new(p.rect.width() as u32, p.rect.height() as u32).unwrap();
-            draw(&mut pm.as_mut(), &s, &l, &p, revealed, hover, fonts);
+            draw(&mut pm.as_mut(), &s, &l, &p, revealed, hover, 1.0, fonts);
             pm
         };
         let button = l.buttons[0].translate(p.body.left - p.rect.left, p.body.top - p.rect.top);
@@ -774,12 +793,31 @@ mod tests {
         let typing = render(3, None, &mut fonts);
         let typed = render(l.chars, None, &mut fonts);
         let hovered = render(l.chars, Some(0), &mut fonts);
-        assert_eq!(probe(&typing), Some((255, 255, 255, 255)));
+        assert!(probe(&typing).is_some_and(|(r, g, b, a)| r.min(g).min(b) >= 236 && a == 255), "bare paper under the button: {:?}", probe(&typing));
         assert_ne!(probe(&typed), probe(&typing));
         assert_ne!(probe(&hovered), probe(&typed));
         assert_ne!(typing.data(), render(l.chars - 1, None, &mut fonts).data());
         let corner = typed.pixel(0, 0).map(|c| c.alpha());
         assert_eq!(corner, Some(0));
+    }
+
+    #[test]
+    fn a_new_bubble_grows_out_of_its_tail_and_settles() {
+        let mut fonts = system_fonts();
+        let s = spec("Uống nước nha!", &[]);
+        let l = layout(&s, &mut fonts, 1.0);
+        let (anchor, speaker) = speaker_at(900.0, 1040.0);
+        let p = place(l.size, anchor, speaker, WORK, 1.0);
+        let mut render = |pop: f32| {
+            let mut pm = Pixmap::new(p.rect.width() as u32, p.rect.height() as u32).unwrap();
+            draw(&mut pm.as_mut(), &s, &l, &p, l.chars, None, pop, &mut fonts);
+            pm
+        };
+        let ink = |pm: &Pixmap| pm.pixels().iter().filter(|c| c.alpha() > 0).count();
+        let (start, early, settled) = (render(0.0), render(0.25), render(1.0));
+        assert_eq!(ink(&start), 0);
+        assert!(ink(&early) > 0 && ink(&early) < ink(&settled));
+        assert_eq!(render(1.5).data(), settled.data());
     }
 
     #[test]
@@ -819,13 +857,14 @@ mod sheet {
         spec: BubbleSpec,
         revealed: Option<usize>,
         hover: Option<usize>,
+        pop: f32,
         /// Speaker feet in logical sheet px.
         feet: (f32, f32),
     }
 
     fn case(text: &str, choices: &[&str], speaker: CharacterId, style: BubbleStyle, feet: (f32, f32)) -> Case {
         let spec = BubbleSpec { text: text.to_string(), choices: choices.iter().map(|c| c.to_string()).collect(), speaker, style };
-        Case { spec, revealed: None, hover: None, feet }
+        Case { spec, revealed: None, hover: None, pop: 1.0, feet }
     }
 
     /// Every bubble variant around placeholder speakers on a desktop-colored background.
@@ -851,6 +890,7 @@ mod sheet {
         ];
         cases[0].hover = Some(0);
         cases[2].revealed = Some(19);
+        cases[8].pop = 0.45;
         cases[5].hover = Some(2);
         let speakers: Vec<(PointF, RectF)> = cases
             .iter()
@@ -868,7 +908,7 @@ mod sheet {
             let l = layout(&c.spec, &mut fonts, scale);
             let p = place(l.size, PointF::new(feet.x, speaker.top), *speaker, work, scale);
             let mut layer = Pixmap::new(p.rect.width() as u32, p.rect.height() as u32).unwrap();
-            draw(&mut layer.as_mut(), &c.spec, &l, &p, c.revealed.unwrap_or(l.chars), c.hover, &mut fonts);
+            draw(&mut layer.as_mut(), &c.spec, &l, &p, c.revealed.unwrap_or(l.chars), c.hover, c.pop, &mut fonts);
             pm.draw_pixmap(p.rect.left as i32, p.rect.top as i32, layer.as_ref(), &PixmapPaint::default(), Transform::identity(), None);
         }
         let tag_center = PointF::new(930.0 * scale, 815.0 * scale);

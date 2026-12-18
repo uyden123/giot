@@ -310,7 +310,8 @@ impl Fonts {
                 self.glyphs.clear();
             }
             let font = self.slots.get(slot)?.font.as_ref()?;
-            let (m, coverage) = font.rasterize_indexed(index, px);
+            let (m, mut coverage) = font.rasterize_indexed(index, px);
+            firm_up(&mut coverage);
             self.glyphs.insert(key, Glyph { left: m.xmin, bottom: m.ymin, width: m.width, height: m.height, coverage });
         }
         self.glyphs.get(&key)
@@ -329,6 +330,16 @@ fn nfc_cow(s: &str) -> Cow<'_, str> {
         _ => Cow::Owned(nfc(s)),
     }
 }
+
+/// Blending coverage linearly in sRGB leaves thin stems pale; raising it on a curve, once per cached glyph, gives them the weight
+/// the system's own text has. Full and empty coverage stay put.
+fn firm_up(coverage: &mut [u8]) {
+    for c in coverage {
+        *c = ((f32::from(*c) / 255.0).powf(STEM_GAMMA) * 255.0 + 0.5) as u8;
+    }
+}
+
+const STEM_GAMMA: f32 = 0.78;
 
 fn mul255(a: u8, b: u8) -> u32 {
     (a as u32 * b as u32 + 127) / 255

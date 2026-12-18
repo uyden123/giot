@@ -7,6 +7,7 @@ use crate::dialogue::Ctx;
 use crate::geom::{PointF, RectF};
 use crate::render::text::Fonts;
 use crate::scene::{Advance, ChoiceEffect, Scene, SceneAction, SceneEnv, SceneRun, Step};
+use crate::tuning::BUBBLE_POP_MS;
 use std::collections::VecDeque;
 use tiny_skia::PixmapMut;
 
@@ -173,7 +174,8 @@ impl Talk {
             BubbleHit::Button(i) if self.typed(now_ms) => Some(i),
             _ => None,
         };
-        bubble::draw(pm, &self.spec, layout, placement, tw.revealed(now_ms), hover, fonts);
+        let pop = now_ms.saturating_sub(tw.start_ms) as f32 / BUBBLE_POP_MS as f32;
+        bubble::draw(pm, &self.spec, layout, placement, tw.revealed(now_ms), hover, pop, fonts);
     }
 
     #[cfg(test)]

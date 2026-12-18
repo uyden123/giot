@@ -334,8 +334,7 @@ fn draw_paper(pm: &mut PixmapMut<'_>, card: &Built, origin: PointF, s: f32) {
     let ts = Transform::from_translate(origin.x, origin.y);
     let body = RectF::from_xywh(0.0, 0.0, card.w, card.h);
     let Some(path) = rounded_rect(&body, CORNER * s) else { return };
-    fill(pm, &path, rgba(20, 40, 70, 28), ts.pre_translate(0.0, 1.0 * s));
-    fill(pm, &path, rgba(20, 40, 70, 40), ts.pre_translate(0.0, 2.5 * s));
+    super::kit::paper_shadow(pm, &path, ts, s);
     fill(pm, &path, rgba(255, 250, 238, 255), ts);
     if card.grid {
         let step = GRID_STEP * s;

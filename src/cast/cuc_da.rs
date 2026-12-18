@@ -6,8 +6,8 @@ use crate::anim::clamp01;
 use crate::character::face::{self, FaceGeom};
 use crate::character::{BodyAnchors, Character, CharacterId, DrawParams, HitRegions};
 use crate::geom::{PointF, RectF};
-use crate::render;
-use tiny_skia::{PathBuilder, PixmapMut};
+use crate::render::{self, kit};
+use tiny_skia::{PathBuilder, PixmapMut, Transform};
 
 const EDGE: [u8; 3] = [86, 164, 206];
 const FRONT: [u8; 3] = [204, 239, 255];
@@ -148,6 +148,7 @@ impl Character for CucDa {
 
 fn paint(pm: &mut PixmapMut<'_>, feet: PointF, p: &DrawParams<'_>, cube: &Cube) {
     let rig = Rig::new(feet, p, 0.0);
+    super::draw_ground_shadow(pm, feet, &rig, p, (cube.w + cube.dx) * 0.5 + 3.0);
     let sat = p.expr.saturation;
     let arms = cube.arms();
     let arm_colors = (tone(FRONT, 0.95, sat), tone(EDGE, 1.0, sat));
@@ -189,6 +190,8 @@ fn draw_cube(pm: &mut PixmapMut<'_>, rig: &Rig, cube: &Cube, p: &DrawParams<'_>)
         return;
     };
     render::fill(pm, &outline, c(FRONT, 0.86), rig.ts);
+    kit::depth_fill(pm, &outline, rig.ts, Transform::identity(), top - dy, 0.0, kit::fade(kit::shade(c(SIDE, 1.0), 0.3), 0.55));
+    kit::inner_glow(pm, &outline, rig.ts, Transform::identity(), fr - 15.0, -11.0, 24.0, white(0.6));
     let i = r * 0.55;
     if let Some(lid) = rounded_poly(&[(left + i, top - 0.6), (fr - 0.6, top - 0.6), (fr + dx - i, top - dy + 1.4), (left + dx + i, top - dy + 1.4)], r * 0.35) {
         render::fill(pm, &lid, c(TOP, 0.95), rig.ts);
@@ -227,7 +230,9 @@ fn draw_cube(pm: &mut PixmapMut<'_>, rig: &Rig, cube: &Cube, p: &DrawParams<'_>)
         }
     }
     draw_drips(pm, rig, cube, p.t);
-    render::stroke(pm, &outline, c(EDGE, 1.0), 2.2, rig.ts);
+    let edge = c(EDGE, 1.0);
+    let span = cube.w + dx;
+    kit::lit_outline(pm, &outline, rig.ts, Transform::identity(), (left + span * 0.5, (top - dy) * 0.5), span * 0.6, 2.2, kit::mix(edge, c(TOP, 1.0), 0.45), kit::shade(edge, 0.3));
 }
 
 /// Meltwater beads sliding down the front face.

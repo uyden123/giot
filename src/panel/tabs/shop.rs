@@ -1,8 +1,7 @@
 //! Panel tab "Cửa hàng" (docs/arch/architecture.md § Panel): the balance, today's stock, the basics that are always for sale, and reward-only items with how to get them.
 
-use super::{item_icon, item_label, Act, Flow, Page, Tone};
+use super::{item_label, Act, Flow, Page, Tone};
 use crate::economy;
-use crate::panel::theme::tint;
 use crate::panel::{PanelAction, PanelView};
 use crate::shop::{ShopEntry, Stock};
 
@@ -39,7 +38,7 @@ pub fn page(view: &PanelView<'_>) -> Page {
         f.heading("Chỉ nhận được qua thưởng", 2);
         for e in rewards {
             let owned = !e.item.is_consumable() && economy::has(m, e.item);
-            f.icon_at(20.0, ROW_H * 0.5, item_icon(e.item), tint(0), !owned);
+            f.item_at(20.0, ROW_H * 0.5, e.item, m.inventory.skin, !owned);
             f.text_at(44.0, item_label(e.item, view), Tone::Ink, 13.0, true, 270.0);
             f.gap(18.0);
             f.text_at(44.0, e.how.clone(), Tone::Soft, 12.0, false, 300.0);
@@ -67,7 +66,7 @@ fn sale_row(f: &mut Flow, view: &PanelView<'_>, e: &ShopEntry) {
     } else {
         ("Mua", format!("Mua {name} với {} giọt sương. {}", e.price, e.how), true)
     };
-    f.icon_at(20.0, ROW_H * 0.5, item_icon(e.item), tint(0), owned || bought);
+    f.item_at(20.0, ROW_H * 0.5, e.item, m.inventory.skin, owned || bought);
     f.text_at(44.0, name, Tone::Ink, 13.0, true, 230.0);
     f.gap(18.0);
     f.text_at(44.0, e.how.clone(), Tone::Soft, 12.0, false, 250.0);

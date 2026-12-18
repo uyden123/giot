@@ -83,6 +83,7 @@ impl Character for BinhGiuNhiet {
 
 fn paint(pm: &mut PixmapMut<'_>, feet: PointF, p: &DrawParams<'_>) {
     let rig = Rig::new(feet, p, 0.0);
+    super::draw_ground_shadow(pm, feet, &rig, p, 32.0);
     let t = finite_or(p.t, 0.0);
     let sat = p.expr.saturation;
     let arm_colors = (tone(STEEL_BOTTOM, 1.0, sat), tone(INK, 1.0, sat));

@@ -1,6 +1,6 @@
 # Giọt architecture and behavior contract
 
-> updated 2026-12-17 · 0.3.3
+> updated 2026-12-18 · 0.4.0
 
 Giọt is a lib + bin crate on one UI thread with a blocking `GetMessageW` loop. Every decision and every per-frame simulation step is a pure function (no Win32, no clock reads, no fs) so it can be unit-tested; the Win32 shell only gathers snapshots, calls the core, renders the layers the core asks for, and executes the returned `Effect`s. Every visible thing is its own per-pixel-alpha layered window. Everything that moves is dt-based, so motion looks the same at any `[behavior] fps` from 30 to 100. Dialogue, scenes, story, quiz and the config template are embedded TOML with closed vocabularies, so a typo fails a test instead of shipping.
 
@@ -49,6 +49,7 @@ Authority: this document records the intended behavior and structure of Giọt a
 | `src/world/coworker.rs`, `src/show/social.rs`, `src/panel/tabs/coworkers.rs` | the world's coworker handlers (acts, incoming messages, tree gossip, visit timer, Giọt's own tease), the coworker shows and their buttons, the "Hàng xóm" tab |
 | `src/lan.rs` | packet codec, untrusted-input validation, neighbor table keyed by nickname, `LanStats`, `Adapter`, `LanLink` socket wrapper (per-adapter sends); `sanitize_text`, `is_lan_source`, `parse_peers` |
 | `src/render/mod.rs` | tiny-skia helpers, RGBA->BGRA swap, layer clipping, PNG review sheet |
+| `src/render/kit.rs` | the shared art kit: the one light, the shadow tint, soft shapes (contact shadow, glow, soft spot, paper shadow), shading helpers, the time-of-day `Grade` (§ Art kit, light and grade) |
 | `src/render/text.rs` | fontdue loading/fallback, measure/wrap/draw, release; `nfc`, `font_dir` |
 | `src/bubble.rs` | bubble layout, placement/flip, typewriter, buttons, hit test, name tag |
 | `src/render/postcard.rs` | trip-day postcard art + handwriting |
@@ -63,7 +64,7 @@ Authority: this document records the intended behavior and structure of Giọt a
 | `src/render/particles.rs` | stateless particle emitters and bursts (the original 7 plus note, bubble, leaf, petal, snow, confetti, exclaim, question, droplet, dust, coin) |
 | `src/cast/mod.rs` | cast factory, default expressions, shared cast rig (`face_params`) |
 | `src/cast/tra_sua.rs`, `cuc_da.rs`, `may_me.rs` | cast art |
-| `src/render/garden.rs` | pot and parametric plants (per-plant look, rare variants), droop, interaction effects, butterfly, sparkle, rain, apricot branch |
+| `src/render/garden.rs` | pot and parametric plants (per-plant look, rare variants), droop, interaction effects, butterfly, sparkle, rain, apricot branch; `garden/crown.rs` the giant crowns of the tree-like kinds |
 | `src/entrance/mod.rs` | `Entrance` trait, directive/event/ctx types, registry, availability, weighted pick, the React timing every entrance shares (`react_len`, `react_gesture`); `EntranceId::min_level` |
 | `src/entrance/peek_side.rs`, `rise_taskbar.rs`, `hang_rope.rs`, `wave_corner.rs`, `sit_taskbar.rs` | entrance state machines |
 | `src/entrance/bounce_in.rs`, `teleport.rs`, `balloon_descent.rs`, `edge_slide.rs`, `vine_swing.rs`, `cloud_beam.rs` | the six 0.2.0 entrances |
@@ -93,7 +94,7 @@ Authority: this document records the intended behavior and structure of Giọt a
 | `src/facts.rs`, `src/diary.rs` | fun facts deck, seen set and topic weights; weekly diary summary and composition (pure) |
 | `src/smooth.rs` | layer grid snapping, sub-pixel placement, `dt` smoothing (pure) |
 | `src/settings.rs`, `src/config_edit.rs`, `src/update.rs` | settings field table; in-place config.toml editing; update version compare, checksum parsing, plan (pure) |
-| `src/panel/` | the corner panel: `mod.rs` state and actions, `theme.rs`, `widgets.rs`, `tabs/*.rs` one file per tab (pure) |
+| `src/panel/` | the corner panel: `mod.rs` state and actions, `theme.rs`, `widgets.rs`, `thumb.rs` (item pictures), `tabs/*.rs` one file per tab (pure) |
 | `src/cast/ong_mat_troi.rs`, `meo_muop.rs`, `binh_giu_nhiet.rs`, `hat_mua.rs`, `rules.rs` | the four newer side characters and their appearance rules |
 | `src/entrance/roll_in.rs`, `drip_down.rs`, `bubble_float.rs`, `paper_boat.rs`, `tumble_in.rs`, `snail_ride.rs`, `cannon_pop.rs`, `kite_glide.rs` | the eight newer entrances |
 | `src/render/stickers.rs`, `house.rs`, `cards.rs` | sticker art, house and decoration art, the paper cards |
@@ -103,6 +104,7 @@ Authority: this document records the intended behavior and structure of Giọt a
 | `tests/schema.rs` | schema gate: assets parse, template == defaults, memory round-trips |
 | `tests/common/mod.rs`, `tests/content_dialogue.rs`, `tests/content_scenes.rs` | content rules over the embedded assets: structure and coverage minimums |
 | `tests/render_sheet.rs` | `#[ignore]` full PNG sheet into `$GIOT_SHEET_DIR` (art lanes add their own ignored sheet tests next to their art) |
+| `tests/draw_cost.rs` | `#[ignore]` milliseconds per draw of the heaviest art (§ Art kit, light and grade) |
 | `README.md`, `CHANGELOG.md`, `docs/*` | user docs, release history, this document |
 
 ## Runtime & event flow
@@ -202,7 +204,7 @@ Effects (`frame::Effect`): `PlaySound(Bloop | Pop | Ding | Boop)` (only if `beha
 - Layer rect per frame: actors per § Call protocols, Stage and layers (hit regions, anchors and art box with `logical_margin`, particle and prop bounds, name tag); garden `render::garden::bounds`; bubble `Placement::rect`. The DIB is grow-only with sizes rounded up to `overlay::DIB_QUANTUM_PX` (64) while shown and is freed on hide; `UpdateLayeredWindow` uses `psize` = the rect size. The per-layer RGBA buffer is grow-only the same way. Frames are drawn every tick, never pre-rendered.
 - Everything hidden: kill Anim, destroy all `LayerWindow`s, drop buffers, `Fonts::release()` (`LayerStack::release_all`), put the code-drawn Giọt back into the world so PNG skin frames are freed (the shell reloads the configured skin before the next show's first frame), `win::trim_working_set()`. Mouse events are buffered only while Anim runs (at most 256, oldest dropped) and cleared on release, so a torn-down layer's `CaptureLost` never reaches the next show. Also trimmed once at the end of startup. Targets: ~0% CPU idle, working set < 15 MB idle, nothing runs while everything is hidden. Two things are the declared exceptions: pet mode (opt-in) keeps the Anim timer and the companion layer alive at its own low fps, and the panel handle is one tiny static window kept by the shell (no timer). The exe has no size limit; `assets/facts.tsv` alone adds about 400 KB and is paged in only when read.
 - Tray: one `HICON` alive at a time (destroy the previous after `NIM_MODIFY`).
-- A fading cast member (`dissolve`) or garden butterfly allocates one scratch pixmap per frame while it fades, the only way to fade overlapping parts as one shape (accepted; nothing at full opacity).
+- A fading cast member (`dissolve`) or garden butterfly allocates one scratch pixmap per frame while it fades, the only way to fade overlapping parts as one shape (accepted; nothing at full opacity). A new bubble does the same during its pop-in (`BUBBLE_POP_MS`), to scale and fade it as one picture.
 
 ## Character & expression model
 
@@ -272,7 +274,7 @@ Achievements (`achievement::Achievement`, 26, hidden until earned) read `Memory`
 
 21 `PlantKind`s: the original five, thirteen new ones (tomato, chili at L1; rose, apple, bamboo, peach blossom at L2, the last only in Tết week; lotus, mango, pineapple, grape vine at L3; coconut palm, bonsai pine, money tree at L4) and three secret ones never in the random pool: mushroom (after 2 life cycles), four-leaf clover (3 cycles, level 2+), crystal plant (ten different plants harvested). `GardenState::harvest_in` rolls a secret with `SECRET_PLANT_CHANCE` when its rule holds. Every plant has its own art for all seven stages, a fruit or flower and an intro line (`plant_intro` per plant).
 
-Every plant is unique: `GardenState::seed` (rolled at sowing, persisted) varies leaf count, lean, color shade and fruit positions; `rare` is `Golden` (golden fruit, `GOLDEN_FRUIT_CHANCE`, about 1 in 40 life cycles) or `Rainbow` (rainbow flowers, `RAINBOW_BLOOM_CHANCE`). A plant sown before 0.2.0 has seed 0 and keeps its layout. Since 0.3.0 the art is lit from the upper left (`LIGHT`): leaves fold along the midrib into a lit and a shaded half under a thin outline, stalks are shaded cylinders, tree canopies are a shadowed mass covered with two layers of leaves (`canopy`, `Foliage`), round fruit gets `fruit_shade`, the sunflower disk packs its seeds at the golden angle, the cactus is ribbed and shaded, the bonsai pads are needle tufts. The basket keeps a count per species (`collected`, golden ones in `BasketEntry::golden`), shown in the garden view.
+Every plant is unique: `GardenState::seed` (rolled at sowing, persisted) varies leaf count, lean, color shade and fruit positions; `rare` is `Golden` (golden fruit, `GOLDEN_FRUIT_CHANCE`, about 1 in 40 life cycles) or `Rainbow` (rainbow flowers, `RAINBOW_BLOOM_CHANCE`). A plant sown before 0.2.0 has seed 0 and keeps its layout. Since 0.3.0 the art is lit from the upper left (`LIGHT`): leaves fold along the midrib into a lit and a shaded half under a thin outline, stalks are shaded cylinders, tree canopies are a shadowed mass covered with two layers of leaves (`canopy`, `Foliage`), round fruit gets `fruit_shade`, the sunflower disk packs its seeds at the golden angle, the cactus is ribbed and shaded, the bonsai pads are needle tufts. Since 0.4.0 the giants of the 14 tree-like kinds grow their own silhouette (`garden/crown.rs`: dome, oval, umbrella, blossom, tiers, braid, fountain, staked, vase, teepee, tower, pergola, rosette, meadow) out of a few large lit leaf masses carrying the fruit and flowers, and the seed leans, mirrors and reshapes each one; `bounds_giant` and the hit tests are unchanged. The basket keeps a count per species (`collected`, golden ones in `BasketEntry::golden`), shown in the garden view.
 
 Interactions are `garden_play::GardenPlay`, fed the mouse events on `LayerId::Garden`: clicking or rubbing the leaves rustles them (petals or a fruit wobble), clicking the pot rustles it and a butterfly flies off, the sunflower's head turns toward the cursor, pests (aphids) appear and are flicked away by a click or a quick flick, friends (bee, ladybug, snail) visit and are kept by leaving them alone (a click shoos them), weeds are pulled by dragging them out of the soil. Nothing ever harms the plant. Each outcome is a `GardenEvent` that bumps a counter and gets a line (`plant_rub`, `pest_flick`, `friend_visit`, `weed_pull`, `pot_rustle`, `plant_secret`, `golden_fruit`).
 
@@ -281,6 +283,22 @@ Interactions are `garden_play::GardenPlay`, fed the mouse events on `LayerId::Ga
 Frames are smooth when three things hold: the layer window does not change size or origin every frame, the actor keeps its fractional position inside it, and the time step does not carry timer jitter. `smooth::quantize_rect` snaps every actor layer rect outward to a screen-aligned grid of `LAYER_GRID_PX` (32) px, so the rect changes only when the content crosses a grid line; `smooth::LayerFit` keeps one per layer, grows at once (content is never clipped) and shrinks only after `LAYER_SHRINK_DELAY_S` of being smaller, so a pose that breathes the bounds by a few pixels never resizes the window. The actor draws at `smooth::layer_local(feet, rect)`, the screen feet position minus the integer window origin kept as `f32`, so a slow walk glides by sub-pixels instead of stepping. `smooth::DtSmoother` smooths the frame `dt` that motion integrates with (`DT_SMOOTH_TAU_S`), passing a real stall (more than 3x the smoothed step) through unchanged; the timer is still `SetTimer` with the 1 ms system tick (`win::begin_fine_timer`). The stage's unchanged-frame skip keys on the rect and pixels, so the grid also raises its hit rate. The easing audit lives in `anim.rs`: every scripted motion that starts or stops a body uses `ease_in_out`, `ease_out_cubic`, `ease_out_back` or the damped spring, never a linear ramp, and the tests step each at 30, 60 and 100 fps.
 
 Frame rate follows what is on screen: `World::anim_fps()` is `[behavior] fps` while any show, game, card or pot is up, `PANEL_FPS` while only the panel is open, `[pet] fps` while only the pet or the Pomodoro companion is shown (2 while an app is fullscreen: the companion hides and only polls for its end), and the shell re-arms the Anim timer when the value changes. The shell also feeds every frame `smooth::DtSmoother::step(dt)`. Nothing else keeps the timer alive.
+
+## Art kit, light and grade
+
+Every surface is lit by one light from the upper left (`render::kit::LIGHT`) and shaded toward one cool blue-violet (`SHADOW_TINT`), never toward gray or black. Art takes its light, shadows and soft shapes from `render::kit` instead of inventing its own. tiny-skia has no blur, so soft shapes are falloff: `contact_shadow` and `glow` are radial gradients; `soft_spot` stacks six solid discs whose alphas compound to the target; `paper_shadow` is one offset fill plus two wider faint rings (reach `PAPER_SHADOW_REACH`), shared by bubbles and paper cards.
+
+Cost rule: a gradient fill costs about ten times a solid fill per pixel, so art redrawn every frame uses at most one gradient over a large area and builds the rest from solid overlays (`soft_spot` instead of a second radial, `shaded_stroke` as three solid strokes). `tests/draw_cost.rs` measures Giọt, three stage-6 giants and a bubble at scale 1 and 2 (`cargo test --release --test draw_cost -- --ignored --nocapture`); the 0.4.0 figures against 0.3.3 are in `docs/plan/done/visual-upgrade.md` § Cost.
+
+Giọt is water: one radial gradient from a light core to a deeper belly, a slow caustic and a sheen as soft spots, a solid rim with a lit arc on the light side; shaded arms and legs with round hands and feet; a glass cup whose meniscus tilts with the slosh; eyes (shared `character/face.rs`, so every character) with a graded iris and two catchlights. A soft halo stands behind star eyes and the golden day. Two pixel hashes guard the art on purpose (`character::giot` `CLASSIC_GOLDEN`, `render::garden` `GOLDEN`) and are re-recorded with every art change.
+
+Grounding: an actor standing on the ground gets a contact shadow under the feet. The art does not know where the ground is, so the pose decides (`character::ground_contact`: none while sitting over an edge, hanging, held, falling or riding; fading over 70 logical px of lift). Giọt, the five standing cast members (`cast::draw_ground_shadow`), the pot, the house and the props that rest on the ground (`props::Ink::ground_shadow`) use it.
+
+Time of day: `World::render` multiplies the pixels of the world layers (`world::takes_daylight`: Giọt, the cast, the visitor, the garden, the house, props, the companion) by `kit::Grade::at(minute).seasoned(date)`: cool at dawn, neutral from 10:00 to 15:30, golden toward 17:30, dim blue at night; a little warmer in Tết week, cooler in winter, sunnier in summer. It is a pure function of `now`, applied after drawing, one pass over the layer per frame. Bubbles, cards, the postcard, minigames and the notebook keep their colors so text stays legible. The house's own night look is only a light dusk tint, since the grade does the darkening.
+
+Text: `text::firm_up` raises glyph coverage on a curve (`STEM_GAMMA`) once per cached glyph, so thin stems in bubbles, cards and the notebook are not pale; nothing is added per frame.
+
+Effects stay stateless in `t` and seed: hearts, sparkles, stars and coins glow (`particles::glow_of`); a particle pops past full size on spawn and fades smoothly; droplets stretch along their velocity; a landing leaves two ripple rings and a crown of drops; each drink sheds a burst of droplets. A bubble grows out of its tail tip with a slight overshoot over `BUBBLE_POP_MS` and fades in over the first half; a hovered button lifts one logical px over a deeper shadow.
 
 ## Interactions (second round)
 
@@ -357,6 +375,8 @@ The corner panel "Sổ tay của Giọt" is a notebook-themed UI anchored at the
 Settings: `settings::FIELDS` lists every scalar key of config.toml with its section, label and editor (toggle, stepper, HH:MM picker, text field, choice); list keys (`work_days`, `skip_dates`, `entrances`, `peers`, `muted_topics`, `custom`) are shown read-only with an "Mở file cấu hình" button. A test pins the table to the keys of `assets/config_default.toml`. Saving sends `Effect::SaveSettings`: the shell reads the file, `config_edit::apply` replaces each value in place on its own line (comments, order and unknown lines untouched; a missing key is appended to its section), writes it atomically and reloads the config, so a hand-edited file keeps its comments.
 
 Theme "Sổ tay của Giọt" (`panel::theme`): cream paper with a faint squared grid like a Vietnamese school notebook, slightly irregular hand-drawn borders (deterministic wobble from `theme::wobble`, the same drawing every frame), washi-tape tabs in muted teal, coral and mustard, stamp-style icons and small doodles (drops, leaves) drawn in code, ink-blue text, a soft paper shadow, and a hand-lettered title font when the system has one that covers every Vietnamese diacritic (`TITLE_FONT_CANDIDATES`, checked against `TITLE_GLYPH_PROBE` at run time; else Segoe UI). Not used: glassmorphism, purple or blue gradients, emoji icons, generic flat cards, default system widgets. Colors are tokens named by role.
+
+Items show as their own art (`panel::thumb`): a skin as a small Giọt in that skin, an accessory tried on Giọt in her current skin, a pot, a seed as its fruit or flower (the plant album too), a fertilizer as a glass jar tinted per kind, a decoration through `render::house::draw_decor_alone`. An item not owned yet is the gray silhouette of the same picture, and the Giọt in a hovered tile waves. Switching tabs slides the page 18 px over 180 ms, the dew in the footer counts up over 650 ms, and "Hàng xóm" shows two Giọts waving over a sapling while no coworker is there (LAN off or nobody found).
 
 ## Hàng xóm (coworker play, 0.3.0)
 
@@ -555,7 +575,7 @@ Once per handler, before anything else (`on_tick`, `on_clock_jump`, `on_tray`, `
 
 ### Bubble and postcard
 
-- Per bubble: `bubble::layout(&spec, fonts, scale)` once in `on_frame` (again when `scale` changes), `Typewriter::new(mono_ms, layout.chars)`; per frame `bubble::place(layout.size, anchor, speaker_box, monitor.work, scale)`.
+- Per bubble: `bubble::layout(&spec, fonts, scale)` once in `on_frame` (again when `scale` changes), `Typewriter::new(mono_ms, layout.chars)`; per frame `bubble::place(layout.size, anchor, speaker_box, monitor.work, scale)`; `bubble::draw` takes `pop` = time since the typewriter started over `BUBBLE_POP_MS` (1 or more draws the settled bubble).
 - A click on the body while typing -> `typewriter.finish()`; after typing it advances an `advance = "click"` step. `BubbleHit::Button(i)` counts only once `typewriter.done(mono_ms)` (buttons are not drawn before).
 - Timed steps move on at `read_deadline_ms()` (from `start_ms`; finishing the text early does not shorten it). The ignore timer starts at the first frame the show sees `done` and restarts on any interaction with Giọt or the bubble.
 - Visitor name tag: `bubble::name_tag_size` for the layer rect, `bubble::draw_name_tag` in render.
@@ -1028,7 +1048,7 @@ Before sending a change:
 - Pure modules import nothing from `windows` (shell modules: `win/`, `overlay`, `tray`, `sound`, `autostart`, `paths`, `app`).
 - Content change: `cargo test --test content_dialogue --test content_scenes` is green (structure and every coverage minimum over the embedded assets).
 - Privacy and do-not-disturb are unchanged by 0.2.0: games, events and eggs obey the same rules as ambient moments (fullscreen, locked, away, lunch, outside the shift, 15 minutes around a reminder), read no window title or content and no keyboard, and use the network never (the only Internet access is the optional update check).
-- Art change: the module ships an in-module `#[test] #[ignore]` that renders its pieces through `render::save_png_sheet`; `GIOT_SHEET_DIR=<dir> cargo test --test render_sheet -- --ignored` writes every expression, cast member, accessory, garden stage per plant, bubble with buttons, tray icon at 16/20/24/32 px and the postcard for review.
+- Art change: the module ships an in-module `#[test] #[ignore]` that renders its pieces through `render::save_png_sheet`; `GIOT_SHEET_DIR=<dir> cargo test --test render_sheet -- --ignored` writes every expression, cast member, accessory, garden stage per plant, bubble with buttons, tray icon at 16/20/24/32 px and the postcard for review. Art drawn every frame also runs `tests/draw_cost.rs` before and after (§ Art kit, light and grade).
 
 Before a release:
 - `cargo clippy --release -- -D warnings` is clean and `tests/schema.rs` plus the content tests pass (the round-2 content tests included).

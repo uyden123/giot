@@ -1,7 +1,6 @@
 //! The companion layer (docs/arch/architecture.md § Pet mode, § Pomodoro): a small Giọt walking along the taskbar edge, or sitting with a book while a Pomodoro focus round runs, at its own low frame rate.
 //! It is the one thing that runs with no show on screen; it steps aside whenever a show, a game or the fullscreen rule says so.
 
-use super::actor::plain_params;
 use super::talk::{Talk, Wait, Who};
 use super::*;
 use crate::bubble::BubbleStyle;
@@ -142,7 +141,7 @@ impl Companion {
             held: focus.then_some(HeldProp::Book),
             flip_x: frame.flip_x,
             accessories: &accessories,
-            ..plain_params(frame.pose, scale, plumpness)
+            ..DrawParams::plain(frame.pose, scale, plumpness)
         };
         let anchors = art.anchors(frame.feet, &params);
         let hits = art.hit_regions(frame.feet, &params);
@@ -198,7 +197,7 @@ impl Companion {
             held: matches!(d.pose, Pose::Focus { .. }).then_some(HeldProp::Book),
             flip_x: d.flip_x,
             accessories: &d.accessories,
-            ..plain_params(d.pose, d.scale, d.plumpness)
+            ..DrawParams::plain(d.pose, d.scale, d.plumpness)
         };
         core.giot.draw(pm, local(d.feet), &params);
         if let Some(at) = d.heart_at.filter(|at| d.clock_ms.saturating_sub(*at) < 1_500) {

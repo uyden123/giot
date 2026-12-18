@@ -6,7 +6,7 @@
 use crate::anim::{clamp01, ease_out_back, ease_out_cubic};
 use crate::character::expression::Particle;
 use crate::geom::{PointF, RectF};
-use crate::render::{fill, rgba, stroke};
+use crate::render::{fill, kit, rgba, stroke};
 use std::f32::consts::{PI, TAU};
 use tiny_skia::{Color, PixmapMut, Transform};
 
@@ -20,6 +20,7 @@ const ZZZ: Rgb = (72, 92, 150);
 const ANGER: Rgb = (232, 60, 72);
 const SPARK: Rgb = (255, 246, 182);
 const SPARK_INK: Rgb = (240, 180, 40);
+const SPARK_GLOW: Rgb = (255, 214, 110);
 const STAR: Rgb = (255, 214, 64);
 const STAR_INK: Rgb = (205, 135, 20);
 const WHITE: Rgb = (255, 255, 255);
@@ -241,8 +242,8 @@ fn loop_hearts(pm: &mut PixmapMut<'_>, ts: Transform, t: f32, seed: u32) {
         let n = cycle.floor() as u32;
         let x0 = (rnd(seed, i.wrapping_mul(97).wrapping_add(n), 1) - 0.5) * 24.0;
         let x = x0 + 4.0 * (u * TAU + i as f32).sin();
-        let s = 6.0 + 3.0 * ease_out_cubic(u);
-        glyph(pm, ts, Particle::Heart, x, -6.0 - 40.0 * u, s, 0.0, fade(u, 0.15, 0.3));
+        let s = (6.0 + 3.0 * ease_out_cubic(u)) * pop(u / 0.15);
+        glyph(pm, ts, Particle::Heart, x, -6.0 - 40.0 * u, s, 0.0, smooth(fade(u, 0.15, 0.3)));
     }
 }
 
@@ -251,6 +252,9 @@ fn loop_hearts(pm: &mut PixmapMut<'_>, ts: Transform, t: f32, seed: u32) {
 fn glyph(pm: &mut PixmapMut<'_>, ts: Transform, kind: Particle, x: f32, y: f32, s: f32, rot: f32, a: f32) {
     if a <= 0.01 || s <= 0.05 {
         return;
+    }
+    if let Some((rgb, reach)) = glow_of(kind) {
+        kit::glow(pm, ts, x, y, reach * s, [rgb.0, rgb.1, rgb.2], 0.8 * a);
     }
     match kind {
         Particle::Heart => {
@@ -395,13 +399,7 @@ fn glyph(pm: &mut PixmapMut<'_>, ts: Transform, kind: Particle, x: f32, y: f32, 
                 fill(pm, &p, col(QUESTION, a), tilted);
             }
         }
-        Particle::Droplet => {
-            let tilted = ts.pre_translate(x, y).pre_rotate(rot.to_degrees());
-            if let Some(p) = shape::teardrop(0.0, 0.0, s, 2.3 * s, 0.2) {
-                fill(pm, &p, col(WATER, 0.95 * a), tilted);
-                stroke(pm, &p, col(WATER_INK, a), 0.9, tilted);
-            }
-        }
+        Particle::Droplet => droplet(pm, ts, x, y, s, rot, 1.0, a),
         Particle::Dust => {
             let mut pb = tiny_skia::PathBuilder::new();
             for (dx, dy, r) in [(-0.55, 0.1, 0.7), (0.5, 0.0, 0.8), (0.0, -0.45, 0.75)] {
@@ -422,6 +420,17 @@ fn glyph(pm: &mut PixmapMut<'_>, ts: Transform, kind: Particle, x: f32, y: f32, 
                 stroke(pm, &p, col(COIN_INK, 0.75 * a), 0.8, ts);
             }
         }
+    }
+}
+
+/// Kinds that give off light: the glow's color and its radius in glyph sizes.
+fn glow_of(kind: Particle) -> Option<(Rgb, f32)> {
+    match kind {
+        Particle::Heart => Some((HEART, 1.5)),
+        Particle::Sparkle => Some((SPARK_GLOW, 1.6)),
+        Particle::Stars => Some((STAR, 1.6)),
+        Particle::Coin => Some((COIN, 1.5)),
+        _ => None,
     }
 }
 
@@ -471,9 +480,9 @@ fn stream(pm: &mut PixmapMut<'_>, ts: Transform, kind: Particle, t: f32, seed: u
         let k = i.wrapping_mul(97).wrapping_add(cycle.floor() as u32);
         let x = (rnd(seed, k, 1) - 0.5) * st.spread + st.sway * (u * TAU + i as f32).sin();
         let y = st.top + st.drop * u;
-        let size = st.size.0 + (st.size.1 - st.size.0) * rnd(seed, k, 2);
+        let size = (st.size.0 + (st.size.1 - st.size.0) * rnd(seed, k, 2)) * pop(u / 0.12);
         let rot = st.spin * u * TAU + rnd(seed, k, 3) * TAU;
-        let a = fade(u, 0.12, 0.3);
+        let a = smooth(fade(u, 0.12, 0.3));
         if kind == Particle::Confetti {
             confetti_piece(pm, ts, x, y, size, rot, a, i as usize);
         } else {
@@ -529,15 +538,39 @@ fn shots(pm: &mut PixmapMut<'_>, ts: Transform, kind: Particle, t: f32, seed: u3
         let speed = sh.speed.0 + (sh.speed.1 - sh.speed.0) * rnd(seed, k, 1);
         let (x, y) = (speed * ang.sin() * tau, -speed * ang.cos() * tau + 0.5 * sh.gravity * tau * tau);
         let u = tau / sh.life;
-        let size = if sh.grow { sh.size.0 + (sh.size.1 - sh.size.0) * u } else { sh.size.0 + (sh.size.1 - sh.size.0) * rnd(seed, k, 3) };
+        let size = if sh.grow { sh.size.0 + (sh.size.1 - sh.size.0) * u } else { sh.size.0 + (sh.size.1 - sh.size.0) * rnd(seed, k, 3) } * pop(tau / 0.12);
         let rot = if sh.along { ang } else { sh.spin * tau + rnd(seed, k, 4) * TAU };
         let a = clamp01(tau / 0.08) * (1.0 - smooth((u - 0.55) / 0.45));
-        if kind == Particle::Confetti {
+        if sh.along {
+            let (vx, vy) = (speed * ang.sin(), -speed * ang.cos() + sh.gravity * tau);
+            droplet(pm, ts, x, y, size, vx.atan2(-vy) + PI, 1.0 + ((vx * vx + vy * vy).sqrt() / 240.0).min(0.5), a);
+        } else if kind == Particle::Confetti {
             confetti_piece(pm, ts, x, y, size, rot, a, i as usize);
         } else {
             glyph(pm, ts, kind, x, y, size, rot, a);
         }
     }
+}
+
+/// A water drop with its tail toward `rot`, drawn `stretch` times longer (and thinner) the faster it flies, with a lit bead at its head.
+#[allow(clippy::too_many_arguments)]
+fn droplet(pm: &mut PixmapMut<'_>, ts: Transform, x: f32, y: f32, s: f32, rot: f32, stretch: f32, a: f32) {
+    if a <= 0.01 || s <= 0.05 {
+        return;
+    }
+    let tilted = ts.pre_translate(x, y).pre_rotate(rot.to_degrees()).pre_scale(1.0 / stretch.sqrt(), stretch);
+    if let Some(p) = shape::teardrop(0.0, 0.0, s, 2.3 * s, 0.2) {
+        fill(pm, &p, col(WATER, 0.95 * a), tilted);
+        stroke(pm, &p, col(WATER_INK, a), 0.9, tilted);
+    }
+    if let Some(p) = shape::ellipse_at(-0.35 * s, 0.1 * s, 0.32 * s, 0.4 * s) {
+        fill(pm, &p, col(WHITE, 0.8 * a), tilted);
+    }
+}
+
+/// Size factor of a particle just born: it pops up past full size and settles, `u` 0..1 over the pop.
+fn pop(u: f32) -> f32 {
+    ease_out_back(clamp01(u))
 }
 
 fn col(c: Rgb, a: f32) -> Color {

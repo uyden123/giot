@@ -256,6 +256,11 @@ impl<'a> Ink<'_, 'a> {
         }
     }
 
+    /// Soft contact shadow of something standing on the ground line (y = 0 at `at`).
+    fn ground_shadow(&mut self, cy: f32, rx: f32, ry: f32) {
+        super::kit::contact_shadow(self.pm, self.ts, 0.0, cy, rx, ry, 0.36);
+    }
+
     fn fill_outlined(&mut self, path: Option<Path>, fill: Color, line: Color, width: f32) {
         if let Some(path) = path {
             super::fill(self.pm, &path, fill, self.ts);
@@ -878,7 +883,7 @@ fn draw_trash_bin(ink: &mut Ink<'_, '_>, lid: f32) {
     let k = smoothstep(0.1, 0.7, lid);
     let ink_line = rgba(52, 64, 74, 255);
     let metal = rgba(128, 152, 164, 255);
-    ink.fill(ellipse(0.0, 2.0, 54.0, 6.0), rgba(0, 0, 0, 45));
+    ink.ground_shadow(2.0, 54.0, 6.0);
     ink.fill(bin_body(), metal);
     let mut light = PathBuilder::new();
     light.move_to(-40.5, -12.0);
@@ -1409,6 +1414,7 @@ const SNOW_BALLS: [(f32, f32, f32, f32); 3] = [(-17.0, 17.0, 0.0, 0.35), (-44.0,
 fn draw_snowman(ink: &mut Ink<'_, '_>, build: f32) {
     let b = clamp01(build);
     let (white, shade, edge) = (rgba(250, 252, 255, 255), rgba(206, 224, 244, 255), rgba(120, 164, 208, 255));
+    ink.ground_shadow(0.0, 30.0 * ease_out_cubic(smoothstep(0.0, 0.35, b)), 3.5);
     for (cy, r, from, to) in SNOW_BALLS {
         let k = ease_out_back(smoothstep(from, to, b)).max(0.0);
         if k <= 0.0 {
@@ -1569,6 +1575,7 @@ const CAKE_EXTENT: RectF = RectF::new(-42.0, -76.0, 42.0, 6.0);
 
 fn draw_cake(ink: &mut Ink<'_, '_>, lit: f32) {
     let (cream, pink, line) = (rgba(255, 244, 214, 255), rgba(255, 170, 196, 255), rgba(150, 80, 90, 255));
+    ink.ground_shadow(2.0, 41.0, 4.0);
     ink.fill_outlined(ellipse(0.0, 1.0, 41.0, 4.5), rgba(214, 220, 230, 255), rgba(110, 120, 140, 255), 1.0);
     ink.fill_outlined(rounded_rect(&RectF::new(-34.0, -24.0, 34.0, 0.0), 3.0), rgba(255, 224, 236, 255), line, 1.2);
     ink.fill_outlined(rounded_rect(&RectF::new(-22.0, -42.0, 22.0, -24.0), 3.0), cream, line, 1.2);
@@ -1806,6 +1813,7 @@ const SNAIL_EXTENT: RectF = RectF::new(-74.0, -76.0, 74.0, 6.0);
 
 fn draw_snail(ink: &mut Ink<'_, '_>, t: f32, dir: f32) {
     let mut s = ink.with(ink.ts.pre_scale(if dir < 0.0 { -1.0 } else { 1.0 }, 1.0));
+    s.ground_shadow(2.0, 52.0, 4.0);
     let (skin, skin_edge) = (rgba(240, 214, 160, 255), rgba(150, 110, 60, 255));
     let crawl = 0.6 * (TAU * 1.1 * t).sin();
     let mut body = PathBuilder::new();
@@ -1848,6 +1856,7 @@ const SMOKE_S: f32 = 0.9;
 fn draw_cannon(ink: &mut Ink<'_, '_>, dir: f32, fired: f32) {
     let sign = if dir < 0.0 { -1.0 } else { 1.0 };
     let mut c = ink.with(ink.ts.pre_scale(sign, 1.0));
+    c.ground_shadow(1.0, 56.0, 5.0);
     let (iron, iron_edge, wood) = (rgba(74, 82, 104, 255), rgba(30, 34, 52, 255), rgba(186, 122, 66, 255));
     let kick = if (0.0..0.25).contains(&fired) { 7.0 * (1.0 - fired / 0.25) } else { 0.0 };
     let mut barrel = c.with(c.ts.pre_translate(-kick * CANNON_ANGLE.cos(), -26.0 + kick * CANNON_ANGLE.sin()).pre_rotate(-CANNON_ANGLE.to_degrees()));

@@ -38,6 +38,8 @@ pub const MELT_DISSOLVE: f32 = 0.8;
 pub const BUBBLE_FONT_LOGICAL_PX: f32 = 15.0;
 pub const BUBBLE_MAX_WIDTH_LOGICAL: f32 = 240.0;
 pub const TYPEWRITER_CHARS_PER_S: f32 = 30.0;
+/// A new bubble grows out of its tail over this long.
+pub const BUBBLE_POP_MS: u64 = 220;
 /// Bubbles without buttons stay this long after the text is fully typed.
 pub const BUBBLE_READ_MS_PER_CHAR: u64 = 60;
 pub const BUBBLE_READ_MIN_MS: u64 = 2_000;

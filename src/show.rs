@@ -53,7 +53,7 @@ use crate::story::DayMode;
 use crate::time::LocalDateTime;
 use crate::tuning::{ANNIVERSARIES, EVENT_MAX_MS, GARDEN_WATER_SHOW_MS, HIDE_SEEK_TIMEOUT_MS, SUMMON_IDLE_HIDE_MS};
 use crate::world::{Core, DrinkResult, LineExtra};
-use actor::{plain_params, Actor, Driver, Env, Motion, Mover, Style};
+use actor::{Actor, Driver, Env, Motion, Mover, Style};
 use std::collections::VecDeque;
 use talk::{Beat, BeatText, Completion, Cursor, Talk, Wait, Who};
 use tiny_skia::PixmapMut;
@@ -855,7 +855,7 @@ impl Show {
         let scale = self.scale;
         let art: &dyn Character = &*core.giot;
         let (lw, lh) = art.logical_size();
-        let body = |pose, feet| art.anchors(feet, &plain_params(pose, scale, plump));
+        let body = |pose, feet| art.anchors(feet, &crate::character::DrawParams::plain(pose, scale, plump));
         let ctx = entrance::EntranceCtx {
             monitor: env.monitor,
             scale,

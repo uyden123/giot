@@ -166,29 +166,6 @@ impl ActorFrame {
     }
 }
 
-/// Upright, neutral parameters for geometry queries (`EntranceCtx::body`).
-pub(super) fn plain_params(pose: Pose, scale: f32, plumpness: f32) -> DrawParams<'static> {
-    DrawParams {
-        pose,
-        expr: expression::params(Expression::Neutral),
-        t: 0.0,
-        look: PointF::default(),
-        blink: 0.0,
-        squash: 1.0,
-        rotation: 0.0,
-        flip_x: false,
-        plumpness,
-        accessories: &[],
-        held: None,
-        tint: None,
-        dissolve: 0.0,
-        scale,
-        talking: false,
-        leaving: false,
-        alive: crate::alive::AliveFrame::NEUTRAL,
-    }
-}
-
 /// Read-only stage facts for one frame.
 pub(super) struct Env<'a> {
     pub monitor: &'a MonitorInfo,
@@ -346,7 +323,7 @@ impl Actor {
         let mut next: Option<Driver> = None;
         match driver {
             Driver::Script { e, .. } => {
-                let body = |pose: Pose, feet: PointF| art.anchors(feet, &plain_params(pose, scale, plump));
+                let body = |pose: Pose, feet: PointF| art.anchors(feet, &DrawParams::plain(pose, scale, plump));
                 let ctx = EntranceCtx {
                     monitor: env.monitor,
                     scale,
@@ -438,7 +415,7 @@ impl Actor {
                                 d.expr = Some(Expression::Curious);
                             }
                             let home = PointF::new(win.frame.left + stand.home, d.feet.y);
-                            d.bubble_anchor = Some(art.anchors(home, &plain_params(stand.pose, scale, plump)).head_top);
+                            d.bubble_anchor = Some(art.anchors(home, &DrawParams::plain(stand.pose, scale, plump)).head_top);
                         }
                     }
                     let keep_windows = matches!(p.body.support, Support::Air | Support::Window(_));
@@ -465,7 +442,7 @@ impl Actor {
                 d.held = frame.held;
                 d.expr = frame.expr;
                 d.flip_x = p.left;
-                let anchors = art.anchors(feet, &plain_params(frame.pose, scale, plump));
+                let anchors = art.anchors(feet, &DrawParams::plain(frame.pose, scale, plump));
                 d.props.extend(performance_prop(&frame, &anchors, feet, p.elapsed_s, scale, size.1));
                 if let Some(burst) = frame.burst {
                     bursts.push((burst, env.mono_ms));
