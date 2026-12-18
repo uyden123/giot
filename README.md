@@ -10,13 +10,14 @@
 [![Rust](https://img.shields.io/badge/Rust-stable-DEA584?logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![Release](https://img.shields.io/github/v/release/uyden123/giot)](https://github.com/uyden123/giot/releases/latest)
 
-[Tải về](https://github.com/uyden123/giot/releases/latest) · [Hướng dẫn cài đặt](#tải-về-và-cài-đặt) · [Có gì mới ở 0.4.1](#có-gì-mới-ở-041) · [Câu hỏi thường gặp](#câu-hỏi-thường-gặp)
+[Tải về](https://github.com/uyden123/giot/releases/latest) · [Hướng dẫn cài đặt](#tải-về-và-cài-đặt) · [Có gì mới ở 0.4.2](#có-gì-mới-ở-042) · [Câu hỏi thường gặp](#câu-hỏi-thường-gặp)
 
 </div>
 
 ## Mục lục
 
 - [Giới thiệu](#giới-thiệu)
+- [Có gì mới ở 0.4.2](#có-gì-mới-ở-042)
 - [Có gì mới ở 0.4.1](#có-gì-mới-ở-041)
 - [Có gì mới ở 0.4.0](#có-gì-mới-ở-040)
 - [Có gì mới ở 0.3.3](#có-gì-mới-ở-033)
@@ -56,6 +57,17 @@ Giọt là một app nhỏ chạy nền ở khay đồng hồ. Đến giờ uố
 - Biết điều: tự im lặng khi bạn đang trình chiếu, chơi game, khóa máy, ngoài giờ làm hoặc nghỉ trưa.
 - Nhắc theo giờ làm của bạn: ngày làm việc, ca, giờ nghỉ trưa, chu kỳ nhắc và mục tiêu số ly đều chỉnh được.
 - Có tính cách: nhiều cách xuất hiện, cảm xúc, một khu vườn, một ngôi nhà nhỏ, trò chơi, một câu chuyện nhiều mùa và nhiều nhân vật phụ.
+
+## Có gì mới ở 0.4.2
+
+Thêm những chỗ Giọt diễn ra thay vì chỉ nói, và nút Lưu trong cài đặt không bị cuộn mất.
+
+| Nhóm | Nội dung |
+|---|---|
+| Cây chung | Rủ đồng nghiệp trồng chung: Giọt phóng lời mời đi bằng máy bay giấy. Có người vào cây thì vỗ tay, rời cây thì vẫy tay tạm biệt. Việc không làm được (đồng nghiệp offline, cây đủ người) thì Giọt ngó quanh tìm. |
+| Sổ tay | Nhiệm vụ mới trong ngày: Giọt ngồi đọc sổ tay một chút. Bắt đầu Pomodoro thì cúi đầu bên cuốn sách, tắt chế độ thú cưng thì vẫy tay. "Giọt tự sắp xếp" ở tab Nhà: Giọt ôm thùng hàng tới nhà. |
+| Máy tính | Câu nào về máy cũng có tư thế: pin yếu hay máy chạy lâu thì thở hổn hển, pin đầy thì reo mừng, vào làm sớm thì vẫy chào, nhiều màn hình thì ngó quanh. |
+| Cài đặt | Ở tab Cài đặt, nút Lưu và dòng ghi chú phía trên đứng yên ở đầu tab khi cuộn, sửa xong lưu luôn không cần cuộn ngược lên. |
 
 ## Có gì mới ở 0.4.1
 
@@ -186,11 +198,11 @@ Icon ở khay đồng hồ: ly đầy dần theo số ly hôm nay, có chữ "z"
 
 Yêu cầu: Windows 10 hoặc 11, bản 64 bit (x64). Không cần quyền quản trị.
 
-1. Mở trang [Releases](https://github.com/uyden123/giot/releases/latest) và tải `giot-0.4.1-windows-x64.zip` (hoặc chỉ file `giot.exe` nếu bạn không cần `HUONG-DAN.txt`). Nên tải thêm `SHA256SUMS.txt` nếu muốn kiểm tra file.
+1. Mở trang [Releases](https://github.com/uyden123/giot/releases/latest) và tải `giot-0.4.2-windows-x64.zip` (hoặc chỉ file `giot.exe` nếu bạn không cần `HUONG-DAN.txt`). Nên tải thêm `SHA256SUMS.txt` nếu muốn kiểm tra file.
 2. (Tùy chọn) Kiểm tra file tải về có nguyên vẹn không. Mở PowerShell trong thư mục chứa file đã tải rồi chạy:
 
    ```powershell
-   Get-FileHash .\giot-0.4.1-windows-x64.zip -Algorithm SHA256
+   Get-FileHash .\giot-0.4.2-windows-x64.zip -Algorithm SHA256
    Get-Content .\SHA256SUMS.txt
    ```
 
